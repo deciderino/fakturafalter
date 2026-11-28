@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from fakturafalter import pdferkennung, validierung
+from fakturafalter import pdferkennung, pipeline, validierung
 from fakturafalter.konfig import lade_konfig
 
 BEISPIELE = Path(__file__).resolve().parent.parent / "beispiele"
@@ -40,6 +40,9 @@ def ohne_nachpruefung(request, monkeypatch):
     Sonst gelten die Werkzeuge als nicht vorhanden (Ausgaben: „nicht geprüft“)."""
     if "validierung" not in request.keywords:
         monkeypatch.setattr(validierung, "bereit", lambda: False)
+        # ab rc3 gehen Rechnungen ohne Werkzeuge nach „Zu prüfen“; hier wie bis rc2 „nicht geprüft“ in den
+        # Ausgang, damit die übrigen Tests ohne Java laufen (eigene Tests in test_rc3_pruefausfall.py)
+        monkeypatch.setattr(pipeline, "OHNE_WERKZEUGE_PRUEFEN", False)
 
 
 @pytest.fixture(autouse=True)

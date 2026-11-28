@@ -1406,8 +1406,44 @@ _ZAHLUNG_NICHT_AN_STELLE_RE = re.compile(
 )
 
 
+# ab 1.0.0-rc3: Prüfung nach Erstellung technisch ausgefallen, leere/beschädigte Dateien
+EN.update(
+    {
+        "Die Prüfung nach Erstellung (Mustang/KoSIT) konnte nicht laufen: {grund}. Die Rechnung wurde deshalb nicht "
+        "in den Ausgang gelegt. Was tun: Prüfwerkzeuge in Ordnung bringen (Programm neu installieren, Logdatei "
+        "ansehen) und die Rechnung in der Prüfansicht erstellen bzw. die Datei erneut in den Eingang legen.": (
+            "Validation after creation (Mustang/KoSIT) could not run: {grund}. The invoice was therefore not put "
+            "into the output folder. What to do: repair the validation tools (reinstall, see the log file), then "
+            "create the invoice in the review window or put the file into the input folder again."
+        ),
+        "Die Datei ist leer (0 Byte). Wahrscheinlich ist der Export oder das Speichern abgebrochen – bitte "
+        "die Datei neu erzeugen und erneut in den Eingang legen.": (
+            "The file is empty (0 bytes). The export or save was probably interrupted – please create the file "
+            "again and put it into the input folder."
+        ),
+        "Prüfwerkzeuge nicht gefunden (Ordner „werkzeuge“ neben dem Programm). Solange die Prüfung "
+        "eingeschaltet ist, gehen neue Rechnungen nach „Zu prüfen“ statt ungeprüft in den Ausgang. "
+        "Abhilfe: Programm neu installieren.": (
+            "Validation tools not found (folder “werkzeuge” next to the program). While validation is switched "
+            "on, new invoices go to “To review” instead of unvalidated into the output folder. Fix: reinstall "
+            "the program."
+        ),
+    }
+)
+_NICHT_PRUEFBAR_RE = re.compile(
+    r"^Die Prüfung nach Erstellung \(Mustang/KoSIT\) konnte nicht laufen: (.+)\. Die Rechnung wurde deshalb nicht "
+    r"in den Ausgang gelegt\. Was tun: .*$",
+    re.S,
+)
+
+
 def hinweis_text(text: str) -> str:
     """Hinweise der Pipeline übersetzen; interpolierte Texte über die Vorlage."""
+    from .. import pipeline as _pl
+
+    m = _NICHT_PRUEFBAR_RE.match(text)
+    if m:
+        return _(_pl.NICHT_PRUEFBAR_TEXT).format(grund=m.group(1))
     m = _KONTROLLE_OFFEN_RE.match(text)
     if m:
         return _(KONTROLLE_OFFEN).format(profil=m.group(1), kennung=m.group(2), name=_(m.group(3)))

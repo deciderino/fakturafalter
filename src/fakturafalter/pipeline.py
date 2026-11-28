@@ -83,6 +83,7 @@ class Ergebnis:
         default=None, repr=False
     )  # erzeugt, noch nicht im Ausgang (ab 0.9.6)
     profil: str = ""  # ab 0.9.8: welches CSV-/PDF-Profil die Datei gelesen hat
+    nicht_pruefbar: str = ""  # ab 1.0.0-rc3: Grund, wenn die Prüfung nach Erstellung technisch nicht lief
 
 
 @dataclass
@@ -665,11 +666,35 @@ def _hinweise(r: Rechnung) -> list[str]:
     return [str(h) for h in r.hinweise]
 
 
+# ab 1.0.0-rc3: Fällt die Prüfung nach Erstellung technisch aus, geht die Rechnung nach „Zu prüfen“ statt
+# ungeprüft in den Ausgang. Tests ohne Java schalten das für „Werkzeuge nicht gefunden“ ab (tests/conftest.py).
+OHNE_WERKZEUGE_PRUEFEN = True
+NICHT_PRUEFBAR_TEXT = (
+    "Die Prüfung nach Erstellung (Mustang/KoSIT) konnte nicht laufen: {grund}. Die Rechnung wurde deshalb nicht "
+    "in den Ausgang gelegt. Was tun: Prüfwerkzeuge in Ordnung bringen (Programm neu installieren, Logdatei "
+    "ansehen) und die Rechnung in der Prüfansicht erstellen bzw. die Datei erneut in den Eingang legen."
+)
+
+
+def _nicht_pruefbar(e: Ergebnis, grund: str) -> None:
+    e.pruefung = "nicht geprüft"
+    e.status = "pruefen"
+    e.nicht_pruefbar = NICHT_PRUEFBAR_TEXT.format(grund=grund)
+    e.hinweise.append(f"PRUEFEN: {e.nicht_pruefbar}")
+
+
+def _erwartete_werkzeuge(datei: Path) -> set[str]:
+    """PDF: Mustang (PDF/A-3 + ZUGFeRD) und KoSIT (eingebettete XML); XML: KoSIT."""
+    return {"Mustang", "KoSIT"} if Path(datei).suffix.lower() == ".pdf" else {"KoSIT"}
+
+
 def nachpruefen(ergebnisse: list[Ergebnis], k: Konfig, bei_werkzeug=None) -> list[Ergebnis]:
     """Erzeugte Dateien lokal prüfen (Mustang + KoSIT, je eine JVM für alle). Ungültige Ausgaben wandern
     in den Fehlerordner, das Ergebnis wird „fehler“ mit deutscher Begründung. -> die ungültigen Ergebnisse.
 
-    Fehlen die Werkzeuge oder scheitert ein Werkzeug technisch, bleibt die Ausgabe liegen („nicht geprüft“)."""
+    Ab 1.0.0-rc3: Fehlen die Werkzeuge, scheitert ein Werkzeug technisch (Java-Fehler, Zeitlimit, Absturz, kein
+    Bericht) oder fehlt das Ergebnis eines nötigen Werkzeugs, wird das Ergebnis „pruefen“ (``nicht_pruefbar``
+    nennt den Grund) – der Aufrufer legt es dann nicht in den Ausgang. Bis rc2 ging es „nicht geprüft“ hinaus."""
     if not ergebnisse:
         return []
     if not validierung.bereit():
@@ -679,8 +704,11 @@ def nachpruefen(ergebnisse: list[Ergebnis], k: Konfig, bei_werkzeug=None) -> lis
             extra=NUR_DATEI,
         )
         for e in ergebnisse:
-            e.pruefung = "nicht geprüft"
-            e.hinweise.append("INFO: Nicht lokal geprüft – Prüfwerkzeuge nicht gefunden")
+            if OHNE_WERKZEUGE_PRUEFEN:
+                _nicht_pruefbar(e, "Prüfwerkzeuge nicht gefunden (Ordner „werkzeuge“ neben dem Programm)")
+            else:
+                e.pruefung = "nicht geprüft"
+                e.hinweise.append("INFO: Nicht lokal geprüft – Prüfwerkzeuge nicht gefunden")
         return []
     dateien = [d for e in ergebnisse for d in e.dateien]
     try:
@@ -689,13 +717,10 @@ def nachpruefen(ergebnisse: list[Ergebnis], k: Konfig, bei_werkzeug=None) -> lis
             if bei_werkzeug is None
             else validierung.pruefen(dateien, bei_werkzeug=bei_werkzeug)
         )
-    except Exception as ex:  # noqa: BLE001 – Prüfung darf die Erzeugung nie verhindern
+    except Exception as ex:  # noqa: BLE001 – ein Werkzeugausfall darf den Lauf nicht abbrechen
         log.exception("Prüfung nach Erstellung fehlgeschlagen")
         for e in ergebnisse:
-            e.pruefung = "nicht geprüft"
-            e.hinweise.append(
-                f"WARNUNG: Nicht lokal geprüft – Prüfung fehlgeschlagen ({type(ex).__name__})"
-            )
+            _nicht_pruefbar(e, f"Prüfung abgebrochen ({type(ex).__name__}: {str(ex)[:160]})")
         return []
     je_datei: dict[str, list[validierung.Pruefergebnis]] = {}
     for p in alle:
@@ -711,6 +736,14 @@ def nachpruefen(ergebnisse: list[Ergebnis], k: Konfig, bei_werkzeug=None) -> lis
                 log.debug("    Bericht %s:\n%s", p.werkzeug, p.bericht[:20000], extra=NUR_DATEI)
         technisch = [p for p in erg if p.technisch]
         schlecht = [p for p in erg if not p.gueltig and not p.technisch]
+        fehlt = sorted(
+            {
+                f"kein Ergebnis von {w} für {Path(d).name}"
+                for d in e.dateien
+                for w in _erwartete_werkzeuge(Path(d))
+                - {p.werkzeug for p in je_datei.get(str(Path(d)), [])}
+            }
+        )
         if schlecht:
             e.pruefung = "ungültig"
             e.status = "fehler"
@@ -729,15 +762,9 @@ def nachpruefen(ergebnisse: list[Ergebnis], k: Konfig, bei_werkzeug=None) -> lis
             )
             e.dateien = [_verschieben(d, k.fehler) for d in e.dateien if Path(d).exists()]
             ungueltig.append(e)
-        elif technisch or not erg:
-            e.pruefung = "nicht geprüft"
-            e.hinweise.append(
-                "WARNUNG: Lokale Prüfung konnte nicht laufen – "
-                + (
-                    "; ".join(g for p in technisch for g in validierung.gruende(p))
-                    or "kein Ergebnis"
-                )
-            )
+        elif technisch or fehlt or not erg:
+            gruende = [g for p in technisch for g in validierung.gruende(p)] + fehlt
+            _nicht_pruefbar(e, "; ".join(dict.fromkeys(gruende)) or "kein Ergebnis")
         else:
             e.pruefung = "gültig"
             e.hinweise.append(f"INFO: Lokal geprüft: gültig ({validierung.werkzeug_versionen()})")
@@ -848,6 +875,7 @@ def _verarbeiten(
     if fortschritt is not None and paare:
         melden.eingabe = eingabe_art([q for _r, qs in paare for q in qs])
     melden(1, 0, n_r, 1.0)
+    rechnung_von: dict[int, Rechnung] = {}
     for j, (r, quellen) in enumerate(paare):
         art = eingabe_art(quellen)
         name = Path(quellen[-1]).name if quellen else r.nummer
@@ -911,6 +939,7 @@ def _verarbeiten(
         if erg.status == "fehler":
             bad_files.update(quellen)
         lauf.ergebnisse.append(erg)
+        rechnung_von[id(erg)] = r
         melden(
             3,
             j + 1,
@@ -945,8 +974,16 @@ def _verarbeiten(
             melden(
                 4, nr_p, n_r, 1.0, datei=datei_p, werkzeug="KoSIT", fehler=Path(e.quellen[0]).name
             )
+        for e in fertig:  # ab rc3: Prüfung technisch ausgefallen -> „Zu prüfen“, nie ungeprüft in den Ausgang
+            if e.status != "pruefen":
+                continue
+            r = rechnung_von[id(e)]
+            r.hinweis("pruefen", e.nicht_pruefbar)
+            pruef_files.update(e.quellen)
+            zu_pruefen.append(r)
+            e.dateien = [k.pruefen / f"{sicherer_name(r.nummer)}.json"]
 
-    # Geprüfte (bzw. ungeprüfte, wenn Prüfung aus/Werkzeuge fehlen) Ausgaben in den Ausgang, je sofort ins Protokoll
+    # Geprüfte (bzw. bei ausgeschalteter Prüfung ungeprüfte) Ausgaben in den Ausgang, je sofort ins Protokoll
     protokolliert: set[int] = set()
     for e in lauf.ergebnisse:
         if e.entwurf is None:
@@ -1152,6 +1189,10 @@ def prueffall_freigeben(json_pfad: Path, k: Konfig) -> Ergebnis:
         erg.hinweise = _hinweise(r)
         try:
             ungueltig = k.nachpruefen and nachpruefen([erg], k)
+            if erg.status == "pruefen":  # ab rc3: Prüfung technisch ausgefallen – Prüffall bleibt liegen
+                erg.dateien = []
+                log.warning("Freigabe %s: %s", nr, erg.nicht_pruefbar)
+                return erg
             if not ungueltig:
                 erg.dateien = ablegen(ent, k)
         finally:

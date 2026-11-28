@@ -1218,8 +1218,9 @@ class Einstellungen(QDialog):
         _abschnitt(v, _("Prüfung"), erste=True)
         self.nachpruefen = QCheckBox(_("Nach Erstellung prüfen"))
         self.nachpruefen.setObjectName("nach_erstellung_pruefen")
-        self.nachpruefen.setChecked(bool(opt.get("nach_erstellung_pruefen", True)) and da)
-        self.nachpruefen.setEnabled(da)
+        # ab rc3 auch ohne Werkzeuge bedienbar: eingeschaltet gehen Rechnungen dann nach „Zu prüfen“ (nie
+        # ungeprüft in den Ausgang); wer bewusst ohne Prüfung arbeiten will, schaltet hier aus
+        self.nachpruefen.setChecked(bool(opt.get("nach_erstellung_pruefen", True)))
         v.addWidget(self.nachpruefen)
         if da:
             v.addWidget(
@@ -1235,9 +1236,12 @@ class Einstellungen(QDialog):
         else:
             v.addWidget(
                 lbl(
-                    _("Prüfwerkzeuge nicht gefunden (Ordner „werkzeuge“ neben dem Programm)."),
+                    _(
+                        "Prüfwerkzeuge nicht gefunden (Ordner „werkzeuge“ neben dem Programm). Solange die Prüfung "
+                        "eingeschaltet ist, gehen neue Rechnungen nach „Zu prüfen“ statt ungeprüft in den Ausgang. "
+                        "Abhilfe: Programm neu installieren."
+                    ),
                     "hinweis",
-                    enabled=False,
                     umbruch=True,
                 )
             )
@@ -1706,8 +1710,7 @@ class Einstellungen(QDialog):
             o.pop("nummernkreise", None)  # nichts eingestellt: Datei bleibt wie bisher
         o["polling"] = self.polling.isChecked()
         o["logs_anonymisieren"] = self.anonym.isChecked()
-        if self.nachpruefen.isEnabled():
-            o["nach_erstellung_pruefen"] = self.nachpruefen.isChecked()
+        o["nach_erstellung_pruefen"] = self.nachpruefen.isChecked()
         r["modus"] = self.modus()
         pe = r.setdefault("pdf_erkennung", {})
         for name, (gp, an, nur) in self.pdf.items():

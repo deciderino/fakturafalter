@@ -265,8 +265,8 @@ def test_einstellungen_dialog(fenster, qapp):
     d.show()
     qapp.processEvents()
     np = d.findChild(QCheckBox, "nach_erstellung_pruefen")
-    assert np.isEnabled() == validierung.bereit()
-    assert np.isChecked() == validierung.bereit()  # Standard: an (sofern Werkzeuge da)
+    # ab rc3 auch ohne Werkzeuge bedienbar (eingeschaltet: Rechnungen nach „Zu prüfen“); Standard: an
+    assert np.isEnabled() and np.isChecked()
     assert not [
         c for c in d.findChildren(QCheckBox) if "Dienst" in c.text()
     ]  # Platzhalter entfernt (0.5.0)

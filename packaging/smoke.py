@@ -20,7 +20,8 @@ liegt im Ordner „Protokoll“, im System-Temp bleibt kein „fakturafalter-…
 XRechnung-Zusatzdateien in den Unterordner „XRechnung“. Mit --headless-sekunden läuft die Überwachung ohne Netz
 (``unshare -rn``): die Updateprüfung muss still bleiben (keine Meldung auf der Konsole, nur Debug im Log).
 FAKTURAFALTER_* aus der Umgebung werden entfernt, damit wirklich das Paket prüft.
-Mit --ohne-werkzeuge (Paket ohne Prüfwerkzeuge) wird stattdessen „nicht geprüft“ erwartet.
+Mit --ohne-werkzeuge (Paket ohne Prüfwerkzeuge) läuft das Programm mit --ohne-pruefung (ab 1.0.0-rc3 gingen
+Rechnungen sonst nach „Zu prüfen“); erwartet wird dann eine leere Prüfspalte im Protokoll.
 Keine Online-Dienste.
 """
 
@@ -151,7 +152,7 @@ def main() -> int:
         help="zusätzlich --headless so lange laufen lassen und eine Datei einwerfen",
     )
     ap.add_argument(
-        "--ohne-werkzeuge", action="store_true", help="Paket ohne Prüfwerkzeuge: „nicht geprüft“"
+        "--ohne-werkzeuge", action="store_true", help="Paket ohne Prüfwerkzeuge: mit --ohne-pruefung"
     )
     ap.add_argument("programm", nargs="+")
     a = ap.parse_args()
@@ -159,7 +160,7 @@ def main() -> int:
     shutil.rmtree(BASIS, ignore_errors=True)
     env = {n: w for n, w in os.environ.items() if not n.startswith("FAKTURAFALTER_")}
     env["QT_QPA_PLATFORM"] = "offscreen"
-    erwartet = "nicht geprüft" if a.ohne_werkzeuge else "gültig"
+    erwartet = "" if a.ohne_werkzeuge else "gültig"
     temp_vorher = temp_reste(a.wine)
     ok = True
     pdfs = []
@@ -207,6 +208,8 @@ def main() -> int:
         for f in dateien:
             shutil.copy(BSP / f, b / "eingang" / Path(f).name)
         cmd = a.programm + ["--config", pf(b / "cfg" / "konfiguration.yaml"), "--einmal"]
+        if a.ohne_werkzeuge:
+            cmd.append("--ohne-pruefung")
         r = subprocess.run(
             cmd, env=env, capture_output=True, text=True, errors="replace", timeout=600
         )

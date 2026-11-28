@@ -38,9 +38,11 @@ def _validierung_falsch(monkeypatch, urteil, gesehen: list):
             gesehen.append(Path(p))
             assert Path(p).exists()
             ok = urteil(Path(p))
-            aus.append(
-                validierung.Pruefergebnis(str(p), "KoSIT", ok, [] if ok else ["[BR-01] kaputt"])
-            )
+            # ab rc3 braucht jede Datei das Ergebnis aller nötigen Werkzeuge (PDF: Mustang + KoSIT)
+            for w in sorted(pipeline._erwartete_werkzeuge(Path(p))):
+                aus.append(
+                    validierung.Pruefergebnis(str(p), w, ok, [] if ok else ["[BR-01] kaputt"])
+                )
         return aus
 
     monkeypatch.setattr(validierung, "pruefen", pruefen)

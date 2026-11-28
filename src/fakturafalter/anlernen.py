@@ -2425,6 +2425,9 @@ class Sitzung:
                         log.warning("Anlernen %s: %s", self.pfad.name, hw)
                     erg.status = "fehler"
                     raise _Verworfen
+                if erg.status == "pruefen":  # ab rc3: Prüfung technisch ausgefallen – nichts ungeprüft ablegen
+                    log.warning("Anlernen %s: %s", self.pfad.name, erg.nicht_pruefbar)
+                    raise _Verworfen
                 erg.dateien = pipeline.ablegen(ent, self.k)
             finally:
                 ent.verwerfen()

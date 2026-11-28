@@ -49,7 +49,8 @@ def test_option_aus_konfiguration(tmp_path):
     assert lade_konfig(b / "konfiguration.yaml").nachpruefen is False
 
 
-def test_technischer_fehler_bleibt_im_ausgang(konfig, eingang, monkeypatch):
+def test_technischer_fehler_geht_nach_pruefen(konfig, eingang, monkeypatch):
+    """Ab 1.0.0-rc3: Werkzeug technisch gescheitert -> „Zu prüfen“, nie ungeprüft in den Ausgang (rc2: Ausgang)."""
     monkeypatch.setattr(validierung, "bereit", lambda: True)
     monkeypatch.setattr(
         validierung,
@@ -63,8 +64,11 @@ def test_technischer_fehler_bleibt_im_ausgang(konfig, eingang, monkeypatch):
     )
     eingang("variante-a_positionen_utf8.csv")
     lauf = pipeline.verarbeiten(sorted(konfig.eingang.iterdir()), konfig)
-    ok = [e for e in lauf.ergebnisse if e.dateien]
-    assert ok and all(e.status == "ok" and e.pruefung == "nicht geprüft" for e in ok)
+    alle = lauf.ergebnisse
+    assert alle and all(e.status == "pruefen" and e.pruefung == "nicht geprüft" for e in alle)
+    assert all(any("OutOfMemoryError" in h and h.startswith("PRUEFEN: ") for h in e.hinweise) for e in alle)
+    assert not list(konfig.ausgang.glob("*.pdf"))
+    assert len(list(konfig.pruefen.glob("*.json"))) == len(alle)
 
 
 def test_gruende_deutsch():
@@ -278,7 +282,8 @@ def test_konform_false_landet_im_fehlerordner(konfig, eingang, monkeypatch):
     assert "ISO 19005-3 6.2.4.3-4" in bericht
 
 
-def test_ohne_iscompliant_bleibt_im_ausgang(konfig, eingang, monkeypatch):
+def test_ohne_iscompliant_geht_nach_pruefen(konfig, eingang, monkeypatch):
+    """Ohne PDF/A-Urteil kein „gültig“; ab 1.0.0-rc3 auch nicht in den Ausgang, sondern nach „Zu prüfen“."""
     monkeypatch.setattr(validierung, "bereit", lambda: True)
     monkeypatch.setattr(
         validierung,
@@ -291,10 +296,10 @@ def test_ohne_iscompliant_bleibt_im_ausgang(konfig, eingang, monkeypatch):
     )
     eingang("variante-a_positionen_utf8.csv")
     lauf = pipeline.verarbeiten(sorted(konfig.eingang.iterdir()), konfig)
-    ok = [e for e in lauf.ergebnisse if e.dateien]
-    assert ok and all(e.status == "ok" and e.pruefung == "nicht geprüft" for e in ok)
-    assert all(any("PDF/A-Konformität nicht geprüft" in h for h in e.hinweise) for e in ok)
-    assert all(Path(d).parent == konfig.ausgang for e in ok for d in e.dateien)
+    alle = lauf.ergebnisse
+    assert alle and all(e.status == "pruefen" and e.pruefung == "nicht geprüft" for e in alle)
+    assert all(any("PDF/A-Konformität nicht geprüft" in h for h in e.hinweise) for e in alle)
+    assert not list(konfig.ausgang.glob("*.pdf"))
 
 
 @pytest.mark.validierung
