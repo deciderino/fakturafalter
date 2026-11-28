@@ -15,6 +15,25 @@ Technische Einzelheiten stehen in [details.md](details.md) und [csv-format.md](c
 
 Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 
+## Inhalt
+
+1. [Installation](#1-installation)
+2. [Ersteinrichtung](#2-ersteinrichtung)
+3. [Schnellstart: CSV](#3-schnellstart-csv)
+4. [Schnellstart: XML](#4-schnellstart-xml)
+5. [Layout-Editor](#5-layout-editor)
+6. [Automatische Prüfungen](#6-automatische-prufungen)
+7. [Ablauf: Eingang → Ausgabe](#7-ablauf-eingang-ausgabe)
+8. [Absenderprofil](#8-absenderprofil)
+9. [Nur PDF](#9-nur-pdf)
+10. [Gutschrift](#10-gutschrift)
+11. [Steuer, Fremdwährung und Leitweg-ID](#11-steuer-sonderfalle-fremdwahrung-und-leitweg-id-ab-097)
+12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
+13. [Kommandozeile](#13-kommandozeile)
+14. [Häufige Probleme](#14-haufige-probleme)
+- [Profile von 0.9.11 und der Sprung auf 1.0](#profile-von-0911-und-der-sprung-auf-10)
+- [Rechtliches und Lizenz](#rechtliches-und-lizenz)
+
 ## 1. Installation
 
 Unter [Releases](https://github.com/deciderino/fakturafalter/releases) liegen
@@ -24,9 +43,11 @@ Es ist nichts extra zu installieren.
 
 - **Linux:** Die Datei `Fakturafalter-…-x86_64.AppImage` ausführbar machen
   (`chmod +x …`) und starten, zum Beispiel per Doppelklick oder im Terminal.
-- **Windows:** Das ZIP entpacken und `fakturafalter.exe` starten.
+- **Windows:** Das ZIP entpacken und `Fakturafalter.exe` starten.
   Eine Installation in Windows ist nicht nötig; der Ordner darf auf dem
-  Rechner oder einem Laufwerk liegen.
+  Rechner oder einem Laufwerk liegen. Für Skripte und Prüfungen liegt
+  `fakturafalter-cli.exe` im selben Ordner (Abschnitt 13). Im AppImage
+  heißt das Programm `fakturafalter` und versteht dieselben Schalter.
 
 Beim ersten Start führt ein kurzer Assistent durch Arbeitsordner und Absender.
 
@@ -53,7 +74,8 @@ Der Assistent hat vier Schritte: **Ordner** → **Absender** → **Woher kommen 
    Eingang legen.
 
 „Später einrichten“ ist jederzeit möglich; das Hauptfenster zeigt dann, was noch fehlt.
-Einstellungen lassen sich später unter **Einstellungen** ändern.
+Einstellungen (Sprache, Farbschema, Autostart, Ordner und die übrigen Optionen)
+änderst du später unter **Einstellungen** (Tastenkürzel Strg+,; Abschnitt 12).
 
 ## 3. Schnellstart: CSV
 
@@ -79,14 +101,12 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    (`.xlsx`) oder eine LibreOffice-Calc-Tabelle (`.ods`). Der Zuordnung einen
    Namen geben und **Weiter**.
 3. **Format:** Trennzeichen, Zeichensatz, Dezimalzeichen und Datumsformat sind
-   erkannt. Passt die Vorschau nicht, stelle sie um. Bei Excel/ODS wählst du statt
-   Trennzeichen und Zeichensatz das **Tabellenblatt** und die Zeile, in der die
-   **Kopfzeile** steht (Titelzeilen darüber erkennt der Assistent). Zahlen- und
-   Datumszellen übernimmt Fakturafalter genau, ohne Rundungsreste der
-   Tabellenkalkulation. Unter **Aufbau** kannst du
-   festlegen, ob jede Zeile eine Position ist, die Datei **Blöcke** hat
-   (eine Datei = eine Rechnung) oder eine Satzart-Spalte Kopf und Positionen
-   trennt. Sieht die Datei nach mehreren Blöcken aus, weist Fakturafalter darauf hin.
+   erkannt. Passt die Vorschau nicht, stelle sie um. Bei Excel/ODS wählst du das
+   **Tabellenblatt** und die Zeile der **Kopfzeile** (Titelzeilen darüber erkennt
+   der Assistent). Zahlen- und Datumszellen übernimmt Fakturafalter ohne
+   Rundungsreste. Unter **Aufbau** legst du fest, ob jede Zeile eine Position
+   ist, die Datei **Blöcke** hat (eine Datei = eine Rechnung) oder eine
+   Satzart-Spalte Kopf und Positionen trennt.
 4. **Spalten zuordnen** (nur wenn jede Zeile eine Position ist oder eine
    Satzart-Spalte Kopf und Positionen trennt): Über jeder Spalte steht, wofür
    Fakturafalter sie nimmt. Stimmt etwas nicht, wähle das Feld um oder
@@ -96,37 +116,29 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    „Feld suchen …“ findet auch „Käufer“, „Verkäufer“, „Buyer“, „Seller“ oder
    „BT-13“. Heißt eine Spalte schon `BT-13` (oder `bt_13`), ist sie gleich
    zugeordnet (ab 1.0.0-rc2).
-5. Nur bei **Blöcken** (eine Datei = eine Rechnung, ab 0.9.10, erweitert ab 0.9.11):
-   nach dem Format kommt **Blöcke festlegen**. Die CSV erscheint als farbige Tabelle
-   (eigene Farben im hellen und dunklen Theme, mit lesbarer Schrift). Blöcke kannst
-   du selbst hinzufügen, entfernen und umbenennen; Grenzen ziehst du mit der Maus
-   oder du markierst Zeilen und weist sie zu. Die Blockart (*normal* oder
-   *sich wiederholend / Positionsblock*) wählst du selbst. Ein normaler Block
-   liefert nur einen Teil der Rechnungsinfo (z. B. Kunde oder Beleg); die Rechnung
-   entsteht aus allen Blöcken zusammen. Die **Anfangsregel** wird aus den ersten
-   inhaltlichen Zeilen abgeleitet (Satzart-Wert auch in einer Datenzeile wie
-   `#Kopf;Testkunde;…`, dann Marker, dann Kopfzeile) – Zeilennummern werden nicht
-   gespeichert. Weiter ist nur gesperrt, wenn kein Block da ist oder ein Block
-   keine Zeilen hat. Danach **Spalten je Block:** auf eine Spalte klicken und das
-   Feld zuordnen; dieselbe Position darf in einem anderen Block ein anderes Feld
-   sein. Weiter erst, wenn Rechnungsnummer, Rechnungsdatum, Bezeichnung der
-   Position, Menge, Einzelpreis (netto), Steuersatz oder Steuerschlüssel und
-   Kundenname zugeordnet sind (die Kundennummer ist optional). Über der Feldliste
-   steht **„Feld suchen …“**: tippen filtert die gruppierte Liste (z. B.
-   „gesamtpreis“ → „Gesamtpreis der Position (nur Kontrolle)“). Ein
-   Kopffeld in mehreren Blöcken wird verglichen (Abweichung → Zu prüfen).
+5. Nur bei **Blöcken** (eine Datei = eine Rechnung): nach dem Format kommt
+   **Blöcke festlegen**. Die CSV erscheint als farbige Tabelle. Blöcke fügst du
+   hinzu, entfernst oder benennst du um; Grenzen ziehst du mit der Maus, oder
+   du markierst Zeilen und weist sie einer Blockart zu (*normal* oder *sich
+   wiederholend / Positionsblock*). Ein normaler Block liefert nur einen Teil
+   der Rechnung (z. B. Kunde oder Beleg); die Rechnung entsteht aus allen
+   Blöcken zusammen. Die **Anfangsregel** wird aus den ersten inhaltlichen
+   Zeilen abgeleitet, nicht aus Zeilennummern. Danach **Spalten je Block:** auf
+   eine Spalte klicken und das Feld zuordnen; dieselbe Spalte darf in einem
+   anderen Block ein anderes Feld sein. Weiter erst, wenn Rechnungsnummer,
+   Rechnungsdatum, Bezeichnung, Menge, Einzelpreis (netto), Steuersatz oder
+   Steuerschlüssel und Kundenname zugeordnet sind (die Kundennummer ist
+   optional). „Feld suchen …“ filtert die Liste. Ein Kopffeld in mehreren
+   Blöcken wird verglichen (Abweichung → Zu prüfen).
 
 ![CSV-Assistent: Zeilen als Blöcke markieren und den Blockarten zuordnen](bilder/assistent-csv.gif)
 
-6. **Textzeilen** und **Darstellung** (Standardaufbau und Blöcke): ob Kommentare oder gewollte Leerzeilen vorkommen; 0 und 0,00 gelten
-   als leer; Text zwischen zwei Positionen standardmäßig zur oberen Position;
-   Platzhalter `#LEER`; Positionsnummer, Menge, Einheit, Schalter
-   „Wenn die Einheit fehlt, Stück eintragen“ (die Sichtseite zeigt dann „Stk.“;
-   bei „Einheit wie in der CSV anzeigen“ die Schreibweise, die deine Datei bei
-   anderen Positionen für Stück verwendet) und
-   „Unterzeilen ohne Vorsatz anzeigen“ (z. B. ohne „Beschreibung:“ oder
-   „Art.-Nr.“ vor dem Wert). Die Darstellung erreichst du später
-   auch über **Darstellung…** an der Profilkarte.
+6. **Textzeilen** und **Darstellung:** ob Kommentare oder gewollte Leerzeilen
+   vorkommen; 0 und 0,00 gelten als leer; Text zwischen zwei Positionen gehört
+   standardmäßig zur oberen. Platzhalter `#LEER`. Schalter für fehlende Einheit
+   („Stück eintragen“, Sichtseite „Stk.“, oder die Schreibweise aus der CSV)
+   und „Unterzeilen ohne Vorsatz anzeigen“. Später erreichst du das über
+   **Darstellung…** an der Profilkarte.
 7. **Probe:** zeigt je Rechnung „bereit“ oder „braucht Prüfung“ – es wird
    nichts erzeugt. Optional **Sichtseite ansehen…**. Dann **Speichern**. Die
    Zuordnung erscheint als Karte unter „CSV-Zuordnungen“.
@@ -169,21 +181,16 @@ holen; eine frische Installation startet ohne diese Beispiele, das Standardprofi
 ist trotzdem vorhanden.
 
 Die Profildateien (`profil-….yaml`) liegen im **Profilordner** neben der
-Konfiguration. Unter **Einstellungen → Eingang & Vorlagen → Profilordner öffnen**
-(am Ende des CSV-Assistenten ebenfalls) öffnest du diesen Ordner: bei der
-portablen App das Verzeichnis `daten/` neben der AppImage oder der
-Windows-Anwendung, sofern es beschreibbar ist; sonst unter Linux
-`~/.config/fakturafalter/` (bzw. `$XDG_CONFIG_HOME/fakturafalter`), unter
-Windows `%LOCALAPPDATA%\Fakturafalter` (liegt noch eine Konfiguration unter
-`%APPDATA%\Fakturafalter`, gilt der weiter). Ein eigenes Menü „Profil
-exportieren“ gibt es nicht – die YAML-Datei kannst du aus diesem Ordner
-kopieren und mit **Profil übernehmen…** wieder einspielen.
+Konfiguration (**Einstellungen → Eingang & Vorlagen → Profilordner öffnen**).
+Bei der portablen App ist das `daten/` neben der AppImage oder der
+Windows-Anwendung, sofern beschreibbar; sonst unter Linux
+`~/.config/fakturafalter/`, unter Windows `%LOCALAPPDATA%\Fakturafalter`.
+Ein eigenes Menü „Profil exportieren“ gibt es nicht – die YAML-Datei kopierst
+du aus diesem Ordner und spielst sie mit **Profil übernehmen…** wieder ein.
 
-Ab 0.9.11.1 liest der Eingang die Spalten jedes Blocks gegen die Kopfzeile
-dieses Blocks (wie die Sichtseiten-Vorschau im Assistenten). Ein in 0.9.11
-eingerichtetes Blockprofil musst du nicht neu anlegen. Ab 0.9.11.2 werden
-EURO, Euro, € und EUR einheitlich als EUR gelesen; eine kurze Restzeile oder
-eine Textzeile im Positionsblock erzeugt nicht mehr die Meldung „Spalte fehlt“.
+Ein in 0.9.11 eingerichtetes Blockprofil musst du nicht neu anlegen: ab
+0.9.11.1 liest jeder Block gegen seine eigene Kopfzeile; ab 0.9.11.2 gelten
+EURO, Euro, € und EUR einheitlich als EUR.
 
 ### Skonto (ab 0.9.9)
 
@@ -196,6 +203,23 @@ deutschen Klartext wie bisher. Der Sichtteil der PDF zeigt nur den Klartext.
 Das Fälligkeitsdatum (BT-9) bleibt das Netto-Ziel. Verzug oder Mahnung nur als
 normalen Satz ohne `#` in die Bemerkung, nie als `#VERZUG#`. Einzelheiten:
 [csv-standard.md, § 4.6](csv-standard.md#46-zahlung-und-skonto).
+
+### Gegenprüfung und Anlernen aus Paaren
+
+Auf der Profilkarte (CSV) kannst du zwei Schalter setzen, wenn neben der CSV
+ein Druck-PDF mit gleichem Namen liegt:
+
+- **Gegenprüfung: CSV mit dem Druck vergleichen.** Fakturafalter sucht Nummer,
+  Datum, Steuer, IBAN und Summen im Druck. Weicht ein Wert ab (Toleranz 0,01 €),
+  geht die Rechnung nach **Zu prüfen**.
+- **Anlernen: Layout aus Paaren CSV + PDF lernen.** Aus jedem Paar ohne
+  Abweichung lernt Fakturafalter das Druck-Layout als Vorlage (ohne KI).
+  „Nur PDF“ ohne CSV bleibt ein eigener Weg (Abschnitt 9).
+
+**Hinweis.** Die CSV bleibt die Quelle der Rechnungsdaten. Das Druck-PDF dient
+hier nur zum Vergleich und zum Lernen. Ob der Original-Druck die Sichtseite
+bleibt, stellst du unter Ausgabe bzw. mit dem Haken „Zusätzlich das PDF der
+Rechnung verwenden“ ein (Abschnitt 7).
 
 ## 4. Schnellstart: XML
 
@@ -223,14 +247,22 @@ verschiebst du auf der Seite und passt die Größe an den Ecken an.
 ![Layout-Editor mit Briefpapier und markiertem Rechnungskopf](bilder/layouteditor.png)
 
 Den **Layout-Editor** öffnest du unter Einstellungen → Absender →
-„Layout gestalten…“. Er bestimmt den sichtbaren Teil der *erzeugten*
-Rechnung, wenn die Sichtseite neu gebaut wird – typischerweise bei CSV oder
-XML ohne den Haken „Zusätzlich das PDF der Rechnung verwenden“, oder wenn
-unter Ausgabe das Sichtbild „Immer neu erzeugen“ steht.
+**Layout gestalten…**. Er bestimmt den sichtbaren Teil der *erzeugten*
+Rechnung, wenn die Sichtseite neu gebaut wird (Abschnitt 7, Sichtbild).
 
-Links die Bausteine, in der Mitte die Seite mit Beispieldaten, rechts die
-Eigenschaften in mm. Du kannst Logo und Briefpapier laden, Text- und Bildfelder
-hinzufügen und die Reihenfolge der Ebenen ändern.
+1. Optional Briefpapier laden und unter **Briefpapier…** anhaken, was schon
+   draufsteht (Seite 1 und Folgeseite getrennt). Fakturafalter liest das
+   Briefpapier nicht – prüfe danach die Vorschau.
+2. Bausteine und Textfelder mit der Maus verschieben; an den Ecken die Größe
+   ändern. **Raster an** hilft beim Ausrichten. **Folgeseite** zeigt die
+   zweite Seite, **Vorschau mit Beispieldaten** die fertige Rechnung.
+3. Links die Bausteine, rechts die Eigenschaften in mm. Logo und weitere
+   Text- oder Bildfelder kannst du hinzufügen und in der Ebenenreihenfolge
+   ändern.
+4. Die Fußleiste prüft die Pflichtangaben (siehe unten). Dann speichern.
+
+**Hinweis.** Das Layout gilt nur, wenn die Sichtseite neu erzeugt wird.
+Die strukturierten Daten (XML) ändert es nicht.
 
 **Layoutformat 2 (ab 1.0.0-rc2).**
 
@@ -243,10 +275,8 @@ hinzufügen und die Reihenfolge der Ebenen ändern.
   Handelsregister, USt-IdNr., Steuernummer, Bank und Kontakt). Bei der
   Empfängeranschrift schaltest du die **Rücksendezeile** über der Anschrift
   (für Fensterkuverts, Standard: an).
-- Nach dem Laden eines Briefpapiers (oder über **Briefpapier…**) hakst du an, was
-  schon draufsteht: **„Briefpapier enthält:“**. Das druckt Fakturafalter auf dieser
-  Seite nicht noch einmal. Seite 1 und Folgeseite haben getrennte Haken.
-  Fakturafalter liest das Briefpapier nicht – prüfe danach die Vorschau.
+- **„Briefpapier enthält:“** – was du anhakt, druckt Fakturafalter auf dieser
+  Seite nicht noch einmal. Die Haken gelten je Seite.
 - Die Fußleiste prüft nach § 14 Abs. 4 UStG, ob jede Pflichtangabe mindestens
   einmal auf der Rechnung steht: Name und Anschrift des Verkäufers, USt-IdNr. oder
   Steuernummer (die, die im Absender steht), das Handelsregister nur, wenn keine
@@ -319,6 +349,9 @@ Du kannst vorhandene Dateien auch gezielt prüfen:
 
     fakturafalter --pruefe datei.pdf datei.xml
 
+Unter Windows heißt das Programm `fakturafalter-cli.exe`. Weitere Schalter
+stehen in Abschnitt 13.
+
 Die eingebaute Prüfung ersetzt nicht deine eigene Kontrolle vor dem Versand.
 
 ## 7. Ablauf: Eingang → Ausgabe
@@ -329,6 +362,25 @@ oder wählst sie von Hand bzw. ziehst sie ins Fenster.
 ![Statusleiste: Überwachung, Umwandeln von Hand und Fortschritt](bilder/statusleiste.gif)
 
 ![Hauptfenster von Fakturafalter, Überwachung aktiv](bilder/hauptfenster.png)
+
+### Hauptfenster
+
+Das Hauptfenster zeigt, ob die Überwachung läuft, ob etwas zu tun ist und wie
+viele Rechnungen heute erstellt wurden. Oben: Schalter **Überwachung**,
+**Jetzt einlesen** (F5), **Umwandeln …**, **Eingang öffnen** und
+**Einstellungen** (Strg+,). Darunter die Karten **Zu tun** (Einrichten,
+Anlernen, Prüfen). Unten die Statusleiste sowie **Protokoll** (Strg+L) und
+**Ausgang öffnen**.
+
+**Hinweis.** Fakturafalter läuft typischerweise in einer Instanz: ein zweiter
+Start holt das bestehende Fenster nach vorn.
+
+### Überwachung
+
+Die Überwachung beobachtet den Eingangsordner und startet die Verarbeitung,
+sobald eine passende Datei erscheint. Mit dem Schalter **Überwachung** schaltest
+du sie an und aus (Status: aktiv, pausiert oder einrichten). **Jetzt einlesen**
+arbeitet den Eingang einmal sofort ab, ohne auf eine neue Datei zu warten.
 
 Unter **Einstellungen → Eingang & Vorlagen** stellst du das **Eingangsformat** ein:
 **CSV** oder **XML (ZUGFeRD / XRechnung)**, bei Bedarf mit dem Haken auf das
@@ -342,6 +394,11 @@ Original-PDF. **Nur PDF** siehe Abschnitt 9.
 4. Fertige Dateien liegen im `Ausgang`, die Quellen wandern nach `Erledigt`.
    Das Protokoll `protokoll.tsv` im Ordner `Protokoll` hält Nummer, Status und
    Prüfstand fest.
+
+**Hinweis.** Liegt der Eingang auf einem Netzlaufwerk, das Dateisystem-Ereignisse
+nicht zuverlässig liefert, setzt du unter **Einstellungen → Ordner** den Haken
+**Eingang liegt auf Netzlaufwerk**. Fakturafalter fragt den Ordner dann regelmäßig
+ab (Polling). Alternativ startest du mit `--polling` (Abschnitt 13).
 
 ### Umwandeln von Hand (ab 1.0.0-rc2)
 
@@ -360,8 +417,8 @@ Eingangsformat (z. B. Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`)), sagt Fak
 
 **Ausgang als Postbox.** In den Ausgang kommt nur die fertige, geprüfte Datei,
 und zwar in einem Schritt (keine halben oder temporären Dateien). Gibt es eine
-XRechnung dazu, kommt sie vor der PDF. Ein Archiv, das den Ausgang überwacht,
-ein anderes Programm oder du selbst darf den Ausgang jederzeit leeren – auch
+XRechnung dazu, kommt sie vor der PDF. Dein Archiv- oder DMS-Programm, das den
+Ausgang überwacht, oder du selbst dürfen den Ausgang jederzeit leeren – auch
 `Erledigt`. Die Doppelprüfung stützt sich auf das Protokoll, nicht auf den
 Ausgang.
 
@@ -375,13 +432,30 @@ Ein altes `protokoll.tsv` im Ausgang (bis Version 0.9.5) wird nicht mehr
 gelesen; wer die alten Nummern für die Doppelprüfung behalten will, kopiert es
 vor dem ersten Lauf in den Ordner `Protokoll`.
 
-**XRechnung-Datei.** Unter Einstellungen → Ausgabe schaltest du **XRechnung
-zusätzlich erzeugen** ein und pflegst eine einfache Liste: je Eintrag
-Kundenname und/oder Kundennummer und optional eine Leitweg-ID (BT-10). Trifft
-Name oder Nummer einer Rechnung, legt Fakturafalter zusätzlich zur ZUGFeRD-PDF
-eine XRechnung (CII, lokal mit KoSIT geprüft) ab. Die Ablage wählst du daneben:
-im Ausgang neben der PDF oder im Unterordner `XRechnung`. Die Leitweg-ID aus
-der Quelle hat Vorrang; die Liste füllt sie nur, wenn die Datei keine mitbringt.
+### Sichtbild
+
+Unter **Einstellungen → Ausgabe → Sichtbild** entscheidest du, was auf der
+erzeugten PDF zu sehen ist.
+
+- **Original-Druck verwenden (sonst neu erzeugen):** Hat die Rechnung ein
+  Original-PDF (Haken „Zusätzlich das PDF der Rechnung verwenden“ oder
+  Nur-PDF-Modus), bleibt dieser Druck die Sichtseite. Fehlt er, wird die Seite
+  neu gebaut.
+- **Immer neu erzeugen:** Die Sichtseite kommt immer aus dem Layout-Editor,
+  auch wenn ein Druck-PDF daneben liegt.
+
+**Hinweis.** Das Layout (Abschnitt 5) gilt nur, wenn die Sichtseite neu erzeugt
+wird. Die strukturierten Daten (XML) ändert das Sichtbild nicht.
+
+### XRechnung-Liste
+
+Unter Einstellungen → Ausgabe schaltest du **XRechnung zusätzlich erzeugen**
+ein und pflegst eine einfache Liste: je Eintrag Kundenname und/oder
+Kundennummer und optional eine Leitweg-ID (BT-10). Trifft Name oder Nummer
+einer Rechnung, legt Fakturafalter zusätzlich zur ZUGFeRD-PDF eine XRechnung
+(CII, lokal mit KoSIT geprüft) ab. Die Ablage wählst du daneben: im Ausgang
+neben der PDF oder im Unterordner `XRechnung`. Die Leitweg-ID aus der Quelle
+hat Vorrang; die Liste füllt sie nur, wenn die Datei keine mitbringt.
 
 Mit Haken startet die Verarbeitung, sobald PDF und CSV bzw. XML mit gleichem
 Namen im Eingang liegen. Bis dahin zeigt die Karte „Zu tun“, dass auf das
@@ -402,16 +476,18 @@ Status kurz:
 - **Fehler** – Erzeugung oder lokale Nachprüfung ist gescheitert. Begründung
   liegt bei den Dateien im Ordner `Fehler`, technische Details in der Logdatei.
 
+### Prüfansicht
+
 ![Prüfdialog: Abweichung oder Hinweis zur Rechnung](bilder/pruefen.png)
 
-Über **Zu tun** bzw. **Prüfen** öffnest du die Prüfansicht. Hinweise erscheinen
-in der Oberfläche und im Protokoll, **ohne** extra Fenster. Die technischen
-Einzelheiten stehen in der **Logdatei** (Schaltfläche „Logdatei öffnen“ in der
-Prüfansicht, oder der Ordner `logs/` neben der Konfiguration).
+Über die Karte **Zu tun** bzw. **Prüfen** öffnest du die Prüfansicht. Hinweise
+erscheinen in der Oberfläche und im Protokoll, **ohne** extra Fenster.
 
-In der Prüfansicht kannst du die Rechnung ansehen, verwerfen (Dateien nach
-`Fehler`) oder – je nach Fall – mit einem neuen Sichtbild erstellen lassen.
-Die Pflichtprüfung läuft dabei erneut.
+Dort kannst du die Rechnung ansehen, verwerfen (Dateien nach `Fehler`) oder –
+je nach Fall – mit einem neuen Sichtbild erstellen lassen. Die Pflichtprüfung
+läuft dabei erneut. Technische Details stehen in der **Logdatei** (Schaltfläche
+„Logdatei öffnen“ in der Prüfansicht, oder der Ordner `logs/` neben der
+Konfiguration).
 
 ### Dateiname und Rechnungsnummer (ab 0.9.5)
 
@@ -675,11 +751,60 @@ Fehlt beides, dient wie bisher die Kundennummer als Käuferreferenz. Sieht der W
 Prüfziffer (Mod 97-10) streng; eine falsche Leitweg-ID geht nach „Zu prüfen“. Andere Werte (Kundennummern)
 werden nicht als Leitweg-ID geprüft.
 
-## 12. Logs, Anonymisieren und Updateprüfung
+## 12. Einstellungen, Logs und Updates
+
+Alle dauerhaften Optionen erreichst du über **Einstellungen** (Strg+,). Links
+sechs Bereiche, unten **Speichern**. Was du in der Ersteinrichtung festlegst,
+änderst du hier später.
+
+- **Allgemein:** Start, Infobereich, Sprache, Farbschema, Datenschutz und Updates.
+- **Absender:** dein Unternehmen und **Layout gestalten…** (Abschnitte 5 und 8).
+- **Eingang & Vorlagen:** Format CSV, XML oder Nur PDF, Profile, Assistenten
+  und Anlernen (Abschnitte 3, 4 und 9).
+- **Ausgabe:** Sichtbild, XRechnung-Liste, Dateinamen und Nummernkreise
+  (Abschnitt 7).
+- **Prüfung:** „Nach Erstellung prüfen“ (Abschnitt 6).
+- **Ordner:** Arbeitsordner, einzelne Ordner, Protokollordner, Netzlaufwerk.
+
+### Start, Sprache und Farbschema
+
+Unter **Allgemein → Start und Hintergrund**:
+
+- **Mit dem System starten** – Fakturafalter wird nach der Anmeldung
+  automatisch gestartet.
+- **Minimiert im Infobereich (Tray) starten** – das Fenster bleibt unsichtbar,
+  bis du das Symbol anklickst. Dasselbe erreicht `--minimiert` (Abschnitt 13).
+- **Fenster schließen = im Tray weiterlaufen** (Standard an) – das
+  Schließen-Kreuz versteckt das Fenster; die Überwachung läuft weiter.
+  Beenden geht über das Tray-Menü. Das Tray-Symbol zeigt die Zahl offener
+  Aufgaben.
+
+Unter **Darstellung** wählst du die **Sprache** (Deutsch oder English) und das
+**Farbschema** (Wie System, Hell, Dunkel). Beides gilt nach **Speichern**; das
+Fenster wird neu aufgebaut.
+
+**Hinweis.** Fehlt auf dem System ein Infobereich, sind die Tray-Schalter
+ausgegraut. Ein zweiter Start holt typischerweise das bestehende Fenster nach
+vorn (eine Instanz).
+
+### Ordner
+
+Unter **Ordner** liegt der **Arbeitsordner** mit den Unterordnern Eingang,
+Ausgang, Erledigt, Pruefen, Fehler und Protokoll (Abschnitt 2). Mit **Ordner
+einzeln festlegen** kannst du diese Pfade getrennt setzen, etwa den Eingang auf
+ein Netzlaufwerk. Den Ort von `protokoll.tsv` änderst du unter
+**Protokollordner**.
+
+**Hinweis.** Liefert das Netzlaufwerk Dateisystem-Ereignisse nicht zuverlässig,
+setze **Eingang liegt auf Netzlaufwerk**. Fakturafalter fragt den Ordner dann
+regelmäßig ab (Polling). Alternativ startest du mit `--polling`.
+
+### Logs und Anonymisieren
 
 Die Logdatei liegt im Ordner `logs/` neben der Konfiguration
 (rotierend, typisch 1 MB × 5 Dateien). Dort stehen die technischen Details,
-nicht in der Oberfläche.
+nicht in der Oberfläche. Du öffnest sie über die Prüfansicht oder den Ordner
+neben der Konfiguration.
 
 Unter Einstellungen → Allgemein → Datenschutz kannst du **„Logs anonymisieren“**
 einschalten. Dann erscheinen Namen, Anschriften, IBAN, USt-IdNr., E-Mail-Adressen
@@ -700,10 +825,58 @@ Release-Seite; heruntergeladen oder installiert wird nichts.
 
 Einstellungen → Allgemein → **Updates**: „Beim Start nach Updates suchen“
 (Standard an) abschalten, „Pre-Releases einbeziehen“ (Standard aus) oder
-„Jetzt prüfen“. Im Hintergrundmodus (`--headless`) steht ein Hinweis nur in der
-Logdatei.
+**Jetzt prüfen**. Im Hintergrundmodus (`--headless`) steht ein Hinweis nur in
+der Logdatei.
 
-## 13. Häufige Probleme
+## 13. Kommandozeile
+
+Auf der Kommandozeile steuerst du dieselbe Verarbeitung ohne oder mit
+Oberfläche. Unter **Linux** (AppImage) heißt das Programm `fakturafalter`.
+Unter **Windows** startet `Fakturafalter.exe` nur die Oberfläche; für Skripte
+und Prüfungen nutzt du `fakturafalter-cli.exe` im selben Ordner.
+
+Ohne weiteren Schalter startet die Oberfläche. Typische Aufrufe:
+
+    fakturafalter
+    fakturafalter --config konfiguration.yaml --einmal
+    fakturafalter --config konfiguration.yaml --headless
+    fakturafalter --pruefe datei.pdf datei.xml
+    fakturafalter --dateien a.csv b.pdf
+
+Unter Windows ersetzt du `fakturafalter` durch `fakturafalter-cli.exe`.
+
+| Schalter | Wirkung |
+| --- | --- |
+| `--config` / `-c` | Konfigurationsdatei (YAML). Ohne Angabe: `./konfiguration.yaml`, sonst der portable bzw. Benutzerordner. |
+| `--einmal` | Eingang einmal abarbeiten und beenden. |
+| `--headless` | Dauerhaft überwachen, ohne Oberfläche (Dienst/Autostart). |
+| `--dateien` | Nur die genannten Dateien verarbeiten; die Originale bleiben liegen. |
+| `--pruefe` | Vorhandene PDF/XML lokal mit Mustang/veraPDF und KoSIT prüfen (Abschnitt 6). |
+| `--gui` | Oberfläche starten (Standard, wenn kein anderer Modus gesetzt ist). |
+| `--minimiert` | Oberfläche nur im Infobereich starten. |
+| `--polling` | Ordner abfragen statt Dateisystem-Ereignisse (Netzlaufwerke). |
+| `--validieren` | Prüfung nach Erstellung für diesen Aufruf erzwingen. |
+| `--ohne-pruefung` | Prüfung nach Erstellung für diesen Aufruf aus. |
+| `-v` / `--verbose` | Ausführliche Logausgabe. |
+| `--version` | Versionsnummer ausgeben. |
+
+`--einmal`, `--headless`, `--dateien`, `--pruefe` und `--gui` schließen einander aus.
+
+**Hinweis.** Nach `--einmal`, `--headless` oder `--dateien` gilt die Einstellung
+„Nach Erstellung prüfen“ (Standard an); `--ohne-pruefung` bzw. `--validieren`
+überschreibt sie nur für diesen Aufruf. Im Headless-Betrieb steht ein
+Update-Hinweis nur in der Logdatei.
+
+## 14. Häufige Probleme
+
+**Das Fenster ist weg, das Programm läuft aber weiter.**
+„Fenster schließen = im Tray weiterlaufen“ ist an (Standard). Ein Klick auf
+das Symbol im Infobereich holt das Fenster zurück; Beenden nur über das
+Tray-Menü.
+
+**Dateien auf dem Netzlaufwerk werden nicht erkannt.**
+Unter Einstellungen → Ordner den Haken **Eingang liegt auf Netzlaufwerk**
+setzen oder mit `--polling` starten (Abschnitte 12 und 13).
 
 **Die Überwachung startet nicht / es fehlt noch etwas.**
 Im Hauptfenster oder in den Einstellungen fehlt oft der Arbeitsordner oder
