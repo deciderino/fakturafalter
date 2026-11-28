@@ -82,6 +82,9 @@ VORSCHAU_ZEILEN = 8
 MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember")
 NICHT = "– nicht verwenden –"
+# ab rc3 (A5): geratene Vorschläge (Wortanfang, mehrdeutiger Name) gelb markieren
+UNSICHER_TIPP = "Vorschlag geraten – bitte prüfen."
+UNSICHER_HINWEIS = "Gelb markiert = Vorschlag geraten, bitte prüfen: {spalten}"
 
 
 def _seite() -> tuple[QWidget, QVBoxLayout]:
@@ -833,14 +836,15 @@ class CsvAssistent(_Assistent):
         # box_text liegt auf der Textzeilen-Seite und darf hier nicht versteckt werden.
         if bloecke:
             kopf = ce.einzigartige_spalten(fmt) or list(fmt.kopf)
-            vorschlag = ce.spalten_vorschlagen(kopf, fmt.zeilen)
+            unsicher: set[str] = set()
+            vorschlag = ce.spalten_vorschlagen(kopf, fmt.zeilen, unsicher=unsicher)
             if self.alt:
                 alt = {f: s for f, s in ce.profil_zuordnung(self.alt).items() if s in kopf}
                 if alt:
-                    vorschlag = alt
+                    vorschlag, unsicher = alt, set()
             je_spalte = {s: f for f, s in vorschlag.items()}
             zeilen = self._vorschauwerte_fuer(kopf)
-            self._map_tabelle(kopf, zeilen, je_spalte)
+            self._map_tabelle(kopf, zeilen, je_spalte, unsicher)
             if getattr(self, "l_fehlt", None):
                 self.l_fehlt.setText(
                     _(
@@ -854,13 +858,14 @@ class CsvAssistent(_Assistent):
                 self.l_fehlt.style().unpolish(self.l_fehlt)
                 self.l_fehlt.style().polish(self.l_fehlt)
             return
-        vorschlag = ce.spalten_vorschlagen(fmt.kopf, fmt.zeilen)
+        unsicher: set[str] = set()
+        vorschlag = ce.spalten_vorschlagen(fmt.kopf, fmt.zeilen, unsicher=unsicher)
         if self.alt:
             alt = {f: s for f, s in ce.profil_zuordnung(self.alt).items() if s in fmt.kopf}
             if alt:
-                vorschlag = alt
+                vorschlag, unsicher = alt, set()
         je_spalte = {s: f for f, s in vorschlag.items()}
-        self._map_tabelle(fmt.kopf, fmt.zeilen, je_spalte)
+        self._map_tabelle(fmt.kopf, fmt.zeilen, je_spalte, unsicher)
 
     def _bloecke_tabelle(self) -> None:
         self.bloecke = ce.bloecke_schneiden_fmt(self.fmt)
@@ -926,13 +931,19 @@ class CsvAssistent(_Assistent):
         daten = [w for _n, w in b.get("daten") or []]
         typ = b.get("typ") or ""
         gespeichert = self.zuordnung_je.get(typ)
-        vorschlag = gespeichert or ce.spalten_vorschlagen(kopf, daten)
+        unsicher: set[str] = set()
+        vorschlag = gespeichert or ce.spalten_vorschlagen(kopf, daten, unsicher=unsicher)
         je_spalte = {s: f for f, s in vorschlag.items()}
-        self._map_tabelle(kopf, daten, je_spalte)
+        self._map_tabelle(kopf, daten, je_spalte, set() if gespeichert else unsicher)
 
     def _map_tabelle(
-        self, kopf: list[str], zeilen: list[list[str]], je_spalte: dict[str, str]
+        self,
+        kopf: list[str],
+        zeilen: list[list[str]],
+        je_spalte: dict[str, str],
+        unsicher: set[str] | None = None,
     ) -> None:
+        """``unsicher``: Spalten mit geratenem Vorschlag – gelb markiert, bis man die Auswahl ändert (ab rc3)."""
         t = self.t_map
         t.clear()
         t.setColumnCount(len(kopf))
@@ -949,6 +960,10 @@ class CsvAssistent(_Assistent):
             b.addItem(_(NICHT), "")
             _feldliste_gruppiert(b)
             b.setCurrentIndex(max(0, b.findData(je_spalte.get(sp, ""))))
+            if sp in (unsicher or ()) and b.currentData():
+                b.setProperty("unsicher", True)
+                b.setToolTip(_(UNSICHER_TIPP))
+            b.currentIndexChanged.connect(lambda _i, s=j: self._unsicher_loesen(s))
             b.currentIndexChanged.connect(lambda _i, s=j: self._zuordnung_geaendert(s))
             b.currentIndexChanged.connect(lambda _i, s=j: self._map_spalte_waehlen(s))
             t.setCellWidget(0, j, b)
@@ -960,6 +975,19 @@ class CsvAssistent(_Assistent):
         for j in range(len(kopf)):
             t.setColumnWidth(j, max(t.columnWidth(j), 200))
         self._zuordnung_geaendert(None)
+
+    def _unsicher_loesen(self, spalte: int) -> None:
+        """Nach eigener Auswahl ist der Vorschlag nicht mehr geraten: gelbe Markierung weg."""
+        b = self.spalten[spalte]
+        if b.property("unsicher"):
+            b.setProperty("unsicher", False)
+            b.setToolTip("")
+            b.style().unpolish(b)
+            b.style().polish(b)
+
+    def _unsichere_spalten(self) -> list[str]:
+        kopf = getattr(self, "_map_kopf", None) or []
+        return [kopf[j] for j, b in enumerate(self.spalten) if b.property("unsicher") and b.currentData() and j < len(kopf)]
 
     def _map_spalte_waehlen(self, spalte: int) -> None:
         """Gewählte CSV-Spalte in der Feldsuche rechts zeigen."""
@@ -1066,8 +1094,12 @@ class CsvAssistent(_Assistent):
             )
             self.l_fehlt.setVisible(bool(fehlt))
         brutto = ce.brutto_spalten(self._alle_zuordnungen())
-        self.l_warnung.setText("\n".join(_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto))
-        self.l_warnung.setVisible(bool(brutto))
+        warnungen = [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto]
+        unsicher = self._unsichere_spalten()
+        if unsicher:
+            warnungen.append(_(UNSICHER_HINWEIS).format(spalten=", ".join(f"„{s}“" for s in unsicher)))
+        self.l_warnung.setText("\n".join(warnungen))
+        self.l_warnung.setVisible(bool(warnungen))
         self._steuer_bauen(z.get("steuer"))
         einheit_werte = (
             ce.spalte_in_datei(self.fmt, z["BT-130"]) if z.get("BT-130") and self.fmt else []

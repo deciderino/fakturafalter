@@ -256,3 +256,72 @@ def test_a4_ods_angezeigte_nullen_bleiben():
     zahl = etree.fromstring(f'<table:table-cell {ns} office:value-type="float" office:value="10.5">'
                             "<text:p>10,50</text:p></table:table-cell>")
     assert tabellen._ods_zelle(zahl).wert == D("10.5")
+
+
+# ------------------------------------------------------------------ A5 Fehlvorschläge und fehlende Synonyme
+@pytest.mark.parametrize("name, feld", [
+    # vor rc3 falsch: Artikelname -> Artikelnummer, Leistung -> Lieferdatum, Rechnungsempfänger -> Rechnungsnummer
+    ("Artikelname", "BT-153"), ("Artikeltext", "BT-153"), ("Leistung", "BT-153"),
+    ("Leistungsbeschreibung", "BT-153"), ("Rechnungsempfänger", "BT-44"), ("Rechnung an", "BT-44"),
+    ("Debitor Name", "BT-44"), ("Rechnungsbetrag", "BT-112"),
+    # vor rc3 gar nicht erkannt
+    ("Stückpreis", "BT-146"), ("VK-Preis", "BT-146"), ("Netto-Einzelpreis", "BT-146"), ("Stundensatz", "BT-146"),
+    ("E-Preis", "BT-146"), ("Produkt", "BT-153"), ("Produktname", "BT-153"), ("Ware", "BT-153"),
+    ("Item", "BT-153"), ("Fakturadatum", "BT-2"), ("Ausstellungsdatum", "BT-2"), ("USt-Schlüssel", "steuer"),
+    ("Tax rate", "steuer"), ("Einh.", "BT-130"), ("Stückzahl", "BT-129"), ("Billing Name", "BT-44"),
+    ("Auftraggeber", "BT-44"), ("Faktura-Nr", "BT-1"), ("Re-Nummer", "BT-1"), ("Endbetrag", "BT-112"),
+    ("Zahlbetrag", "BT-115"), ("USt-Betrag", "ust_position"),
+])
+def test_a5_vorschlag(name, feld):
+    z = ce.spalten_vorschlagen([name])
+    assert z == {feld: name}
+
+
+@pytest.mark.parametrize("name", ["Netto", "Gesamt", "Rechnungstext", "Artikelbezeichnung"])
+def test_a5_kein_falscher_wortanfang(name):
+    z = ce.spalten_vorschlagen([name])
+    assert z.get("BT-1") != name and z.get("BT-155") != name and z.get("BT-72") != name
+
+
+def test_a5_bisherige_namen_bleiben():
+    kopf = KOPF.split(";")
+    z = ce.spalten_vorschlagen(kopf)
+    assert z["BT-1"] == "Rechnungsnummer" and z["BT-72"] == "Leistungsdatum" and z["BT-153"] == "Bezeichnung"
+    assert z["BT-44"] == "Kundenname" and z["BT-146"] == "Einzelpreis" and z["steuer"] == "Steuersatz"
+    unsicher: set[str] = set()
+    ce.spalten_vorschlagen(kopf, unsicher=unsicher)
+    assert not unsicher  # eindeutige Namen: nichts gelb
+
+
+def test_a5_unsicher_bei_wortanfang_und_mehrdeutigem_namen():
+    unsicher: set[str] = set()
+    z = ce.spalten_vorschlagen(["Nr", "Kunde", "Bezeichnung", "Preis netto", "Menge"], unsicher=unsicher)
+    assert z["BT-1"] == "Nr" and z["BT-146"] == "Preis netto"
+    assert unsicher == {"Nr", "Kunde", "Preis netto"}
+
+
+def test_a5_umsatzsteuer_mit_betraegen_ist_steuerbetrag(tmp_path, konfig):
+    # „Umsatzsteuer“ mit 2,85 ist der Betrag der Zeile; mit 19 der Satz
+    unsicher: set[str] = set()
+    z = ce.spalten_vorschlagen(["Umsatzsteuer"], [["2,85"], ["0,70"]], unsicher=unsicher)
+    assert z == {"ust_position": "Umsatzsteuer"} and unsicher == {"Umsatzsteuer"}
+    assert ce.spalten_vorschlagen(["Umsatzsteuer"], [["19"], ["7"]]) == {"steuer": "Umsatzsteuer"}
+    assert ce.spalten_vorschlagen(["USt"], [["1"], ["2"]]) == {"steuer": "USt"}  # Schlüssel bleiben Satz
+    kopf = KOPF.replace("Summe USt", "Umsatzsteuer")
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert z["steuer"] == "Steuersatz" and z["ust_position"] == "Umsatzsteuer"
+    (r,) = _lesen(pfad, p, konfig)
+    assert not _texte(r, "fehler"), _texte(r)
+
+
+def test_a5_ende_zu_ende_mit_ungewohnten_namen(tmp_path, konfig):
+    kopf = ("Faktura-Nr;Fakturadatum;Leistungsdatum;Rechnungsempfänger;Straße;PLZ;Ort;Artikelname;Stückzahl;Einh.;"
+            "Stückpreis;Steuersatz;USt-Betrag")
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert z["BT-1"] == "Faktura-Nr" and z["BT-44"] == "Rechnungsempfänger" and z["BT-153"] == "Artikelname"
+    assert "BT-155" not in z
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.name == "Beispiel Handel GmbH" and r.positionen[0].bezeichnung == "Schraube M6"
+    assert not _texte(r, "fehler"), _texte(r)

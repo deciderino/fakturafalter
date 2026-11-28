@@ -136,6 +136,7 @@ def css(c: dict[str, str]) -> str:
     QLineEdit, QSpinBox, QComboBox {{ background: {c["base"]}; border: 2px solid {c["btn_b"]}; border-radius: 4px;
                    min-height: 44px; padding: 0px 8px; }}
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {c["acc"]}; }}
+    QComboBox[unsicher="true"] {{ background: {c["in_bg"]}; border-color: {c["busy"]}; }}
     QDoubleSpinBox {{ background: {c["base"]}; border: 2px solid {c["btn_b"]}; border-radius: 4px; padding: 0px; }}
     QDoubleSpinBox:focus {{ border-color: {c["acc"]}; }}
     QDoubleSpinBox:disabled {{ background: {c["dis_bg"]}; color: {c["dis_fg"]}; border-color: {c["dis_b"]}; }}

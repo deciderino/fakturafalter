@@ -606,12 +606,13 @@ _KUNDE_KAEUFER.update({fid: "verkäuferseller" for fid in ("BT-155", "BT-59")})
 NUR_GENAU = frozenset(f[0] for f in FELDER[FELDER.index(FELD["belegart"]) :])
 
 _SYNONYME = {
-    "BT-1": "rechnungsnummer rechnungsnr renr rgnr belegnr belegnummer belegname invoicenumber invoiceno invoice rechnung beleg nr nummer",
-    "BT-2": "rechnungsdatum belegdatum rgdatum redatum datum invoicedate issuedate date",
-    "BT-72": "leistungsdatum lieferdatum deliverydate leistung",
+    "BT-1": "rechnungsnummer rechnungsnr renr rgnr renummer fakturanr fakturanummer belegnr belegnummer belegname invoicenumber invoiceno invoice rechnung beleg nr nummer",
+    "BT-2": "rechnungsdatum belegdatum rgdatum redatum fakturadatum ausstellungsdatum datum invoicedate issuedate date",
+    "BT-72": "leistungsdatum lieferdatum deliverydate",
     "kundennummer": "kundennummer kundennr kdnr kdnummer kundenid customerid customerno debitor debitornr",
     "BT-44": "kundenbezeichnung1 kundenbezeichnung kundename1 name1 "
-    "kundenname kunde name firma empfaenger empfänger customername customer",
+    "kundenname kunde name firma empfaenger empfänger rechnungsempfaenger rechnungsempfänger rechnungan debitorname "
+    "auftraggeber billingname customername customer",
     "kunden_name_2": "kundenbezeichnung2 kundename2 kunde2 name2 firma2",
     "kunden_name_3": "kundenbezeichnung3 kundename3 kunde3 name3 firma3",
     "BT-50": "strasse straße street anschrift adresse",
@@ -623,7 +624,7 @@ _SYNONYME = {
     "BT-49": "email emailadresse erechnungsadresse",
     "BT-10": "leitwegid leitweg buyerreference käuferreferenz kaeuferreferenz",
     "BT-13": "bestellnummer bestellnr ihrebestellung bestellung ordernumber order",
-    "BT-112": "summebrutto bruttosumme gesamtbrutto brutto gesamtbetrag total",
+    "BT-112": "summebrutto bruttosumme gesamtbrutto rechnungsbetrag endbetrag brutto gesamtbetrag total",
     "BT-109": "summenetto nettosumme gesamtnetto nettototal",
     "BT-110": "summeust ustsumme gesamtust mwstsumme",
     "BT-115": "zahlbetrag zahlungsbetrag zuzahlen offenerbetrag faelligerbetrag fälligerbetrag amountdue duepayable",
@@ -638,13 +639,16 @@ _SYNONYME = {
     "zahlungsziel_tage": "zahlungszielohneabzug zahlungsziel nettoziel nettotage zieltage",
     "BT-126": "pos position posnr zeile line",
     "BT-155": "artikelnummer artikelnr artnr sku artikel",
-    "BT-153": "bezeichnung artikelbezeichnung beschreibung text description leistungstext",
-    "BT-129": "menge anzahl qty quantity",
-    "BT-130": "einheit me mengeneinheit unit",
-    "BT-146": "einzelpreisnetto einzelpreis epnetto ep nettopreis preis unitprice price",
+    "BT-153": "bezeichnung artikelbezeichnung artikelname artikeltext produktname produkt ware item "
+    "leistungsbeschreibung leistung beschreibung text description leistungstext",
+    "BT-129": "menge anzahl stückzahl stueckzahl qty quantity",
+    "BT-130": "einheit einh me mengeneinheit unit",
+    "BT-146": "einzelpreisnetto einzelpreis nettoeinzelpreis epnetto ep epreis stückpreis stueckpreis vkpreis "
+    "stundensatz nettopreis preis unitprice price",
     "BT-149": "preiseinheit pe preisbasis",
     "gesamtpreis_position": "gesamtpreis positionsgesamtpreis positionsgesamt zeilenbetrag zeilensumme lineamount posgesamt gpnetto gp positionsbetrag nettobetrag betrag",
-    "steuer": "steuersatz steuerschluessel steuerschlüssel stschl mwst mwstsatz ust ustsatz steuer vat tax",
+    "steuer": "steuersatz steuerschluessel steuerschlüssel ustschluessel ustschlüssel stschl mwst mwstsatz ust ustsatz "
+    "umsatzsteuersatz umsatzsteuer steuer taxrate vatrate vat tax",
     "belegart": "belegart belegtyp dokumentart rechnungsart doctype documenttype",
     "BT-25": "bezugauf bezugsrechnungsnummer ursprungsrechnung bezugsrechnung originalrechnung rechnungsbezug korrekturzu",
     "BT-26": "bezugvom bezugsrechnungsdatum ursprungsdatum bezugsdatum originaldatum",
@@ -857,6 +861,7 @@ def satzart(fmt: Format) -> bool:
 _GESAMT_IM_POSITIONSBLOCK = frozenset(("gesamtnetto", "nettogesamt", "gesamtbetrag", "betragnetto"))
 
 # Spaltennamen, die Name oder Nummer des Kunden sein können – entschieden wird an den Werten
+_STEUER_WORTE = frozenset(("umsatzsteuer", "ust", "mwst", "steuer", "vat", "tax"))
 _KUNDE_MEHRDEUTIG = frozenset(("kunde", "kunden", "customer", "kd"))
 
 
@@ -869,14 +874,18 @@ def _sieht_nach_nummer_aus(werte: list[str]) -> bool:
 
 
 def spalten_vorschlagen(
-    kopf: list[str], zeilen: list[list[str]] | None = None, *, wiederholend: bool | None = None
+    kopf: list[str],
+    zeilen: list[list[str]] | None = None,
+    *,
+    wiederholend: bool | None = None,
+    unsicher: set[str] | None = None,
 ) -> dict[str, str]:
     """-> {Feld: Spalte}. Erst exakte Treffer (normalisiert), dann Wortanfänge; jede Spalte höchstens einmal.
     Mit ``zeilen`` wird eine Spalte „Kunde“ mit Werten wie „K-1001“ als Kundennummer vorgeschlagen, sonst als Name.
     ``wiederholend=True`` (Positionsblock): „Gesamtnetto“ ist der Gesamtpreis der Position, nicht die
-    Rechnungssumme."""
+    Rechnungssumme. ``unsicher`` (ab rc3, A5) sammelt die Spalten, deren Vorschlag geprüft werden sollte."""
     fest = spalten_nach_bt(kopf)
-    aus = _spalten_nach_namen([s for s in kopf if s not in fest.values()], ausser=set(fest))
+    aus = _spalten_nach_namen([s for s in kopf if s not in fest.values()], ausser=set(fest), unsicher=unsicher)
     # „Rabatt“ allein ist mehrdeutig (Prozent oder Betrag) – nur „Rabatt%“ / „Rabattsatz“ automatisch
     r = aus.get("BT-138")
     if r and "%" not in r and _norm(r) == "rabatt":
@@ -905,6 +914,22 @@ def spalten_vorschlagen(
     # „Artikel“ allein ist meist die Bezeichnung; nur Artikelnummer, wenn es schon eine Bezeichnung gibt
     if "BT-153" not in aus and _norm(aus.get("BT-155") or "") == "artikel":
         aus["BT-153"] = aus.pop("BT-155")
+    # ab rc3 (A5): „Umsatzsteuer“/„MwSt“ mit Werten wie 2,85 ist der Steuerbetrag der Zeile, nicht der Satz
+    if zeilen and "ust_position" not in aus and "ust_position" not in fest:
+        belegt = set(aus.values()) | set(fest.values())
+        kandidaten = [aus.get("steuer")] + [s for s in kopf if s not in belegt and _norm(s or "") in _STEUER_WORTE]
+        for sp in kandidaten:
+            if not sp:
+                continue
+            i = kopf.index(sp)
+            zahlen = [_zahl(z[i]) for z in zeilen if i < len(z) and z[i].strip()]
+            if zahlen and all(z is not None for z in zahlen) and any(z != z.to_integral_value() for z in zahlen):
+                if aus.get("steuer") == sp:
+                    aus.pop("steuer")
+                aus["ust_position"] = sp
+                if unsicher is not None:
+                    unsicher.add(sp)
+                break
     # BT-Nummern und eigene Feldschlüssel im Kopf haben Vorrang (rc2) – die Regeln oben gelten nur für Wörter
     return {**fest, **aus}
 
@@ -973,7 +998,47 @@ def spalten_nach_bt(kopf: list[str]) -> dict[str, str]:
     return aus
 
 
-def _spalten_nach_namen(kopf: list[str], ausser: set[str] | None = None) -> dict[str, str]:
+# ab rc3 (A5): Kurze, mehrdeutige Spaltennamen – der Vorschlag wird gelb markiert („bitte prüfen“)
+_UNSICHER = frozenset(
+    _n
+    for _n in (
+        "nr nummer datum date kunde customer name firma empfaenger empfänger leistung text beschreibung ware item "
+        "produkt preis price ep betrag brutto total gesamtbetrag steuer ust mwst umsatzsteuer vat tax ustbetrag "
+        "mwstbetrag steuerbetrag taxamount vatamount rechnung beleg invoice artikel"
+    ).split()
+)
+# Wortende eines Spaltennamens -> Art des Werts. Passt die Art nicht zum Feld, gilt der Wortanfang nicht
+# („Artikelname“ ist keine Artikelnummer, „Rechnungsbetrag“ keine Rechnungsnummer).
+_ENDUNG_ART = (
+    ("text", ("name", "bezeichnung", "text", "beschreibung", "empfaenger", "empfänger")),
+    ("datum", ("datum", "date")),
+    ("zahl", ("betrag", "summe", "preis", "total", "satz", "prozent")),
+    ("nummer", ("nr", "nummer", "id")),
+)
+
+
+def _feld_art(f: str) -> str:
+    feld = FELD.get(f)
+    if not feld:
+        return "text"
+    if feld[3] in ("zahl", "prozent", "tage"):
+        return "zahl"
+    if feld[3] == "datum":
+        return "datum"
+    return "nummer" if "ummer" in feld[1] else "text"
+
+
+def _endung_passt(f: str, rest: str) -> bool:
+    for art, endungen in _ENDUNG_ART:
+        if rest.endswith(endungen):
+            return art == _feld_art(f)
+    return True
+
+
+def _spalten_nach_namen(
+    kopf: list[str], ausser: set[str] | None = None, unsicher: set[str] | None = None
+) -> dict[str, str]:
+    """``unsicher`` sammelt Spalten, die nur über den Wortanfang oder einen mehrdeutigen Namen passen."""
     frei = {_norm(s): s for s in kopf if s}
     aus: dict[str, str] = {}
     ausser = ausser or set()
@@ -984,12 +1049,16 @@ def _spalten_nach_namen(kopf: list[str], ausser: set[str] | None = None) -> dict
             for w in syn.split():
                 w = _norm(w)
                 treffer = [
-                    n for n in frei if (n == w if genau else len(w) >= 4 and n.startswith(w))
+                    n
+                    for n in frei
+                    if (n == w if genau else len(w) >= 4 and n.startswith(w) and _endung_passt(f, n[len(w) :]))
                     # ab rc3 (A1): „Preis brutto“, „Einzelpreis inkl. MwSt“ nie still als Nettobetrag
                     and not (f in NETTOFELDER and klingt_brutto(n))
                 ]
                 if treffer:
                     aus[f] = frei.pop(treffer[0])
+                    if unsicher is not None and (not genau or w in _UNSICHER):
+                        unsicher.add(aus[f])
                     break
     return aus
 

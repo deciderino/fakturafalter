@@ -59,3 +59,23 @@ def test_a3_datum_mit_monatsnamen_und_warnung(fenster, qapp, tmp_path):
     qapp.processEvents()
     assert "= 2. Oktober 2026" in d.l_datum.text()
     d.reject()
+
+
+def test_a5_unsichere_vorschlaege_gelb(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "kurz.csv"
+    datei.write_text(KOPF.replace("Rechnungsnummer", "Nr") + "\n" + ZEILE + "\n", encoding="utf-8")
+    d = CsvAssistent(fenster, fenster)
+    _bis_zuordnung(d, qapp, datei)
+    i = d.fmt.kopf.index("Nr")
+    assert d.zuordnung()["BT-1"] == "Nr"
+    assert d.spalten[i].property("unsicher") and d.spalten[i].toolTip()
+    assert not d.spalten[d.fmt.kopf.index("Kundenname")].property("unsicher")
+    assert d.l_warnung.isVisibleTo(d) and "„Nr“" in d.l_warnung.text()
+    d.spalten[i].setCurrentIndex(d.spalten[i].findData("BT-1"))  # gleiche Wahl: bleibt gelb
+    d.spalten[i].setCurrentIndex(0)
+    d.spalten[i].setCurrentIndex(d.spalten[i].findData("BT-1"))  # selbst bestätigt
+    qapp.processEvents()
+    assert not d.spalten[i].property("unsicher") and not d.l_warnung.isVisibleTo(d)
+    d.reject()

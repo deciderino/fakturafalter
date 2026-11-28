@@ -984,6 +984,8 @@ EN.update(
             "not convert. Only map it if the values are without VAT."
         ),
         "MM/TT/JJJJ (USA)": "MM/DD/YYYY (USA)",
+        "Vorschlag geraten – bitte prüfen.": "Suggestion is a guess – please check.",
+        "Gelb markiert = Vorschlag geraten, bitte prüfen: {spalten}": "Marked yellow = suggestion is a guess, please check: {spalten}",
         "Datum aus der Datei: „{roh}“ = {tag}. {monat} {jahr}": "Date from the file: “{roh}” = {monat} {tag}, {jahr}",
         "Achtung: Bei „/“ kann auch der Monat vorne stehen (USA). Stimmt der Monat nicht, "
         "Datumsformat „MM/TT/JJJJ (USA)“ wählen.": (
