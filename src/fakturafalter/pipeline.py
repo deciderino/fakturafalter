@@ -209,6 +209,8 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
     """-> (art 'csv'|'xml'|'pdf'|'pdf_frei', Rechnungen). Wirft ValueError mit Klartext bei unbekanntem Format.
     'pdf_frei' = PDF ohne Hand-Vorlage: eine leere Rechnung als Platzhalter, gepaart wird in ``paaren``."""
     suf = datei.suffix.lower()
+    if datei.stat().st_size == 0:  # ab 1.0.0-rc3: klare Meldung statt „Kein passendes CSV-Profil“ o. Ä.
+        raise ValueError(LEER_TEXT)
     if suf == ".pdf":
         seiten = adapter_pdf.seiten_lesen(datei)
         if not any(s.text.strip() for s in seiten):
@@ -252,6 +254,11 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
     if suf == ".xls":
         raise ValueError(XLS_TIPP)
     raise ValueError(f"Dateityp {suf or '(ohne Endung)'} wird nicht verarbeitet")
+
+
+# ab 1.0.0-rc3: leere Dateien mit klarer Meldung (nicht „Kein passendes CSV-Profil gefunden“)
+LEER_TEXT = ("Die Datei ist leer (0 Byte). Wahrscheinlich ist der Export oder das Speichern abgebrochen – bitte "
+             "die Datei neu erzeugen und erneut in den Eingang legen.")
 
 
 # ab 1.0.0-rc2: Word/ODT/RTF und .xls sind ausdrücklich nicht unterstützt – mit Weg, wie es trotzdem geht

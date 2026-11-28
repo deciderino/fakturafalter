@@ -9,6 +9,10 @@
 - PDF + CSV/XML: eine Datei wartet, bis ihr Gegenstück mit gleichem Namen da ist (R-123.pdf + R-123.csv);
   erst nach ``gegenstueck_minuten`` geht sie allein in den Lauf (dort Paarung über die Rechnungsnummer).
 - ``polling=True`` nutzt den PollingObserver (Netzlaufwerke/SMB, wo Dateisystem-Ereignisse fehlen).
+- Ab 1.0.0-rc3: Eine leere (0 Byte) oder dauerhaft unlesbare Datei hält die übrigen Dateien höchstens
+  ``frist_defekt`` Sekunden auf. Danach geht eine leere Datei mit Grund nach „Fehler“; eine unlesbare
+  (gesperrt, keine Berechtigung) bleibt im Eingang, bekommt einen Fehlerbericht und wird verarbeitet, sobald
+  sie lesbar ist. Vorher hat eine solche Datei die Überwachung ohne Meldung dauerhaft angehalten.
 """
 from __future__ import annotations
 
@@ -129,6 +133,16 @@ def nach_gegenstueck(dateien: list[Path], k: Konfig, seit: dict[Path, float], je
     return bereit, wartend
 
 
+def frist_defekt(k: Konfig) -> float:
+    """Sekunden, die eine leere/unlesbare, sonst unveränderte Datei als „wird noch geschrieben“ gilt
+    (ab 1.0.0-rc3). Danach hält sie die übrigen Dateien nicht mehr auf."""
+    return max(FRIST_DEFEKT_MIN, 10 * k.stabil_sekunden)
+
+
+FRIST_DEFEKT_MIN = 60.0
+UNLESBAR_BERICHT = "_unlesbar_fehler.txt"
+
+
 def lesbar(p: Path) -> bool:
     try:
         with open(p, "rb") as f:
@@ -163,30 +177,87 @@ class Waechter:
         self._sperre = threading.Lock()        # Ein Lauf zur Zeit (Überwachung und „Jetzt einlesen“)
         self._stand: dict[Path, tuple[int, float, float]] = {}   # pfad -> (größe, mtime, seit)
         self.wartend: list[Path] = []          # warten auf ihr Gegenstück (PDF + CSV/XML)
+        self.unlesbar: dict[Path, Path] = {}   # dauerhaft unlesbar -> Fehlerbericht (ab 1.0.0-rc3)
+        self._leer_gemeldet: set[Path] = set()
 
     def _stabile_dateien(self) -> tuple[list[Path], bool]:
-        """-> (stabile Dateien, alle_stabil)."""
+        """-> (stabile Dateien, alle_stabil).
+
+        Leere oder unlesbare Dateien gelten bis ``frist_defekt`` als „wird noch geschrieben“ (halten den Stapel
+        an). Danach: leer -> mit in den Lauf (Pipeline legt sie mit Grund nach „Fehler“); unlesbar -> bleibt
+        liegen, Fehlerbericht, hält nichts mehr auf."""
         jetzt = time.monotonic()
         stabil, alle = [], True
         vorhanden = [p for p in self.k.eingang.iterdir() if relevant(p)]
+        frist = frist_defekt(self.k)
         for p in vorhanden:
             try:
                 st = p.stat()
-            except FileNotFoundError:
+            except OSError:
                 continue
             alt = self._stand.get(p)
             if not alt or alt[:2] != (st.st_size, st.st_mtime):
                 self._stand[p] = (st.st_size, st.st_mtime, jetzt)
                 alle = False
                 continue
-            if jetzt - alt[2] >= self.k.stabil_sekunden and st.st_size > 0 and lesbar(p):
+            ruhe = jetzt - alt[2]
+            if ruhe < self.k.stabil_sekunden:
+                alle = False
+                continue
+            ok_lesbar = lesbar(p)
+            if ok_lesbar:
+                self._unlesbar_erledigt(p)
+            if st.st_size > 0 and ok_lesbar:
+                stabil.append(p)
+            elif ruhe < frist:
+                alle = False                      # vielleicht noch im Schreiben: kurz warten
+            elif ok_lesbar:                       # leer (0 Byte) und seit der Frist unverändert
+                if p not in self._leer_gemeldet:
+                    self._leer_gemeldet.add(p)
+                    log.warning("%s ist leer (0 Byte) – wird als fehlerhaft gemeldet, die übrigen Dateien "
+                                "laufen weiter", p.name)
                 stabil.append(p)
             else:
-                alle = False
+                self._unlesbar_melden(p, ruhe)
         for p in list(self._stand):
             if p not in vorhanden:
                 del self._stand[p]
+        for p in list(self.unlesbar):
+            if p not in vorhanden:
+                self._unlesbar_erledigt(p)
+        self._leer_gemeldet &= set(vorhanden)
         return stabil, alle
+
+    def _unlesbar_melden(self, p: Path, ruhe: float) -> None:
+        """Einmal je Datei: Log-Warnung + Fehlerbericht im Fehlerordner (Prüfansicht/Statusleiste zählen ihn)."""
+        if p in self.unlesbar:
+            return
+        grund = (f"{p.name} im Eingang lässt sich seit {int(ruhe)} Sekunden nicht lesen (gesperrt, noch geöffnet "
+                 "oder keine Berechtigung). Die Datei bleibt im Eingang und wird verarbeitet, sobald sie lesbar "
+                 "ist. Die übrigen Dateien laufen weiter.")
+        log.warning("%s", grund)
+        bericht = self.k.fehler / f"{p.name}{UNLESBAR_BERICHT}"
+        try:
+            self.k.fehler.mkdir(parents=True, exist_ok=True)
+            bericht.write_text(f"{p.name}\n{grund}\n", encoding="utf-8")
+        except OSError:
+            log.exception("Fehlerbericht für %s nicht schreibbar", p.name)
+        self.unlesbar[p] = bericht
+        # Meldung wie nach einem Lauf (Toast bzw. CLI-Zeile) – nur wenn gerade kein Lauf die Anzeige nutzt;
+        # der Fehlerbericht zählt ohnehin in Statusleiste und Prüfansicht
+        if self._sperre.acquire(blocking=False):
+            try:
+                self.bei_lauf(Lauf(datei_fehler={str(p): grund}))
+            except Exception:  # noqa: BLE001 – Anzeige darf die Überwachung nicht stoppen
+                log.exception("Meldung für %s fehlgeschlagen", p.name)
+            finally:
+                self._sperre.release()
+
+    def _unlesbar_erledigt(self, p: Path) -> None:
+        """Wieder lesbar oder weg: der eigene Bericht ist überholt."""
+        bericht = self.unlesbar.pop(p, None)
+        if bericht is not None:
+            bericht.unlink(missing_ok=True)
 
     def _bereit(self, stabil: list[Path]) -> list[Path]:
         seit = {p: v[2] for p, v in self._stand.items()}
