@@ -64,7 +64,15 @@ def test_suche_gruppen_nicht_waehlbar_und_nicht_verwenden_oben(qapp):
         if not (fs.liste.item(i).flags() & Qt.ItemFlag.ItemIsSelectable)
     ]
     assert koepfe[0] == "Position"
-    assert koepfe == [ce.GRUPPE_TITEL[g] for g in ce.GRUPPE_REIHENFOLGE]
+    # ab rc3: der Steuerblock je Satz fehlt in wiederholenden Blöcken (eine Zeile je Satz, nur Kopfblöcke)
+    assert koepfe == [ce.GRUPPE_TITEL[g] for g in ce.GRUPPE_REIHENFOLGE if g != "steuerblock"]
+    fs_kopf = FeldSuche(wiederholend=False)
+    koepfe_kopf = [
+        fs_kopf.liste.item(i).text()
+        for i in range(fs_kopf.liste.count())
+        if not (fs_kopf.liste.item(i).flags() & Qt.ItemFlag.ItemIsSelectable)
+    ]
+    assert ce.GRUPPE_TITEL["steuerblock"] in koepfe_kopf
     # Suche filtert Gruppen ohne Treffer weg, „nicht verwenden“ bleibt
     fs.suche.setText("gesamtpreis")
     koepfe2 = [
