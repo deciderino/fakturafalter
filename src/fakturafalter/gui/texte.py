@@ -984,6 +984,7 @@ EN.update(
             "not convert. Only map it if the values are without VAT."
         ),
         "MM/TT/JJJJ (USA)": "MM/DD/YYYY (USA)",
+        "Zeilen darüber (z. B. ein Titel) werden übersprungen.": "Rows above (e.g. a title) are skipped.",
         "UTF-16 (Unicode-Text)": "UTF-16 (Unicode text)",
         "UTF-16 ohne BOM": "UTF-16 without BOM",
         "DOS (cp850)": "DOS (cp850)",

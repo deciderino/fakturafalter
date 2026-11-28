@@ -235,6 +235,9 @@ def trennzeichen_erkennen(text: str) -> str:
     """Trennzeichen der Datei. Ab rc3 (A10) zählen die ersten 20 Zeilen: Gewinner ist das Zeichen, mit dem die
     meisten Zeilen gleich viele Spalten (mindestens zwei) haben – „Kunde, Name“ im Kopf einer Semikolon-Datei
     macht sie nicht mehr zur Komma-Datei. Bei Gleichstand zählt die größere Spaltenzahl, dann die erste Zeile."""
+    sep = sep_zeile(text)
+    if sep:
+        return sep
     zeilen = [z for z in (text or "").splitlines() if z.strip()][:20]
     erste_wahl = _trennzeichen_erste_zeile(zeilen[0] if zeilen else "")
     if len(zeilen) < 2:
@@ -288,5 +291,21 @@ def doppelte_namen(namen: list[str]) -> list[str]:
     return [n for n, k in zahl_je.items() if n and k > 1]
 
 
+# ab rc3 (S3.1): Excel schreibt „sep=;“ in die erste Zeile – sie legt das Trennzeichen fest und ist keine Kopfzeile
+_SEP_ZEILE = re.compile(r'\ufeff?"?sep=(.)"?[ \t]*(?:\r\n|\n|\r|$)', re.IGNORECASE)
+
+
+def sep_zeile(text: str) -> str | None:
+    """Trennzeichen aus einer ersten Zeile „sep=;“ (auch „"sep=,"“), sonst None."""
+    m = _SEP_ZEILE.match(text or "")
+    return m.group(1) if m else None
+
+
+def ohne_sep_zeile(text: str) -> str:
+    m = _SEP_ZEILE.match(text or "")
+    return text[m.end() :] if m else text
+
+
 def csv_lesen(text: str, trenn: str, quote: str = '"') -> list[list[str]]:
-    return list(csv.reader(io.StringIO(text), delimiter=trenn, quotechar=quote or '"'))
+    """CSV-Zeilen; eine erste Zeile „sep=x“ zählt nicht mit (ab rc3)."""
+    return list(csv.reader(io.StringIO(ohne_sep_zeile(text)), delimiter=trenn, quotechar=quote or '"'))

@@ -108,3 +108,24 @@ def test_a11_mac_datei_stuerzt_nicht_ab(fenster, qapp, tmp_path):
     d.datei_setzen(datei)
     assert d.fmt and len(d.fmt.kopf) == len(KOPF.split(";")) and not d.l_kod.isVisibleTo(d)
     d.reject()
+
+
+def test_s31_kopfzeile_in_zeile_auch_fuer_csv(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "titel.csv"
+    datei.write_text("Rechnungsexport Oktober 2026\n" + KOPF + "\n" + ZEILE + "\n", encoding="utf-8")
+    d = CsvAssistent(fenster, fenster)
+    d.datei_setzen(datei)
+    d.name.setText("Titel")
+    d.b_weiter.click()
+    qapp.processEvents()
+    assert d.box_tabelle.isVisibleTo(d) and not d.f_blatt.isVisibleTo(d)
+    assert d.f_start.value() == 2 and d.fmt.kopf[0] == "Rechnungsnummer"
+    d.f_start.setValue(1)
+    qapp.processEvents()
+    assert d.fmt.kopf[0] == "Rechnungsexport Oktober 2026"
+    d.f_start.setValue(2)
+    qapp.processEvents()
+    assert d.fmt.kopf[0] == "Rechnungsnummer"
+    d.reject()

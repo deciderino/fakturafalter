@@ -800,7 +800,11 @@ def format_erkennen(
         )
     text, kod = dekodieren(Path(datei).read_bytes(), kodierung)
     trenn = trennzeichen_erkennen(text) if trennzeichen in ("auto", "", None) else trennzeichen
-    zeilen = [z for z in csv_lesen(text, trenn) if any((w or "").strip().strip("\x1a") for w in z)]
+    roh = csv_lesen(text, trenn)
+    # ab rc3 (S3.1): Titelzeilen über der Kopfzeile („Rechnungsexport Oktober“) – Zeile vorschlagen oder vorgeben
+    start = int(startzeile) if startzeile else _startzeile_csv(roh)
+    start = max(1, min(start, len(roh) or 1))
+    zeilen = [z for z in roh[start - 1 :] if any((w or "").strip().strip("\x1a") for w in z)]
     if not zeilen:
         raise ValueError("Datei ist leer")
     kopf, daten = eindeutige_namen(zeilen[0]), zeilen[1:]  # ab rc3 (A2): wie der Reader
@@ -817,7 +821,32 @@ def format_erkennen(
     tau = "." if dez == "," else ""
     treffer = {f: sum(_ist_datum(w, f) for w in werte) for f in DATUMSFORMATE}
     datum = max(DATUMSFORMATE, key=lambda f: treffer[f]) if any(treffer.values()) else "%d.%m.%Y"
-    return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten)
+    return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten, startzeile=start)
+
+
+def _belegt(z: list[str]) -> int:
+    return sum(1 for w in z if (w or "").strip().strip("\x1a"))
+
+
+def _startzeile_csv(roh: list[list[str]]) -> int:
+    """Erste Zeile, die wie eine Kopfzeile aussieht (wie ``tabellen.startzeile_vorschlagen``), aber vorsichtig:
+    Nur Titelzeilen ganz oben werden übersprungen. Stehen unter der Kopfzeile weitere Zeilen mit nur einer Zelle
+    (Blockdateien mit Markern), bleibt es bei Zeile 1."""
+    belegt = [_belegt(z) for z in roh[:200]]
+    if not belegt or belegt[0] >= 2:
+        return 1
+    from .csv_bloecke import sieht_nach_marker_heuristik
+
+    if roh and sieht_nach_marker_heuristik(roh[0]):
+        return 1
+    ziel = max(belegt)
+    start = next((i for i, n in enumerate(belegt) if n >= 2 and n >= ziel * 0.6), None)
+    if start is None or start > 10:
+        return 1
+    letzte = max(i for i, n in enumerate(belegt) if n >= 2)
+    if any(n == 1 for n in belegt[start:letzte]):
+        return 1
+    return start + 1
 
 
 def _betrag_kern(w: str) -> str:
@@ -1170,6 +1199,8 @@ def _tabelle_ins_profil(p: dict, fmt: Format) -> None:
     if getattr(fmt, "ist_tabelle", False):
         p["datei"]["blatt"] = fmt.blatt
         p["datei"]["startzeile"] = int(fmt.startzeile or 1)
+    elif int(fmt.startzeile or 1) > 1:  # ab rc3 (S3.1): Titelzeilen über der Kopfzeile einer CSV
+        p["datei"]["zeilen_ueberspringen"] = int(fmt.startzeile) - 1
 
 
 def profil_spalten(profil: dict) -> list[str]:

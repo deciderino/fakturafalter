@@ -142,7 +142,10 @@ def profil_passt(pfad: Path, profil: dict) -> bool:
         return False
     trenn = profil.get("datei", {}).get("trennzeichen", "auto")
     trenn = trennzeichen_erkennen(text) if trenn in (None, "auto") else trenn
-    kopf = eindeutige_namen((csv_lesen(text.splitlines()[0] if text else "", trenn) or [[]])[0])
+    # ab rc3 (S3.1): Kopfzeile nach „sep=“ und übersprungenen Titelzeilen (vorher immer die erste Zeile)
+    rest = csv_lesen(text, trenn, profil.get("datei", {}).get("textbegrenzer", '"'))
+    rest = rest[int(profil.get("datei", {}).get("zeilen_ueberspringen", 0)) :]
+    kopf = eindeutige_namen(rest[0] if rest else [])
     noetig = {
         d["spalte"]
         for teil in ("kopf", "position")

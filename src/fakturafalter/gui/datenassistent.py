@@ -381,6 +381,8 @@ class CsvAssistent(_Assistent):
             fmt.trennzeichen = d.get("trennzeichen", fmt.trennzeichen)
             fmt.dezimal = z.get("dezimal", fmt.dezimal)
             fmt.datum = (self.alt.get("datum") or {}).get("format", fmt.datum)
+            if not fmt.ist_tabelle and "zeilen_ueberspringen" in d:  # ab rc3 (S3.1)
+                fmt.startzeile = int(d.get("zeilen_ueberspringen") or 0) + 1
             ps = str(z.get("preis_stellen", "quelle")).strip().lower()
             self.f_preis_stellen.setCurrentIndex(max(0, self.f_preis_stellen.findData(ps)))
             try:
@@ -458,24 +460,23 @@ class CsvAssistent(_Assistent):
         self.f_start.setAccessibleName(_("Kopfzeile steht in Zeile"))
         self.f_start.setRange(1, 10000)
         self.f_start.setMinimumHeight(48)
-        tg.addWidget(lbl(_("Tabellenblatt")), 0, 0)
+        self.f_start.setToolTip(_("Zeilen darüber (z. B. ein Titel) werden übersprungen."))
+        l_blatt = lbl(_("Tabellenblatt"))
+        tg.addWidget(l_blatt, 0, 0)
         tg.addWidget(lbl(_("Kopfzeile steht in Zeile")), 0, 1)
         tg.addWidget(self.f_blatt, 1, 0)
         tg.addWidget(self.f_start, 1, 1)
-        tg.addWidget(
-            lbl(
-                _(
-                    "Zahlen und Datumszellen übernimmt Fakturafalter genau (ohne Rundungsfehler). Formeln: es "
-                    "zählt der zuletzt gespeicherte Wert."
-                ),
-                "hinweis",
-                umbruch=True,
+        l_zellen = lbl(
+            _(
+                "Zahlen und Datumszellen übernimmt Fakturafalter genau (ohne Rundungsfehler). Formeln: es "
+                "zählt der zuletzt gespeicherte Wert."
             ),
-            2,
-            0,
-            1,
-            2,
+            "hinweis",
+            umbruch=True,
         )
+        tg.addWidget(l_zellen, 2, 0, 1, 2)
+        # ab rc3 (S3.1): „Kopfzeile steht in Zeile“ gilt auch für CSV; Blatt und Zellenhinweis nur für Excel/ODS
+        self._nur_tabelle = [l_blatt, self.f_blatt, l_zellen]
         self.f_blatt.currentIndexChanged.connect(self._format_geaendert)
         self.f_start.valueChanged.connect(self._format_geaendert)
         self.box_tabelle.setVisible(False)
@@ -541,7 +542,7 @@ class CsvAssistent(_Assistent):
                 dezimal=fmt.dezimal,
                 datum_format=fmt.datum,
             )
-        neu = ce.format_erkennen(self.datei, fmt.kodierung, fmt.trennzeichen)
+        neu = ce.format_erkennen(self.datei, fmt.kodierung, fmt.trennzeichen, startzeile=fmt.startzeile or None)
         neu.dezimal, neu.datum = fmt.dezimal, fmt.datum
         neu.tausender = "." if fmt.dezimal == "," else ""
         return neu
@@ -550,10 +551,16 @@ class CsvAssistent(_Assistent):
         """Bei Excel/ODS Blatt und Kopfzeile zeigen, Trennzeichen und Zeichensatz ausblenden."""
         fmt = self.fmt
         tab = bool(fmt and fmt.ist_tabelle)
-        self.box_tabelle.setVisible(tab)
+        self.box_tabelle.setVisible(bool(fmt))
         for w in (*self.box_csvformat, *self.l_csvformat):
             w.setVisible(not tab)
+        for w in self._nur_tabelle:
+            w.setVisible(tab)
         if not tab:
+            if fmt:
+                self.f_start.blockSignals(True)
+                self.f_start.setValue(int(fmt.startzeile or 1))
+                self.f_start.blockSignals(False)
             return
         self.f_blatt.blockSignals(True)
         self.f_blatt.clear()
@@ -581,6 +588,8 @@ class CsvAssistent(_Assistent):
             # anderes Blatt: Kopfzeile neu vorschlagen lassen, sonst die gewählte Zeile
             f.startzeile = 0 if neues_blatt != self.fmt.blatt else int(self.f_start.value())
             f.blaetter = list(self.fmt.blaetter)
+        elif self.fmt is not None:
+            f.startzeile = int(self.f_start.value())
         try:
             self.fmt = self._neu_lesen(f)
         except (ValueError, UnicodeError, csv.Error) as e:
