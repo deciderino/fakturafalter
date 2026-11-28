@@ -22,7 +22,7 @@ MITGELIEFERT: dict[str, tuple[str, str]] = {
     "Noto Serif": ("NotoSerif-Regular.ttf", "NotoSerif-Bold.ttf"),
 }
 # Zeichen, die eine Rechnungsschrift können muss (auch für eigene Schriften geprüft)
-PFLICHTZEICHEN = "€äöüÄÖÜß0123456789.,;:!?-–()/%&@§+*=\"'"
+PFLICHTZEICHEN = "€äöüÄÖÜß0123456789.,;:!?-()/%+&'\"–·…„“"
 
 
 def ressourcen_ordner():
@@ -132,3 +132,298 @@ def satz_fuer(familie: str, eigene: dict | None, basis: Path | None) -> Satz:
         return Satz(std.familie, std.normal, std.fett, ERSATZ_TEXT.format(familie=familie, datei="keine Datei"))
     # ohne Fett-Datei: Fett = Normal (keine künstlich verdickte Schrift)
     return Satz(familie, namen["normal"], namen.get("fett", namen["normal"]))
+
+
+# ---------------------------------------------------------------- Eigene Schrift hinzufügen (S4.3)
+INDEX = "schriften.yaml"  # Verzeichnis der eigenen Schriften im Ordner „schriften/“
+NUR_STATISCH = "Bitte eine einzelne TTF- oder OTF-Datei verwenden (keine Schriftsammlung, keine Web-Schrift)."
+GESPERRT = (
+    "Die Schrift „{familie}“ darf laut Hersteller nicht in PDF-Dateien eingebettet werden. Eine E-Rechnung "
+    "(PDF/A-3) muss alle Schriften enthalten. Bitte eine andere Schrift wählen."
+)
+
+
+class SchriftFehler(ValueError):
+    """Schrift kann nicht übernommen werden (Text für die Oberfläche)."""
+
+
+@dataclass
+class Ergebnis:
+    familie: str
+    eintrag: dict  # {normal, normal_sha256, fett?, fett_sha256?} – relativ zum Konfigurationsordner
+    hinweise: list
+
+
+def familienname(tt) -> str:
+    n = tt["name"]
+    return str(n.getDebugName(16) or n.getDebugName(1) or "").strip()
+
+
+def _laden(pfad: Path):
+    from fontTools.ttLib import TTFont as FTFont
+
+    roh = Path(pfad).read_bytes()[:4]
+    if roh in (b"ttcf", b"wOFF", b"wOF2") or Path(pfad).suffix.lower() not in (".ttf", ".otf"):
+        raise SchriftFehler(NUR_STATISCH)
+    try:
+        tt = FTFont(str(pfad), lazy=False)
+        tt.getGlyphOrder()
+        tt["cmap"], tt["head"], tt["hmtx"]
+    except Exception as e:  # noqa: BLE001
+        raise SchriftFehler(f"„{Path(pfad).name}“ ist keine lesbare Schrift ({type(e).__name__}).") from None
+    return tt
+
+
+def gesperrt(tt) -> bool:
+    """fsType: 0x0002 (eingeschränkt, ohne erlaubendes Bit), 0x0100 (keine Teilmenge), 0x0200 (nur Bitmap)."""
+    fs = int(getattr(tt.get("OS/2"), "fsType", 0) or 0) if "OS/2" in tt else 0
+    return (fs & 0x000F) == 0x0002 or bool(fs & 0x0300)
+
+
+def cff_zu_ttf(tt) -> None:
+    """OTF mit CFF-Konturen -> TrueType-Konturen (wie fontTools-Snippet ``otf2ttf``, cu2qu, Hinting entfällt)."""
+    from fontTools.pens.cu2quPen import Cu2QuPen
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.ttLib import newTable
+
+    reihe = tt.getGlyphOrder()
+    gs = tt.getGlyphSet()
+    glyphen = {}
+    for name in reihe:
+        pen = TTGlyphPen(gs)
+        gs[name].draw(Cu2QuPen(pen, 1.0, reverse_direction=True))
+        glyphen[name] = pen.glyph()
+    tt["loca"] = newTable("loca")
+    tt["glyf"] = glyf = newTable("glyf")
+    glyf.glyphOrder = reihe
+    glyf.glyphs = glyphen
+    for t in ("CFF ", "CFF2", "VORG"):
+        if t in tt:
+            del tt[t]
+    glyf.compile(tt)
+    hmtx = tt["hmtx"]
+    for name, g in glyf.glyphs.items():
+        if hasattr(g, "xMin"):
+            hmtx[name] = (hmtx[name][0], g.xMin)
+    tt["maxp"] = maxp = newTable("maxp")
+    maxp.tableVersion = 0x00010000
+    maxp.maxZones = 1
+    for feld in ("maxTwilightPoints", "maxStorage", "maxFunctionDefs", "maxInstructionDefs", "maxStackElements",
+                 "maxSizeOfInstructions"):
+        setattr(maxp, feld, 0)
+    maxp.maxComponentElements = max((len(getattr(g, "components", []) or []) for g in glyphen.values()), default=0)
+    maxp.compile(tt)
+    post = tt["post"]
+    post.formatType = 2.0
+    post.extraNames = []
+    post.mapping = {}
+    post.glyphOrder = reihe
+    try:
+        post.compile(tt)
+    except OverflowError:
+        post.formatType = 3.0
+    tt.sfntVersion = "\x00\x01\x00\x00"
+
+
+def _instanz(tt, gewicht: int):
+    """Statische Instanz einer variablen Schrift (Gewicht ``gewicht``, andere Achsen Standard)."""
+    from fontTools.varLib import instancer
+
+    achsen = {a.axisTag: a for a in tt["fvar"].axes}
+    grenzen = {}
+    for tag, a in achsen.items():
+        if tag == "wght":
+            grenzen[tag] = max(a.minValue, min(a.maxValue, gewicht))
+        else:
+            grenzen[tag] = a.defaultValue
+    cff2 = "CFF2" in tt
+    try:
+        neu = instancer.instantiateVariableFont(tt, grenzen, inplace=False, updateFontNames="STAT" in tt,
+                                                downgradeCFF2=cff2, static=True)
+    except ValueError:  # Namen lassen sich nicht anpassen (STAT unvollständig) – Inhalt zählt
+        neu = instancer.instantiateVariableFont(tt, grenzen, inplace=False, updateFontNames=False,
+                                                downgradeCFF2=cff2, static=True)
+    return neu, grenzen.get("wght")
+
+
+def _fehlende_zeichen(tt) -> str:
+    cmap = tt.getBestCmap() or {}
+    return "".join(z for z in PFLICHTZEICHEN if ord(z) not in cmap)
+
+
+def _slug(text: str) -> str:
+    import re
+
+    return re.sub(r"[^a-z0-9]+", "-", text.casefold()).strip("-")[:40] or "schrift"
+
+
+def _speichern(tt, ordner: Path, familie: str, teil: str) -> tuple[str, str]:
+    import io
+
+    buf = io.BytesIO()
+    tt.save(buf)
+    daten = buf.getvalue()
+    h = hashlib.sha256(daten).hexdigest()
+    ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ordner / f"{_slug(familie)}-{teil}-{h[:10]}.ttf"
+    if not ziel.exists():
+        ziel.write_bytes(daten)
+    return f"{ORDNER}/{ziel.name}", h
+
+
+def _reportlab_probe(pfad: Path) -> None:
+    from reportlab.pdfbase.ttfonts import TTFont as RLFont
+
+    try:
+        RLFont("FF-Probe", str(pfad))
+    except Exception as e:  # noqa: BLE001
+        raise SchriftFehler(f"Die Schrift lässt sich nicht für PDF verwenden ({e}).") from None
+
+
+def _vorbereiten(pfad: Path, gewicht: int, hinweise: list, familie: str | None = None):
+    """Datei laden und prüfen; variable Schrift -> Instanz, CFF -> TrueType. -> (TTFont, Familienname)."""
+    tt = _laden(pfad)
+    fam = familie or familienname(tt) or Path(pfad).stem
+    if gesperrt(tt):
+        raise SchriftFehler(GESPERRT.format(familie=fam))
+    if "fvar" in tt:
+        tt, w = _instanz(tt, gewicht)
+        hinweise.append(f"Variable Schrift: „{'Fett' if gewicht >= 600 else 'Normal'}“ wurde daraus erzeugt"
+                        + (f" (Gewicht {w:g})." if w is not None else "."))
+    if "CFF " in tt or "CFF2" in tt:
+        cff_zu_ttf(tt)
+        if "Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting)." not in hinweise:
+            hinweise.append("Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting).")
+    if "glyf" not in tt:
+        raise SchriftFehler(NUR_STATISCH)
+    fehlt = _fehlende_zeichen(tt)
+    if fehlt:
+        raise SchriftFehler(f"In der Schrift „{fam}“ fehlen Zeichen, die eine Rechnung braucht: {' '.join(fehlt)}")
+    return tt, fam
+
+
+def index_laden(basis: Path) -> dict:
+    import yaml
+
+    p = Path(basis) / ORDNER / INDEX
+    try:
+        d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    return {str(k): dict(v) for k, v in d.items() if isinstance(v, dict) and v.get("normal")} if isinstance(d, dict) else {}
+
+
+def index_speichern(basis: Path, index: dict) -> None:
+    import yaml
+
+    p = Path(basis) / ORDNER / INDEX
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump(index, allow_unicode=True, sort_keys=True), encoding="utf-8")
+
+
+def hinzufuegen(normal: Path, basis: Path, fett: Path | None = None, probe: bool = True) -> Ergebnis:
+    """Eigene Schrift prüfen und nach ``<basis>/schriften/`` übernehmen (immer als statische TTF).
+
+    Abgelehnt: Schriftsammlungen/Web-Schriften, fsType „darf nicht eingebettet werden“, fehlende Rechnungszeichen,
+    nicht PDF/A-taugliches Ergebnis. Automatisch: OTF/CFF -> TTF, variable Schrift -> Normal und Fett."""
+    import tempfile
+
+    hinweise: list[str] = []
+    tt_n, familie = _vorbereiten(Path(normal), 400, hinweise)
+    if familie in MITGELIEFERT:
+        familie = f"{familie} (eigene)"
+    if fett is not None:
+        tt_f, _ = _vorbereiten(Path(fett), 700, hinweise, familie)
+    elif "fvar" in _laden(Path(normal)) and any(a.axisTag == "wght" for a in _laden(Path(normal))["fvar"].axes):
+        tt_f, _ = _vorbereiten(Path(normal), 700, hinweise, familie)
+    else:
+        tt_f = None
+        hinweise.append("Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet.")
+    with tempfile.TemporaryDirectory() as tmp:
+        teile = {"normal": tt_n, "fett": tt_f}
+        probe_dir = Path(tmp)
+        eintrag_probe = {}
+        for teil, tt in teile.items():
+            if tt is None:
+                continue
+            rel, h = _speichern(tt, probe_dir / ORDNER, familie, teil)
+            _reportlab_probe(probe_dir / rel)
+            eintrag_probe[teil], eintrag_probe[f"{teil}_sha256"] = rel, h
+        if probe:
+            fehler = pdfa_probe(familie, eintrag_probe, probe_dir)
+            if fehler is None:
+                hinweise.append("PDF/A-Probe nicht gelaufen (Prüfwerkzeuge fehlen).")
+            elif fehler:
+                raise SchriftFehler("Mit dieser Schrift entsteht keine gültige PDF/A-3-Datei: " + "; ".join(fehler[:3]))
+    eintrag = {}
+    for teil, tt in (("normal", tt_n), ("fett", tt_f)):
+        if tt is None:
+            continue
+        rel, h = _speichern(tt, Path(basis) / ORDNER, familie, teil)
+        eintrag[teil], eintrag[f"{teil}_sha256"] = rel, h
+    index = index_laden(basis)
+    if familie in index:
+        hinweise.append(f"Die eigene Schrift „{familie}“ wurde ersetzt.")
+    index[familie] = eintrag
+    index_speichern(basis, index)
+    return Ergebnis(familie, eintrag, hinweise)
+
+
+def pdfa_probe(familie: str, eintrag: dict, basis: Path) -> list[str] | None:
+    """Testrechnung mit der Schrift als PDF/A-3 erzeugen und mit Mustang (veraPDF) prüfen.
+    -> None: Werkzeuge fehlen; [] gültig; sonst Gründe."""
+    from . import beispielrechnung, cii, layout, pdfa, sicht, validierung
+
+    if not validierung.bereit():
+        return None
+    v = layout.standard()
+    v.basis = Path(basis)
+    v.schriftart = familie
+    v.schriften = {familie: eintrag}
+    r = beispielrechnung.rechnung(positionen=3)
+    r.positionen[0].bezeichnung = f"Probe {familie}: {PFLICHTZEICHEN}"
+    pdf = pdfa.zugferd_pdf(sicht.erzeugen(r, vorlage=v), cii.erzeugen(r, "EN16931"), titel="Probe",
+                           autor=r.verkaeufer.name)
+    ziel = Path(basis) / "probe.pdf"
+    ziel.write_bytes(pdf)
+    e = validierung.mustang(ziel)
+    if e.gueltig and not e.fehler:
+        return []
+    return list(e.fehler) or ["veraPDF/Mustang: ungültig"]
+
+
+def benutzt_von(roh: dict) -> dict[str, list[str]]:
+    """Eigene Schrift -> Absender-Profile, deren Layout sie nutzt (für „wird benutzt von …“)."""
+    out: dict[str, list[str]] = {}
+
+    def lauf(name: str, lay: dict | None) -> None:
+        if not isinstance(lay, dict):
+            return
+        fams = {str(lay.get("schriftart") or "")}
+        for seite in ("seite1", "folgeseite"):
+            for f in ((lay.get(seite) or {}).get("felder") or []):
+                if isinstance(f, dict) and f.get("schriftart"):
+                    fams.add(str(f["schriftart"]))
+        for fam in fams - {""}:
+            out.setdefault(fam, [])
+            if name not in out[fam]:
+                out[fam].append(name)
+
+    lauf(str((roh.get("absender") or {}).get("name") or "Absender"), roh.get("layout"))
+    for p in roh.get("absender_profile") or []:
+        if isinstance(p, dict):
+            lauf(str((p.get("absender") or {}).get("name") or "Profil"), p.get("layout"))
+    return out
+
+
+def entfernen(basis: Path, familie: str, dateien_loeschen: bool = False) -> None:
+    """Eigene Schrift aus dem Verzeichnis nehmen. Dateien nur löschen, wenn kein Layout sie mehr nennt
+    (sonst bleibt die Rechnung gleich, statt still auf die Ersatzschrift zu wechseln)."""
+    index = index_laden(basis)
+    eintrag = index.pop(familie, None) or {}
+    index_speichern(basis, index)
+    if dateien_loeschen:
+        for teil in ("normal", "fett"):
+            p, _d = _eigene_datei(eintrag, teil, Path(basis))
+            if p is not None and p.parent == Path(basis) / ORDNER:
+                p.unlink(missing_ok=True)

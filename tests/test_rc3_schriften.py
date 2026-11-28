@@ -164,3 +164,129 @@ def test_s42_pdfa3_alle_mitgelieferten(tmp_path):
     erg = validierung.pruefen(sorted(out.glob("*.pdf")))
     assert erg and all(e.gueltig and not e.fehler for e in erg), [e.zeile() + str(e.fehler[:3]) for e in erg]
     assert all("konform=true" in e.info for e in erg if e.werkzeug == "Mustang"), [e.info for e in erg]
+
+
+# ------------------------------------------------------------------ S4.3 Eigene Schrift hinzufügen
+from .schrift_bau import bauen  # noqa: E402
+
+
+@pytest.mark.parametrize("fstype, erlaubt", [
+    (0, True), (0x0004, True), (0x0008, True), (0x000A, True),  # installierbar, Vorschau, bearbeitbar
+    (0x0002, False), (0x0100, False), (0x0200, False), (0x0104, False),
+])
+def test_s43_fstype(tmp_path, fstype, erlaubt):
+    p = bauen(tmp_path / "f.ttf", fstype=fstype)
+    if erlaubt:
+        e = schriften.hinzufuegen(p, tmp_path / "konf", probe=False)
+        assert (tmp_path / "konf" / e.eintrag["normal"]).is_file()
+    else:
+        with pytest.raises(schriften.SchriftFehler, match="darf laut Hersteller nicht in PDF-Dateien eingebettet"):
+            schriften.hinzufuegen(p, tmp_path / "konf", probe=False)
+        assert not (tmp_path / "konf" / "schriften").exists()
+
+
+def test_s43_cff_wird_ttf(tmp_path):
+    e = schriften.hinzufuegen(bauen(tmp_path / "c.otf", cff=True), tmp_path / "konf", probe=False)
+    tt = TTFont(str(tmp_path / "konf" / e.eintrag["normal"]))
+    assert "glyf" in tt and "CFF " not in tt
+    assert any("umgewandelt" in h for h in e.hinweise)
+
+
+def test_s43_variable_schrift_normal_und_fett(tmp_path):
+    e = schriften.hinzufuegen(bauen(tmp_path / "v.ttf", variabel=True), tmp_path / "konf", probe=False)
+    n = TTFont(str(tmp_path / "konf" / e.eintrag["normal"]))
+    f = TTFont(str(tmp_path / "konf" / e.eintrag["fett"]))
+    assert "fvar" not in n and "fvar" not in f and "gvar" not in n
+    assert n["hmtx"]["uni0041"][0] == 500 and f["hmtx"]["uni0041"][0] == 560  # 400 bzw. 700 auf der Achse
+    assert sum("Variable Schrift" in h for h in e.hinweise) == 2
+
+
+def test_s43_fett_datei_und_ohne_fett(tmp_path):
+    k = tmp_path / "konf"
+    e = schriften.hinzufuegen(bauen(tmp_path / "n.ttf"), k, fett=bauen(tmp_path / "b.ttf", stil="Bold", bold=True),
+                              probe=False)
+    assert set(e.eintrag) == {"normal", "normal_sha256", "fett", "fett_sha256"}
+    e2 = schriften.hinzufuegen(bauen(tmp_path / "x.ttf", familie="Nur Normal"), k, probe=False)
+    assert "fett" not in e2.eintrag and any("normale Schrift" in h for h in e2.hinweise)
+    s = schriften.satz_fuer("Nur Normal", {"Nur Normal": e2.eintrag}, k)
+    assert s.fett == s.normal and not s.fehlt
+
+
+@pytest.mark.parametrize("name, kopf", [("a.ttc", b"ttcf"), ("a.woff", b"wOFF"), ("a.woff2", b"wOF2"), ("a.ttf", b"ttcf")])
+def test_s43_sammlung_und_webschrift_abgelehnt(tmp_path, name, kopf):
+    (tmp_path / name).write_bytes(kopf + bytes(200))
+    with pytest.raises(schriften.SchriftFehler, match="einzelne TTF- oder OTF-Datei"):
+        schriften.hinzufuegen(tmp_path / name, tmp_path / "konf", probe=False)
+
+
+def test_s43_kaputte_datei(tmp_path):
+    (tmp_path / "k.ttf").write_bytes(b"\x00\x01\x00\x00" + bytes(50))
+    with pytest.raises(schriften.SchriftFehler, match="keine lesbare Schrift"):
+        schriften.hinzufuegen(tmp_path / "k.ttf", tmp_path / "konf", probe=False)
+
+
+def test_s43_fehlende_zeichen(tmp_path):
+    with pytest.raises(schriften.SchriftFehler, match="fehlen Zeichen.*€ ä ß"):
+        schriften.hinzufuegen(bauen(tmp_path / "o.ttf", ohne="€äß"), tmp_path / "konf", probe=False)
+
+
+def test_s43_name_wie_mitgelieferte(tmp_path):
+    e = schriften.hinzufuegen(bauen(tmp_path / "l.ttf", familie="Noto Serif"), tmp_path / "konf", probe=False)
+    assert e.familie == "Noto Serif (eigene)"
+
+
+def _layout_mit_eigener(tmp_path, k):
+    e = schriften.hinzufuegen(bauen(tmp_path / "h.ttf", familie="Haus Grotesk"), k, probe=False)
+    roh = _roh()
+    roh["schriftart"] = e.familie
+    roh["schriften"] = {e.familie: e.eintrag}
+    shutil.copytree(BSP / "layout", k / "layout", dirs_exist_ok=True)
+    return roh
+
+
+def test_s43_eigene_schrift_im_pdf_und_konfigordner_kopie(tmp_path):
+    k = tmp_path / "konf"
+    roh = _layout_mit_eigener(tmp_path, k)
+    v = layout.laden(roh, k)
+    assert not sicht_layout.schrift_warnungen(v)
+    assert _schriftnamen(sicht.erzeugen(beispielrechnung.rechnung(), vorlage=v)) == {"HausGrotesk-Regular"}
+    kopie = tmp_path / "anderer-rechner"
+    shutil.copytree(k, kopie)  # portabler Ordner samt schriften/
+    assert not sicht_layout.schrift_warnungen(layout.laden(roh, kopie))
+    ohne = tmp_path / "ohne-schriften"
+    shutil.copytree(k, ohne, ignore=shutil.ignore_patterns("schriften"))
+    w = sicht_layout.schrift_warnungen(layout.laden(roh, ohne))
+    assert w and "Haus Grotesk" in w[0] and "Liberation Sans" in w[0]
+
+
+def test_s43_veraenderte_datei_ersatz(tmp_path):
+    k = tmp_path / "konf"
+    roh = _layout_mit_eigener(tmp_path, k)
+    datei = k / roh["schriften"]["Haus Grotesk"]["normal"]
+    datei.write_bytes(bauen(tmp_path / "anders.ttf", familie="Andere").read_bytes())
+    w = sicht_layout.schrift_warnungen(layout.laden(roh, k))
+    assert w and "verändert" in w[0]
+
+
+def test_s43_verwalten_benutzt_von_und_entfernen(tmp_path):
+    k = tmp_path / "konf"
+    roh = _layout_mit_eigener(tmp_path, k)
+    konf_roh = {"absender": {"name": "Muster GmbH"}, "layout": roh,
+                "absender_profile": [{"absender": {"name": "Zweitfirma"}, "layout": {"schriftart": "Noto Serif"}}]}
+    assert schriften.benutzt_von(konf_roh) == {"Haus Grotesk": ["Muster GmbH"], "Noto Serif": ["Zweitfirma"]}
+    assert "Haus Grotesk" in schriften.index_laden(k)
+    datei = k / roh["schriften"]["Haus Grotesk"]["normal"]
+    schriften.entfernen(k, "Haus Grotesk")
+    assert "Haus Grotesk" not in schriften.index_laden(k) and datei.exists()  # Layout nennt sie noch
+    schriften.index_speichern(k, {"Haus Grotesk": roh["schriften"]["Haus Grotesk"]})
+    schriften.entfernen(k, "Haus Grotesk", dateien_loeschen=True)
+    assert not datei.exists()
+
+
+@pytest.mark.validierung
+@pytest.mark.skipif(not all(werkzeuge.values()), reason="Java/KoSIT/Mustang nicht vorhanden")
+def test_s43_pdfa_probe_eigene_schriften(tmp_path):
+    k = tmp_path / "konf"
+    for name, kw in (("t.ttf", {}), ("c.otf", {"cff": True}), ("v.ttf", {"variabel": True})):
+        e = schriften.hinzufuegen(bauen(tmp_path / name, familie=f"Probe {name}", **kw), k)
+        assert not any("nicht gelaufen" in h for h in e.hinweise), e.hinweise
