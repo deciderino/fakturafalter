@@ -10,11 +10,12 @@
 Schrift: Liberation Sans aus src/fakturafalter/ressourcen/schriften (SIL Open Font License, siehe NOTICE).
 
 Drei Durchläufe nacheinander, jeweils genau eine Eingabedatei (CSV, dann XML, dann PDF).
-Jede Runde beginnt mit dem Dateisymbol groß und mittig (deutliches Etikett CSV / XML / PDF);
-danach wandert es in den Eingangsordner und weiter zur Prüfung und in den Ausgang.
-Dazwischen ein kurzes „oder“ – eine Datei reicht. Design und Farben der Einleitung bleiben.
+Jede Runde beginnt mit dem Dateisymbol groß links neben dem Eingangsordner
+(deutliches Etikett CSV / XML / PDF); die Fakturafalter-Box bleibt dabei vollständig
+sichtbar. Danach wandert das Symbol in den Eingangsordner und weiter zur Prüfung
+und in den Ausgang. Unten steht „eine Datei reicht“. Design und Farben der Einleitung bleiben.
 
-Rein schematisch, fiktiv, flach. Anpassen: Farben (FARBEN), Zeiten (PHASEN, ODER_SEK),
+Rein schematisch, fiktiv, flach. Anpassen: Farben (FARBEN), Zeiten (PHASEN),
 Eingabedateien (EINGABEN). Gezeichnet wird in doppelter Größe und verkleinert (glatte Kanten),
 danach auf eine feste Palette reduziert. Haltephasen sind wenige Bilder mit langer Dauer
 (ruhiger, Dateigröße im Rahmen).
@@ -52,7 +53,7 @@ FARBEN = {
 }
 # Eingabedatei je Durchlauf: (Dateiname, Kennfarbe des Etiketts) – immer nur eine davon
 EINGABEN = [("rechnung.csv", (56, 161, 105)), ("rechnung.xml", (214, 158, 46)), ("rechnung.pdf", (197, 48, 48))]
-# Phasen eines Durchlaufs in Sekunden. Start: Typ groß mittig, dann in den Eingang, dann Prüfung → Ausgang.
+# Phasen eines Durchlaufs in Sekunden. Start: Typ groß links neben dem Eingang, dann hinein, dann Prüfung → Ausgang.
 PHASEN = [
     ("zeigen", 1.2),
     ("einlegen", 1.2),
@@ -63,15 +64,15 @@ PHASEN = [
     ("hinaus", 1.5),
     ("ruhe", 1.6),
 ]
-ODER_SEK = 1.4                          # Pause mit „oder“ zwischen den Durchläufen (auch vor dem Loop)
 ZEIGEN_SKALA = 2.15                     # Dateisymbol zu Beginn, relativ zum normalen Symbol
-ZEIGEN_Y = 122
+ZEIGEN_X, ZEIGEN_Y = 70, 128            # links am Rand, neben dem Eingang – nie über der App
 
 SCHRIFT = SCHRIFTEN / "LiberationSans-Regular.ttf"
 SCHRIFT_FETT = SCHRIFTEN / "LiberationSans-Bold.ttf"
 
-# Lage (Endpixel)
-EIN_X, AUS_X, MITTE_X = 120, 680, 400
+# Lage (Endpixel). Eingang etwas nach rechts, damit links Platz für das große Symbol ist.
+# Die Fakturafalter-Box bleibt an derselben Stelle und ist immer vollständig sichtbar.
+EIN_X, AUS_X, MITTE_X = 190, 680, 400
 ORDNER_Y = 148
 BOX = (300, 70, 500, 206)               # Fakturafalter-Box
 ORDNER_B, ORDNER_H = 108, 76            # etwas kleiner als die erste Fassung (130×92)
@@ -215,15 +216,14 @@ def _ziel_im_ordner() -> tuple[float, float]:
 
 
 def bild(eingabe: int, phase: str, t: float) -> Image.Image:
-    """Ein Bild: ``eingabe`` = Index in EINGABEN, ``phase`` aus PHASEN oder „oder“, ``t`` 0..1 innerhalb der Phase."""
+    """Ein Bild: ``eingabe`` = Index in EINGABEN, ``phase`` aus PHASEN, ``t`` 0..1 innerhalb der Phase."""
     im = Image.new("RGB", (B * S, H * S), FARBEN["grund"])
     d = ImageDraw.Draw(im)
     name, farbe = EINGABEN[eingabe]
     y_ordner, y_box = ORDNER_Y - 18, BOX[1] + 82
     z_x, z_y = _ziel_im_ordner()
-    if phase not in ("zeigen",):
-        pfeil(d, EIN_X + ORDNER_RAND, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
-        pfeil(d, BOX[2] + 8, AUS_X - ORDNER_RAND, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
+    pfeil(d, EIN_X + ORDNER_RAND, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
+    pfeil(d, BOX[2] + 8, AUS_X - ORDNER_RAND, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
     k_ein = sanft(t) if phase == "einlegen" else 0.0
     im_ordner = phase == "warten" or (phase == "einlegen" and k_ein >= 0.86)
     ein = (lambda: datei(d, z_x, z_y, name, farbe, beschriftung=False)) if im_ordner else None
@@ -235,16 +235,14 @@ def bild(eingabe: int, phase: str, t: float) -> Image.Image:
         _text(d, EIN_X, ORDNER_Y - 74, name, f(12), FARBEN["leise"])
     if phase == "ruhe":
         _text(d, AUS_X, ORDNER_Y - 74, "rechnung_zugferd.pdf", f(12), FARBEN["leise"])
-    if phase == "oder":
-        _text(d, MITTE_X, BOX[3] + 22, "oder", f(16, True), FARBEN["text"])
     arbeit = phase in ("arbeiten", "geprueft")
     winkel = (t * math.pi / 2) if phase == "arbeiten" else 0.0
-    if phase != "zeigen":
-        fakturafalter(d, winkel, t if phase == "geprueft" else 0.0, arbeit)
+    # Die App ist in jeder Phase vollständig sichtbar und wird nie vom Eingabesymbol überdeckt.
+    fakturafalter(d, winkel, t if phase == "geprueft" else 0.0, arbeit)
     if phase == "zeigen":
-        datei(d, MITTE_X, ZEIGEN_Y, name, farbe, beschriftung=False, skala=ZEIGEN_SKALA)
+        datei(d, ZEIGEN_X, ZEIGEN_Y, name, farbe, beschriftung=False, skala=ZEIGEN_SKALA)
     if phase == "einlegen" and k_ein < 0.86:
-        x = MITTE_X + (z_x - MITTE_X) * k_ein
+        x = ZEIGEN_X + (z_x - ZEIGEN_X) * k_ein
         y = ZEIGEN_Y + (z_y - ZEIGEN_Y) * k_ein
         sk = ZEIGEN_SKALA + (1.0 - ZEIGEN_SKALA) * k_ein
         datei(d, x, y, name, farbe, beschriftung=False, skala=sk)
@@ -302,7 +300,7 @@ def palette() -> Image.Image:
 
 def _phase_bilder(e: int, phase: str, sek: float) -> list[tuple[Image.Image, int]]:
     """Bewegung in FPS-Schritten, Halte als wenige Bilder mit langer Dauer."""
-    if phase in ("zeigen", "warten", "ruhe", "oder"):
+    if phase in ("zeigen", "warten", "ruhe"):
         return [(bild(e, phase, 1.0), max(200, round(sek * 1000)))]
     if phase == "geprueft":
         anim = min(0.6, sek * 0.45)
@@ -342,9 +340,6 @@ def main(argv: list[str] | None = None) -> None:
             for im, ms in _phase_bilder(e, phase, sek):
                 bilder.append(auf_palette(im, pal))
                 dauer.append(ms)
-        for im, ms in _phase_bilder(e, "oder", ODER_SEK):
-            bilder.append(auf_palette(im, pal))
-            dauer.append(ms)
     ziel = REPO / "docs" / "bilder" / "ablauf.gif"
     bilder[0].save(ziel, save_all=True, append_images=bilder[1:], duration=dauer, loop=0, optimize=True, disposal=1)
     _gifsicle(ziel)
@@ -356,7 +351,6 @@ def main(argv: list[str] | None = None) -> None:
             ("01-csv-typ.png", 0, "zeigen", 1.0),
             ("02-csv-einlegen.png", 0, "einlegen", 0.45),
             ("03-zugferd-im-ausgang.png", 0, "ruhe", 1.0),
-            ("04-oder.png", 0, "oder", 1.0),
         ]
         for name, e, ph, t in szenen:
             p = preview / name
@@ -365,13 +359,12 @@ def main(argv: list[str] | None = None) -> None:
     if storyboard is None:
         return
     szenen = [
-        (0, "zeigen", 1.0, "1  Der Dateityp steht groß in der Mitte (hier CSV)"),
+        (0, "zeigen", 1.0, "1  Der Dateityp steht groß links neben dem Eingang (hier CSV)"),
         (0, "einlegen", 0.5, "2  Das Symbol wandert in den Eingangsordner"),
         (0, "warten", 1.0, "3  Eine Datei liegt im Eingang"),
         (0, "hinein", 0.5, "4  Fakturafalter holt sie ab"),
         (0, "geprueft", 1.0, "5  Rechnung wird erzeugt und lokal geprüft (EN 16931, PDF/A-3)"),
         (0, "hinaus", 0.5, "6  Eine ZUGFeRD-PDF wandert in den Ausgang"),
-        (0, "oder", 1.0, "7  „oder“ – danach derselbe Weg mit XML, dann mit PDF"),
     ]
     rand, kopf = 16, 34
     sb = Image.new("RGB", (B + 2 * rand, len(szenen) * (H + kopf) + rand), (247, 250, 252))
