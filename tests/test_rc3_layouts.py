@@ -408,3 +408,31 @@ def test_s35_pipeline_meldung(tmp_path, konfig):
     pfad = _schreiben(tmp_path, KOPF.replace("Menge", "Anzahl") + "\n" + ZEILE + "\n")
     with pytest.raises(ValueError, match="Am nächsten: Profil „Warenwirtschaft“.*„Menge“"):
         pipeline.einlesen(pfad, konfig)
+
+
+# ---------------------------------------------------- Nachtrag b: Spalte mit Straße und Hausnummer zusammen
+@pytest.mark.parametrize("kopf", ["Straße und Hausnummer", "Straße + Nr.", "Anschrift", "Strasse/Hausnr.",
+                                  "Straße u. Hausnr.", "Str. Nr."])
+def test_s3b_strasse_mit_nummer_genau(tmp_path, konfig, kopf):
+    pfad = _schreiben(tmp_path, KOPF.replace(";Straße;", f";{kopf};") + "\n" + ZEILE + "\n")
+    fmt = ce.format_erkennen(pfad)
+    unsicher: set[str] = set()
+    z = ce.spalten_vorschlagen(fmt.kopf, fmt.zeilen, unsicher=unsicher)
+    assert z.get("BT-50") == kopf and "hausnummer" not in z
+    assert kopf not in unsicher  # genaues Synonym: kein „geraten“
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.anschrift.strasse == "Beispielweg 5"  # nicht aufgeteilt, nichts angehängt
+    assert not _texte(r, "pruefen") and not _texte(r, "fehler"), _texte(r)
+
+
+def test_s3b_nicht_genau_ist_geraten():
+    unsicher: set[str] = set()
+    z = ce.spalten_vorschlagen(["Rechnungsnummer", "Straße und Hausnummer Kunde", "PLZ"], unsicher=unsicher)
+    assert z.get("BT-50") == "Straße und Hausnummer Kunde" and "Straße und Hausnummer Kunde" in unsicher
+
+
+def test_s3b_hausnummer_spalte_bleibt_frei():
+    z = ce.spalten_vorschlagen(["Rechnungsnummer", "Straße + Nr.", "Hausnummer", "Lieferstraße und Hausnummer"])
+    assert z["BT-50"] == "Straße + Nr." and z["hausnummer"] == "Hausnummer"
+    assert z["BT-75"] == "Lieferstraße und Hausnummer" and "liefer_hausnummer" not in z

@@ -613,6 +613,15 @@ _KUNDE_KAEUFER.update({fid: "verkäuferseller" for fid in ("BT-155", "BT-59")})
 # Freiwillige Felder ab 0.6.0 nur bei genauem Spaltennamen vorschlagen (kein Wortanfang: „Versanddatum“ ≠ Fracht)
 NUR_GENAU = frozenset(f[0] for f in FELDER[FELDER.index(FELD["belegart"]) :])
 
+# ab rc3: „Straße und Hausnummer“, „Straße + Nr.“, „Str./Hausnr.“ – eine Spalte mit Straße und Nummer ist die
+# Straßenzeile (BT-50), sie wird nicht aufgeteilt; eine Spalte „Hausnummer“ bleibt freiwillig
+_STRASSE_MIT_NR = " ".join(
+    s + v + n
+    for s in ("straße", "strasse", "str")
+    for v in ("", "und", "u", "mit")
+    for n in ("hausnummer", "hausnr", "nr", "nummer")
+)
+
 _SYNONYME = {
     "BT-1": "rechnungsnummer rechnungsnr renr rgnr renummer fakturanr fakturanummer belegnr belegnummer belegname invoicenumber invoiceno invoice rechnung beleg nr nummer",
     "BT-2": "rechnungsdatum belegdatum rgdatum redatum fakturadatum ausstellungsdatum datum invoicedate issuedate date",
@@ -623,7 +632,7 @@ _SYNONYME = {
     "auftraggeber billingname customername customer",
     "kunden_name_2": "kundenbezeichnung2 kundename2 kunde2 name2 firma2",
     "kunden_name_3": "kundenbezeichnung3 kundename3 kunde3 name3 firma3",
-    "BT-50": "strasse straße street anschrift adresse",
+    "BT-50": "strasse straße street anschrift adresse " + _STRASSE_MIT_NR,
     "hausnummer": "hausnummer hausnr hnr housenumber",
     "BT-51": "adresszusatz zusatz adresszeile2",
     "BT-53": "plz postleitzahl zip postcode",
@@ -691,7 +700,7 @@ _SYNONYME = {
     "BT-18": "objektkennung objektnummer",
     "BT-19": "kostenstelle buchungsreferenz",
     "BT-70": "liefername lieferempfaenger lieferempfänger",
-    "BT-75": "lieferstrasse lieferstraße",
+    "BT-75": "lieferstrasse lieferstraße " + " ".join("liefer" + w for w in _STRASSE_MIT_NR.split()),
     "liefer_hausnummer": "lieferhausnummer lieferhausnr",
     "BT-78": "lieferplz",
     "BT-77": "lieferort",
