@@ -206,8 +206,9 @@ def haupt_machen(app, konfig_pfad, thema: str):
     thema_mod.anwenden(QApplication.instance(), thema)
     w = Hauptfenster(konfig_pfad, tray_erlaubt=False, auto_start=False)
     w._starthinweis_zu = True
-    if hasattr(w, "starthinweis"):
-        w.starthinweis.hide()
+    hinweis = getattr(w, "starthinweis", None)
+    if hinweis is not None:
+        hinweis.hide()
     # Start-Hinweis-Karte ausblenden, falls noch sichtbar
     for fr in w.findChildren(__import__("PySide6.QtWidgets", fromlist=["QFrame"]).QFrame):
         if fr.objectName() == "starthinweis":
@@ -221,24 +222,16 @@ def haupt_machen(app, konfig_pfad, thema: str):
 
 
 def suche_setzen(dlg, text: str) -> None:
-    from PySide6.QtWidgets import QLineEdit
+    from fakturafalter.gui.feldsuche import FeldSuche
 
-    for e in dlg.findChildren(QLineEdit):
-        ph = (e.placeholderText() or "") + (e.text() or "")
-        if "such" in (e.placeholderText() or "").lower() or "Feld suchen" in (
-            e.placeholderText() or ""
-        ):
-            e.setText(text)
-            e.textEdited.emit(text) if hasattr(e, "textEdited") else None
-            return
-        if "suchen" in ph.lower() or "Feld" in (e.placeholderText() or ""):
-            e.setText(text)
-            return
-    # Fallback: erstes leeres oder mit Placeholder
-    for e in dlg.findChildren(QLineEdit):
-        if "such" in (e.placeholderText() or "").lower():
-            e.setText(text)
-            return
+    getroffen = False
+    for s in dlg.findChildren(FeldSuche):
+        if s.isVisible() or not getroffen:
+            s.suche.setText(text)
+            s.suche.textChanged.emit(text)
+            getroffen = True
+    if not getroffen:
+        log("  Suchfeld nicht gefunden")
 
 
 def laufen(ziel: Path) -> None:
@@ -281,6 +274,7 @@ def laufen(ziel: Path) -> None:
     # Fortschritt
     w._laeuft = True
     w.l_status.setText("Verarbeitung läuft")
+    w.l_bereit.setText("")
     stand = Stand(
         schritt=4,
         nr=3,
@@ -292,7 +286,7 @@ def laufen(ziel: Path) -> None:
     )
     w.fortschritt.setzen(stand)
     warten(app, 0.3)
-    speichern(w, roh / "fortschritt.png", (1100, 640))
+    speichern(w, roh / "fortschritt.png", (1100, 700))
     w.fortschritt.zuruecksetzen()
     w._laeuft = False
     w.aktualisieren()
@@ -321,6 +315,7 @@ def laufen(ziel: Path) -> None:
 
     w._laeuft = True
     w.l_status.setText("Umwandeln läuft: 3 Datei(en)")
+    w.l_bereit.setText("")
     for i, (schritt, anteil, werk, datei) in enumerate(
         (
             (0, 0.08, "", "rechnung-fiktiv.csv"),
@@ -345,7 +340,7 @@ def laufen(ziel: Path) -> None:
         )
         warten(app, 0.15)
         p = roh / f"st-{i}-schritt.png"
-        speichern(w, p, (1100, 680))
+        speichern(w, p, (1100, 720))
         frames_status.append((p, 700))
 
     w.fortschritt.zuruecksetzen()
@@ -365,10 +360,15 @@ def laufen(ziel: Path) -> None:
     speichern(pv, roh / "pruefen.png", (1100, 520))
     pv.close()
 
-    # Einrichtung
+    # Einrichtung (Anzeige pfad fiktiv, keine Temp-Pfade in den Docs)
     ein = Einrichtung(w)
     ein.gehe(0)
-    warten(app, 0.3)
+    ein.einzeln.setChecked(False)
+    ein.arbeitsordner.setText("/home/Beispiel/Fakturafalter")
+    warten(app, 0.2)
+    # falls ein Signal den Pfad zurücksetzt
+    ein.arbeitsordner.setText("/home/Beispiel/Fakturafalter")
+    warten(app, 0.2)
     speichern(ein, roh / "einrichtung.png", (1100, 640))
     ein.close()
 
@@ -401,6 +401,19 @@ def laufen(ziel: Path) -> None:
     except Exception as e:  # noqa: BLE001
         log(f"  Vorschau: {e}")
     warten(app, 0.8)
+    from PySide6.QtWidgets import QListWidget
+    for lst in ed.findChildren(QListWidget):
+        for i in range(lst.count()):
+            if "Rechnungskopf" in (lst.item(i).text() or ""):
+                lst.setCurrentRow(i)
+                lst.itemClicked.emit(lst.item(i)) if hasattr(lst, "itemClicked") else None
+                break
+    warten(app, 0.4)
+    try:
+        ed.neu_zeichnen()
+    except Exception:
+        pass
+    warten(app, 0.4)
     speichern(ed, roh / "layouteditor.png", (1100, 750))
 
     frames_layout: list[tuple[Path, int]] = [(roh / "layouteditor.png", 1400)]
@@ -428,7 +441,16 @@ def laufen(ziel: Path) -> None:
         speichern(ed, roh / "ly-textfeld.png", (1100, 750))
         frames_layout.append((roh / "ly-textfeld.png", 1200))
         menue_darauf(ed, ed.platzhalter_menue(), ed.b_platzhalter, roh / "ly-platzhalter.png")
-        frames_layout.append((roh / "ly-platzhalter.png", 1800))
+        frames_layout.append((roh / "ly-platzhalter.png", 1200))
+        # Menü zusätzlich allein, falls das Darüberlegen offscreen fehlschlägt
+        m = ed.platzhalter_menue()
+        m.popup(ed.b_platzhalter.mapToGlobal(ed.b_platzhalter.rect().bottomLeft()))
+        warten(app, 0.3)
+        mp = roh / "ly-platzhalter-menue.png"
+        if m.grab().save(str(mp)) and mp.stat().st_size > 500:
+            log(f"  {mp.name} {m.width()}x{m.height()}")
+            frames_layout.append((mp, 1800))
+        m.hide()
     except Exception as e:  # noqa: BLE001
         log(f"  Platzhalter: {e}")
 
@@ -463,17 +485,14 @@ def laufen(ziel: Path) -> None:
             p = roh / f"csv-{i}.png"
             speichern(ass, p, (1100, 720))
             frames_csv.append((p, 1200))
+            if i == 2:
+                suche_setzen(ass, "Käufer")
+                warten(app, 0.3)
+                speichern(ass, roh / "csv-suche.png", (1100, 720))
+                frames_csv.append((roh / "csv-suche.png", 1600))
         except Exception as e:  # noqa: BLE001
             log(f"  CSV Schritt {i}: {e}")
             break
-    # Suche Käufer, falls Suchfeld da
-    try:
-        suche_setzen(ass, "Käufer")
-        warten(app, 0.3)
-        speichern(ass, roh / "csv-suche.png", (1100, 720))
-        frames_csv.append((roh / "csv-suche.png", 1600))
-    except Exception as e:  # noqa: BLE001
-        log(f"  CSV Suche: {e}")
     # Excel-Datei
     try:
         xlsx = BEISPIELE / "rc2" / "rechnungen-export-fiktiv.xlsx"
@@ -517,6 +536,15 @@ def laufen(ziel: Path) -> None:
             log(f"  Anlernen Absender: {e}")
         an.schritt_setzen(S_DATEN)
         warten(app, 0.8)
+        from PySide6.QtWidgets import QPushButton
+        geklickt = 0
+        for b in an.findChildren(QPushButton):
+            if (b.text() or "") == "Passt" and b.isEnabled() and b.isVisible():
+                b.click()
+                geklickt += 1
+                if geklickt >= 4:
+                    break
+        warten(app, 0.4)
         speichern(an, roh / "anlernen.png", (1100, 750))
         frames_pdf.append((roh / "anlernen.png", 1800))
         speichern(an, roh / "pdf-daten.png", (1100, 750))
