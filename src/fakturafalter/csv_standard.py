@@ -147,8 +147,10 @@ _SPALTEN: list[tuple[str, str, str | None, bool]] = [
     ("BT-26", "Bezugsdatum", "datum", False),
 ]
 
-# Die Vollvorlage nutzt in der Kopfzeile „Zuschlag Prozent“ für den Belegzuschlag (nach Fracht).
-# Im Profil bleibt der eindeutige interne Name; die Datei-Spalte heißt wie in der Spezifikation.
+# Die Vollvorlage nutzt in der Kopfzeile „Zuschlag Prozent“ zweimal: Position (BT-143) und Beleg (BT-101, nach
+# Fracht). Ab rc3 heißt die zweite beim Lesen „Zuschlag Prozent (2)“ (werte.eindeutige_namen); bis rc2 lasen
+# beide Felder still die letzte Spalte, ein Positionszuschlag ging verloren.
+ZUSCHLAG_BELEG = "Zuschlag Prozent (2)"
 _SPALTEN = [
     (f, "Zuschlag Prozent" if s == "Zuschlag Prozent Beleg" else s, t, p) for f, s, t, p in _SPALTEN
 ]
@@ -226,7 +228,7 @@ def bekannte_spalten(profil: dict | None = None) -> set[str]:
                 if isinstance(d, dict) and d.get("spalte"):
                     namen.add(d["spalte"])
         return namen
-    return {s for _f, s, _t, _p in _SPALTEN}
+    return {s for _f, s, _t, _p in _SPALTEN} | {ZUSCHLAG_BELEG}
 
 
 def unbekannte_spalten(kopf: list[str], profil: dict | None = None) -> list[str]:
@@ -267,6 +269,8 @@ def profil() -> dict:
         teil = next((x[2] for x in FELDER if x[0] == feld), "kopf")
         if feld in ("BT-51", "BT-101"):
             teil = "kopf"
+        if feld == "BT-101":  # ab rc3: zweite Spalte „Zuschlag Prozent“ der Datei (Belegzuschlag)
+            d["spalte"] = ZUSCHLAG_BELEG
         (kopf if teil == "kopf" else pos)[feld] = d
     return {
         "profil": PROFIL_ID,

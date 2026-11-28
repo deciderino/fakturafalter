@@ -143,3 +143,24 @@ def test_a2_blockmodus_doppelter_name_nur_ueber_spaltennummer():
     assert _feld_aus_zeile(row, {"spalte": "Preis", "position": 3}) == (3, "99,99")
     assert _feld_aus_zeile(row, {"spalte": "Preis"}) == ("Preis", None)  # ohne Nummer: „Spalte fehlt“
     assert zeile_zu_row(["a"], ["Bezeichnung"])["Bezeichnung"] == "a"
+
+
+# ------------------------------------------------------------------ Standardformat: „Zuschlag Prozent“ zweimal
+STD_KOPF = (KOPF + ";Zuschlag Prozent;Zuschlaggrund Position;Fracht;Zuschlag Prozent;Zuschlaggrund")
+
+
+@pytest.mark.parametrize(("pos", "beleg", "netto", "ust"), [
+    ("10 %", "", "110.00", "20,90"),    # vor rc3: Positionszuschlag still verloren (beide lasen die letzte Spalte)
+    ("", "5 %", "105.00", "19,95"),     # Belegzuschlag
+    ("10 %", "5 %", "115.50", "21,95"),  # beide: 110,00 + 5 % = 115,50
+])
+def test_standardformat_zuschlag_position_und_beleg_getrennt(tmp_path, konfig, pos, beleg, netto, ust):
+    from fakturafalter import csv_standard
+
+    zeile = (ZEILE.replace(";10;Stück;1,50;19 %;2,85", f";1;Stück;100,00;19 %;{ust}")
+             + f";{pos};Eilzuschlag;;{beleg};{'Mindermenge' if beleg else ''}")
+    pfad = _schreiben(tmp_path, STD_KOPF + "\n" + zeile + "\n")
+    (r,) = _lesen(pfad, csv_standard.profil(), konfig)
+    assert r.summen.netto == D(netto), r.hinweise
+    assert r.status == "ok", r.hinweise
+    assert not any("mehrfach" in t for t in _texte(r))

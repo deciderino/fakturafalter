@@ -201,7 +201,7 @@ felder:
       typ: zahl
       optional: true
     BT-101:
-      spalte: Zuschlag Prozent
+      spalte: Zuschlag Prozent (2)
       typ: prozent
       optional: true
     BT-104:
