@@ -11,10 +11,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import sicht
 from .modell import Rechnung, Steuer, SteuerZeile, Summen, ZuAbschlag
 
-# Die Geld-Toleranzen der Erkennung und Rechnung – nur hier festlegen:
-CENT = Decimal("0.01")                  # Rundung auf ganze Cent
-TOLERANZ = Decimal("0.01")              # ein Betrag gegen sein Soll (Rundung je Position/Kontrollwert)
-SUMMEN_TOLERANZ = 2 * TOLERANZ          # eine Summe aus vielen Positionen gegen den gedruckten Wert
+# Ab 1.0.0-rc3 gibt es für Geldbeträge keine Toleranz mehr: Die Quelle führt, die App vergleicht exakt auf den Cent.
+CENT = Decimal("0.01")                  # Rundung auf ganze Cent (nur dort, wo ein Rechenweg sie vorsieht)
 log = logging.getLogger(__name__)
 
 
@@ -30,7 +28,8 @@ def positionsbetrag(menge: Decimal | None, preis: Decimal | None, preiseinheit: 
 
 
 def betrag_passt(berechnet: Decimal, quelle: Decimal | None) -> bool:
-    return quelle is None or abs(quelle - berechnet) <= TOLERANZ
+    """Gelieferter Betrag gleich dem gerechneten – exakt (ab rc3 keine Toleranz)."""
+    return quelle is None or Decimal(str(quelle)) == berechnet
 
 
 def _za_rechnen(za: ZuAbschlag, basis_standard: Decimal) -> Decimal:
@@ -57,7 +56,7 @@ def _preis_ergaenzen(r: Rechnung, p) -> None:
     elif p.preisrabatt is None:
         if p.bruttopreis >= p.einzelpreis:
             p.preisrabatt = p.bruttopreis - p.einzelpreis
-    elif abs(p.bruttopreis - rabatt - p.einzelpreis) > Decimal("0.0001"):
+    elif p.bruttopreis - rabatt != p.einzelpreis:
         r.hinweis("pruefen", f"Brutto-Einzelpreis {p.bruttopreis} − Preisnachlass {rabatt} ≠ Einzelpreis "
                   f"{p.einzelpreis}", f"Pos {p.nr} BT-146")
 
@@ -97,8 +96,7 @@ def _steuerwaehrung(r: Rechnung, s: Summen) -> None:
         return
     r.steuerwaehrung = "EUR"
     if quelle is not None and berechnet is not None:
-        tol = TOLERANZ * max(1, len(s.steuerzeilen))
-        if abs(abs(quelle) - berechnet) > tol:
+        if abs(quelle) != berechnet:
             r.hinweis("pruefen", f"USt in EUR laut Quelle {quelle} ≠ USt {s.ust} {r.waehrung} ÷ Kurs {r.kurs} = "
                       f"{berechnet} EUR", "BT-111")
         s.ust_steuerwaehrung = runden(abs(quelle))
@@ -117,7 +115,7 @@ def _beleg_steuer_zuordnen(r: Rechnung, gruppen: "OrderedDict[tuple, list]") -> 
             za.steuer = next(iter(gruppen.values()))[0] if gruppen else Steuer()
             neu.append(za)
         elif za.betrag is None and za.prozent is not None and za.basis is None:
-            neu.extend(replace(za, steuer=st) for st, _ in gruppen.values())
+            neu.extend(replace(za, steuer=st) for st, *_ in gruppen.values())
         else:
             st = max(gruppen.values(), key=lambda g: g[1])[0]
             za.steuer = st
@@ -137,40 +135,208 @@ def gruppe(st: Steuer) -> tuple:
     return (st.kategorie,) if st.kategorie in EINE_GRUPPE else (st.kategorie, st.satz)
 
 
+def stellen(d) -> int:
+    """Nachkommastellen eines Werts ohne Nullen am Ende (10,500 -> 1, 10,005 -> 3, 12 -> 0)."""
+    exp = Decimal(str(d)).normalize().as_tuple().exponent
+    return -exp if isinstance(exp, int) and exp < 0 else 0
+
+
+def _cent_genau(r: Rechnung, d, was: str, feld: str) -> bool:
+    """Gelieferter Rechnungsbetrag hat höchstens 2 Nachkommastellen (EN 16931, BR-DEC)? Sonst „prüfen“ – die
+    App rundet keinen gelieferten Betrag."""
+    if d is None or stellen(d) <= 2:
+        return True
+    r.hinweis("pruefen", f"Betrag mit mehr als 2 Nachkommastellen: {was} {d} (Quelle) – bitte in der Quelle "
+              "korrigieren, Fakturafalter rundet keine gelieferten Beträge", feld)
+    return False
+
+
+def _satz_text(st: Steuer) -> str:
+    return f"{st.kategorie} {st.satz:g} %" if st.kategorie != "S" else f"{st.satz:g} %"
+
+
+def _steuer_je_zeile(betraege: list[Decimal], satz: Decimal) -> Decimal:
+    return sum((runden(b * satz / Decimal(100)) for b in betraege), Decimal("0"))
+
+
+def _steuerblock_zuordnen(r: Rechnung, gruppen: "OrderedDict[tuple, list]") -> dict[tuple, object]:
+    """Steuerblock der Quelle (je Satz) den Steuergruppen der Positionen zuordnen. Passt eine Zeile zu keiner
+    Gruppe oder fehlt eine Gruppe mit Satz > 0 im Block -> „prüfen“. -> {Gruppe: SteuerQuelle}"""
+    zu: dict[tuple, object] = {}
+    for sq in r.steuer_quelle:
+        kat = (sq.kategorie or "").strip().upper()
+        kandidaten = [
+            g for g, (st, _b, _z) in gruppen.items()
+            if st.satz == sq.satz and (st.kategorie == kat if kat else (st.kategorie == "S" or sq.satz == 0))
+        ]
+        if len(kandidaten) != 1 or kandidaten[0] in zu:
+            r.hinweis("pruefen", f"Steuerblock der Quelle: Zeile {sq.satz:g} % ({sq.betrag}) passt zu keiner "
+                      "Positionsgruppe (bzw. nicht eindeutig)", "BG-23")
+            continue
+        zu[kandidaten[0]] = sq
+    for g, (st, _b, _z) in gruppen.items():
+        if g not in zu and st.satz != 0:
+            r.hinweis("pruefen", f"Steuerblock der Quelle nennt den Satz {_satz_text(st)} nicht", "BG-23")
+    return zu
+
+
+def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]") -> dict[tuple, Decimal]:
+    """Umsatzsteuer je Gruppe (BT-117): Die Quelle führt, die App rechnet nur gegen (ab rc3, keine Toleranz).
+
+    Kandidaten je Gruppe: A = runden(Σ Netto × Satz) (EN 16931), B = Σ runden(Netto je Zeile × Satz) (viele
+    Warenwirtschaften), C = Σ USt-Betrag je Zeile laut Quelle. Geliefert werden kann ein Steuerblock je Satz,
+    die USt je Zeile, die Summe USt (BT-110) oder Brutto (BT-112/BT-115, dann USt = Brutto − Netto). Der Weg,
+    der den gelieferten Wert exakt trifft, gilt; trifft keiner oder ist die Aufteilung mehrdeutig -> „prüfen“."""
+    a = {g: runden(b * st.satz / Decimal(100)) for g, (st, b, _z) in gruppen.items()}
+    b_ = {g: _steuer_je_zeile([x for x, _u in z], st.satz) for g, (st, _b, z) in gruppen.items()}
+    # C: USt je Zeile aus der Quelle – jede Zeile wird exakt gegengeprüft (Netto der Zeile × Satz, gerundet)
+    c: dict[tuple, Decimal] = {}
+    zeilen_ust = any(u is not None for _st, _b, z in gruppen.values() for _x, u in z)
+    if zeilen_ust:
+        for g, (st, _b, z) in gruppen.items():
+            if st.satz == 0:  # steuerfrei: leere USt-Zelle zählt als 0
+                z = [(x, Decimal("0") if u is None else u) for x, u in z]
+            fehlt = [x for x, u in z if u is None]
+            if fehlt:
+                r.hinweis("pruefen", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}",
+                          "BT-117")
+                continue
+            for x, u in z:
+                soll = runden(x * st.satz / Decimal(100))
+                if _cent_genau(r, u, "USt-Betrag der Zeile", "BT-117") and u != soll:
+                    r.hinweis("pruefen", f"USt-Betrag einer Zeile laut Quelle {u} ≠ Netto {x} × {_satz_text(st)} "
+                              f"= {soll}", "BT-117")
+            c[g] = sum((u for _x, u in z), Decimal("0"))
+    mit_steuer = [g for g, (st, _b, _z) in gruppen.items() if st.satz != 0]
+    quelle: dict[tuple, Decimal] = {}
+    if r.steuer_quelle:
+        for g, sq in _steuerblock_zuordnen(r, gruppen).items():
+            st, basis, _z = gruppen[g]
+            if not _cent_genau(r, sq.betrag, f"USt {_satz_text(st)}", "BT-117"):
+                continue
+            if sq.basis is not None and _cent_genau(r, sq.basis, f"Netto {_satz_text(st)}", "BT-116") \
+                    and sq.basis != runden(basis):
+                r.hinweis("pruefen", f"Steuerblock der Quelle: Netto {_satz_text(st)} {sq.basis} ≠ Summe der "
+                          f"Positionen {runden(basis)}", "BT-116")
+            quelle[g] = sq.betrag
+            if g in c and c[g] != sq.betrag:
+                r.hinweis("pruefen", f"USt {_satz_text(st)}: Steuerblock {sq.betrag} ≠ Summe der USt je Zeile "
+                          f"{c[g]}", "BT-117")
+            elif g not in c and sq.betrag not in (a[g], b_[g]):
+                r.hinweis("pruefen", f"USt {_satz_text(st)} laut Quelle {sq.betrag} ≠ je Satz gerechnet {a[g]} "
+                          f"und ≠ je Zeile gerundet {b_[g]}", "BT-117")
+        if quelle:
+            r.rechenweg = "block"
+            r.hinweis("info", "Umsatzsteuer je Steuersatz aus der Quelle übernommen und exakt gegengeprüft",
+                      "BT-117")
+    elif c and len(c) == len(gruppen):
+        quelle = dict(c)
+        r.rechenweg = "C"
+        r.hinweis("info", "Umsatzsteuer je Zeile aus der Quelle übernommen und exakt gegengeprüft", "BT-117")
+    if quelle:
+        return {g: quelle.get(g, a[g]) for g in gruppen}
+    if not mit_steuer:
+        return a  # nur 0 %: es gibt keine Steuer zu liefern
+    gesamt, woher = _steuer_gesamt_quelle(r, s)
+    if gesamt is None:
+        if r.steuer_pflicht:
+            r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle: Bitte „Summe USt“, „USt-Betrag je Zeile“ oder "
+                      "einen Steuerblock zuordnen – Fakturafalter legt die Umsatzsteuer nicht selbst fest", "BT-110")
+        return a
+    if not _cent_genau(r, gesamt, woher, "BT-110"):
+        return a
+    sa, sb = sum(a.values(), Decimal("0")), sum(b_.values(), Decimal("0"))
+    if gesamt == sa and gesamt == sb:
+        if a != b_:
+            r.hinweis("pruefen", f"Umsatzsteuer {gesamt} ist mehrdeutig: je Satz gerechnet und je Zeile gerundet "
+                      "ergeben dieselbe Summe, teilen sie aber verschieden auf die Steuersätze auf", "BG-23")
+        r.rechenweg = "A"
+        r.hinweis("info", f"Umsatzsteuer {gesamt} laut Quelle ({woher}) stimmt exakt", "BT-110")
+        return a
+    if gesamt == sa:
+        r.rechenweg = "A"
+        r.hinweis("info", f"Umsatzsteuer {gesamt} laut Quelle ({woher}): je Steuersatz gerechnet (EN 16931)", "BT-110")
+        return a
+    if gesamt == sb:
+        r.rechenweg = "B"
+        r.hinweis("info", f"Umsatzsteuer {gesamt} laut Quelle ({woher}): je Zeile gerundet, wie in der Quelle",
+                  "BT-110")
+        return b_
+    r.hinweis("pruefen", f"Umsatzsteuer laut Quelle {gesamt} ({woher}) ≠ je Steuersatz gerechnet {sa} und ≠ je "
+              f"Zeile gerundet {sb}", "BT-110")
+    return a
+
+
+def _steuer_gesamt_quelle(r: Rechnung, s: Summen) -> tuple[Decimal | None, str]:
+    """Gesamte Umsatzsteuer laut Quelle: Summe USt (BT-110), sonst Brutto − Netto (BT-112 bzw. Zahlbetrag BT-115
+    + Anzahlung − Rundung). -> (Wert oder None, woher)."""
+    k = r.kontrolle
+    if k.get("BT-110") is not None:
+        return Decimal(str(k["BT-110"])), "Summe USt"
+    netto = Decimal(str(k["BT-109"])) if k.get("BT-109") is not None else s.netto
+    if k.get("BT-112") is not None:
+        return Decimal(str(k["BT-112"])) - netto, "Brutto − Netto"
+    if k.get("BT-115") is not None:
+        brutto = Decimal(str(k["BT-115"])) + runden(r.vorausbezahlt or Decimal("0")) - runden(r.rundung or Decimal("0"))
+        return brutto - netto, "Zahlbetrag − Netto"
+    return None, ""
+
+
 def berechnen(r: Rechnung) -> Summen:
-    gruppen: "OrderedDict[tuple, list]" = OrderedDict()
+    """Summen und Steuer bilden und gegen die Quelle prüfen. Ab rc3: gelieferte Beträge werden übernommen und
+    exakt verglichen (keine Toleranz); gerechnet wird nur, was die Quelle nicht liefert."""
+    r.rechenweg = ""
+    gruppen: "OrderedDict[tuple, list]" = OrderedDict()  # Gruppe -> [Steuer, Basis, [(Netto, USt laut Quelle)]]
     for p in r.positionen:
         _preis_ergaenzen(r, p)
+        for za in p.zu_abschlaege:
+            _cent_genau(r, za.betrag, "Zu-/Abschlag", f"Pos {p.nr} BT-136")
         # fehlende Menge/Preis (None) zählen hier als 0 – die Pflichtprüfung hält die Rechnung ohnehin an
         grund = positionsbetrag(p.menge, p.einzelpreis, p.preiseinheit)      # BT-129 x BT-146 / BT-149
-        p.netto = grund + sum((_za_rechnen(za, grund) for za in p.zu_abschlaege), Decimal("0"))  # BT-131
-        if not betrag_passt(p.netto, p.kontrolle_gesamt):
-            log.info("Pos %s: Menge %s × Preis %s ÷ Preiseinheit %s ± Zu-/Abschläge = berechnet %s, Quelle %s "
-                     "(Toleranz %s)", p.nr, p.menge, p.einzelpreis, p.preiseinheit, p.netto, p.kontrolle_gesamt,
-                     TOLERANZ)
-            r.hinweis("pruefen", f"Positionsbetrag {p.netto} weicht von Quelle {p.kontrolle_gesamt} ab",
-                      f"Pos {p.nr} BT-131")
-        g = gruppen.setdefault(gruppe(p.steuer), [p.steuer, Decimal("0")])
+        gebildet = grund + sum((_za_rechnen(za, grund) for za in p.zu_abschlaege), Decimal("0"))
+        p.netto = gebildet                                                     # BT-131
+        if p.kontrolle_gesamt is not None:
+            quelle = Decimal(str(p.kontrolle_gesamt))
+            if _cent_genau(r, quelle, "Positionsbetrag", f"Pos {p.nr} BT-131"):
+                p.netto = quelle                                               # die Quelle führt
+                if quelle != gebildet:
+                    pe = f" ÷ Preiseinheit {p.preiseinheit:g}" if p.preiseinheit not in (None, 1) else ""
+                    za = " ± Zu-/Abschläge" if p.zu_abschlaege else ""
+                    log.info("Pos %s: Menge %s × Preis %s ÷ Preiseinheit %s ± Zu-/Abschläge = berechnet %s, Quelle %s",
+                             p.nr, p.menge, p.einzelpreis, p.preiseinheit, gebildet, quelle)
+                    r.hinweis("pruefen", f"Positionsbetrag laut Quelle {quelle} ≠ Menge {p.menge} × Preis "
+                              f"{p.einzelpreis}{pe}{za} = {gebildet}", f"Pos {p.nr} BT-131")
+        if p.ust_quelle is not None:
+            p.ust_quelle = Decimal(str(p.ust_quelle))
+        g = gruppen.setdefault(gruppe(p.steuer), [p.steuer, Decimal("0"), []])
         _text_abgleichen(r, g[0], p.steuer)
         g[1] += p.netto
+        g[2].append((p.netto, p.ust_quelle))
     s = Summen()
     s.positionen_netto = sum((p.netto for p in r.positionen), Decimal("0"))   # BT-106
     _beleg_steuer_zuordnen(r, gruppen)
     for za in r.zu_abschlaege:                                                 # BG-20/BG-21
-        g = gruppen.setdefault(gruppe(za.steuer), [za.steuer, Decimal("0")])
+        _cent_genau(r, za.betrag, "Zu-/Abschlag", "BT-92" if not za.zuschlag else "BT-99")
+        g = gruppen.setdefault(gruppe(za.steuer), [za.steuer, Decimal("0"), []])
         wert = _za_rechnen(za, g[1])
         g[1] += wert
+        u = za.ust_quelle
+        g[2].append((wert, None if u is None else Decimal(str(u)) * za.vorzeichen))
         if za.zuschlag:
             s.zuschlaege += za.ist_betrag                                      # BT-108
         else:
             s.abschlaege += za.ist_betrag                                      # BT-107
     s.netto = s.positionen_netto - s.abschlaege + s.zuschlaege                 # BT-109
-    for st, basis in gruppen.values():
-        betrag = runden(basis * st.satz / Decimal(100))                       # BT-117 je Kategorie/Satz
-        s.steuerzeilen.append(SteuerZeile(st, runden(basis), betrag))
+    for feld, wert in r.kontrolle.items():
+        _cent_genau(r, wert, "Kontrollwert", feld)
+    steuer = _steuer_ermitteln(r, s, gruppen)
+    for g, (st, basis, _z) in gruppen.items():
+        s.steuerzeilen.append(SteuerZeile(st, runden(basis), steuer[g]))      # BT-116/BT-117 je Kategorie/Satz
     s.ust = sum((z.betrag for z in s.steuerzeilen), Decimal("0"))             # BT-110
     _steuerwaehrung(r, s)                                                      # BT-6 / BT-111
     s.brutto = s.netto + s.ust                                                 # BT-112
+    _cent_genau(r, r.vorausbezahlt, "Anzahlung", "BT-113")
+    _cent_genau(r, r.rundung, "Rundungsbetrag", "BT-114")
     s.vorausbezahlt = runden(r.vorausbezahlt or Decimal("0"))                  # BT-113
     s.rundung = runden(r.rundung or Decimal("0"))                              # BT-114
     s.zahlbar = s.brutto - s.vorausbezahlt + s.rundung                         # BT-115
@@ -178,10 +344,10 @@ def berechnen(r: Rechnung) -> Summen:
 
     for feld, soll in (("BT-106", s.positionen_netto), ("BT-107", s.abschlaege), ("BT-108", s.zuschlaege),
                        ("BT-109", s.netto), ("BT-110", s.ust), ("BT-112", s.brutto), ("BT-115", s.zahlbar)):
-        if feld in r.kontrolle:
+        if r.kontrolle.get(feld) is not None:
             ist = Decimal(str(r.kontrolle[feld]))
-            if abs(ist - soll) > TOLERANZ:
-                r.hinweis("pruefen", f"Kontrollwert der Quelle {ist} ≠ berechnet {soll}", feld)
+            if ist != soll:
+                r.hinweis("pruefen", f"Kontrollwert der Quelle {ist} ≠ {soll} (aus den übernommenen Werten)", feld)
             else:
                 r.hinweis("info", f"Kontrollwert {ist} stimmt", feld)
     for z in s.steuerzeilen:

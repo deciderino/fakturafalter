@@ -103,6 +103,7 @@ class ZuAbschlag:  # BG-20/BG-21 (Beleg) bzw. BG-27/BG-28 (Position)
         "0"
     )  # berechnet (rechnen.py): gerundeter Betrag für Ausgabe und Summen
     ist_basis: Decimal | None = None  # berechnet: Basis, falls nur Prozent angegeben war
+    ust_quelle: Decimal | None = None  # USt-Betrag dieser Zeile laut Quelle (Rabatt-/Zuschlagszeile, ab rc3)
 
     @property
     def vorzeichen(self) -> int:
@@ -138,7 +139,8 @@ class Position:
     )  # BT-149 Basismenge des Preises (z. B. 100 = „pro 100 Stk“)
     steuer: Steuer = field(default_factory=Steuer)
     netto: Decimal | None = None  # BT-131 (wird berechnet)
-    kontrolle_gesamt: Decimal | None = None  # Gesamt laut Quelle (nur Prüfung)
+    kontrolle_gesamt: Decimal | None = None  # BT-131 laut Quelle (ab rc3: wird übernommen und gegengeprüft)
+    ust_quelle: Decimal | None = None  # USt-Betrag der Zeile laut Quelle (ab rc3, Rechenweg „je Zeile geliefert“)
     bruttopreis: Decimal | None = None  # BT-148 Brutto-Einzelpreis (vor Preisnachlass)
     preisrabatt: Decimal | None = (
         None  # BT-147 Preisnachlass je Preiseinheit (BT-146 = BT-148 − BT-147)
@@ -171,6 +173,14 @@ class SteuerZeile:  # BG-23
     steuer: Steuer
     basis: Decimal  # BT-116
     betrag: Decimal  # BT-117
+
+
+@dataclass
+class SteuerQuelle:  # eine Zeile eines Steuerblocks der Quelle (je Satz, ab rc3)
+    satz: Decimal  # BT-119
+    betrag: Decimal  # BT-117 laut Quelle
+    basis: Decimal | None = None  # BT-116 laut Quelle (optional)
+    kategorie: str = ""  # BT-118 (leer = aus dem Satz: > 0 -> S)
 
 
 @dataclass
@@ -305,6 +315,10 @@ class Rechnung:
     bemerkungen: list[tuple[str, str]] = field(default_factory=list)  # (Text, SubjectCode) BG-1
     summen: Summen = field(default_factory=Summen)
     kontrolle: dict[str, Decimal] = field(default_factory=dict)  # z.B. {"BT-112": ...} laut Quelle
+    steuer_quelle: list[SteuerQuelle] = field(default_factory=list)  # Steuerblock je Satz laut Quelle (ab rc3)
+    # ab rc3: die Quelle muss die Umsatzsteuer liefern (CSV/Excel/PDF). Ohne Steuerbetrag -> „prüfen“.
+    steuer_pflicht: bool = False
+    rechenweg: str = ""  # erkannter Rechenweg der Steuer: A (je Satz), B (je Zeile gerundet), C, block, brutto
     ausgabeformat: str = "ZUGFERD_EN16931"
     herkunft: dict[str, Herkunft] = field(default_factory=dict)
     hinweise: list[Hinweis] = field(default_factory=list)

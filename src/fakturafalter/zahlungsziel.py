@@ -133,7 +133,7 @@ def lesen(text: str | None) -> Zahlungsziel:
 
 
 def skonto_hinweise(z: Zahlungsziel, brutto: Decimal | None) -> list[str]:
-    """Gedruckten Skontobetrag gegen Brutto × Satz prüfen (Toleranz 0,01). Passt auch der Zahlbetrag nach
+    """Gedruckten Skontobetrag gegen Brutto × Satz prüfen (exakt auf den Cent, ab rc3). Passt auch der Zahlbetrag nach
     Abzug (Brutto − Skonto), ist das in Ordnung. -> Hinweise (keine Fehler)."""
     out = []
     if brutto is None:
@@ -142,10 +142,7 @@ def skonto_hinweise(z: Zahlungsziel, brutto: Decimal | None) -> list[str]:
         if s.betrag is None or s.satz is None:
             continue
         abzug = (brutto * s.satz / 100).quantize(rechnen.CENT)
-        if (
-            abs(s.betrag - abzug) <= rechnen.TOLERANZ
-            or abs(s.betrag - (brutto - abzug)) <= rechnen.TOLERANZ
-        ):
+        if s.betrag == abzug or s.betrag == brutto - abzug:
             continue
         out.append(
             f"Skonto {_de(s.satz)} %: gedruckter Betrag {_de(s.betrag, 2)} passt nicht zu "

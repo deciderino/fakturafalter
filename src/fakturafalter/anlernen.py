@@ -2249,7 +2249,7 @@ class Sitzung:
         return (
             summe,
             netto,
-            netto is not None and abs(summe - netto) <= pdferkennung.SUMMEN_TOLERANZ,
+            netto is not None and summe == netto,
         )
 
     def fertig(self) -> bool:

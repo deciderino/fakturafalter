@@ -78,7 +78,7 @@ def test_beispiele_haben_gueltige_pruefziffern(k):
 def test_voreinstellungen():
     es = pdferkennung.einstellungen({})
     assert es["gegenpruefung"] and es["anlernen"] and not es["nur_pdf"]
-    assert es["nur_pdf_ab"] == 5 and es["toleranz"] == Decimal("0.01")
+    assert es["nur_pdf_ab"] == 5 and es["toleranz"] == Decimal("0")  # ab rc3 keine Toleranz
 
 
 # ------------------------------------------------------------------ Anlernen und „nur PDF“ je Layout
@@ -219,13 +219,15 @@ def test_gegenpruefung_abschaltbar_und_felder_waehlbar(k):
     assert not any("weichen ab" in h or "Gegenprüfung" in h for h in e.hinweise)
 
 
-def test_toleranz(k):
+def test_keine_toleranz(k):
+    """ab rc3: 1 Cent Abweichung zwischen Daten und Druck ist eine Abweichung – auch mit Toleranz im Profil."""
     csv, pdf = paare("gartenbau")[0]
     (r,) = adapter_csv.lesen(csv, profil(k, "gartenbau"), k)
     r.summen = rechnen.berechnen(r)
-    es = pdferkennung.einstellungen(profil(k, "gartenbau"))
+    p = profil(k, "gartenbau")
+    p["pdf_erkennung"] = {**(p.get("pdf_erkennung") or {}), "toleranz": "0.05"}
+    es = pdferkennung.einstellungen(p)
     z = zeilen(pdf)
-    r.summen.netto += Decimal("0.01")
     assert not [a for a in pdferkennung.gegenpruefen(r, z, None, es)[0] if a.feld == "BT-109"]
     r.summen.netto += Decimal("0.01")
     assert [a for a in pdferkennung.gegenpruefen(r, z, None, es)[0] if a.feld == "BT-109"]

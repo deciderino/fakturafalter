@@ -65,7 +65,7 @@ PRUEFFELDER = {  # Feld: (Typ, Name in Meldungen)
 STANDARD = {
     "gegenpruefung": True,
     "felder": list(PRUEFFELDER),
-    "toleranz": str(rechnen.TOLERANZ),
+    "toleranz": "0",  # ab rc3: keine Toleranz für Geldbeträge (ein abweichender Profilwert gilt nicht mehr)
     "anlernen": True,
     "nur_pdf": False,
     "nur_pdf_ab": 5,
@@ -364,7 +364,7 @@ def zeitraum(text: str) -> tuple[date, date] | None:
     return None
 
 
-def gleich(typ: str, soll, text: str, tol: Decimal = rechnen.TOLERANZ) -> bool:
+def gleich(typ: str, soll, text: str, tol: Decimal = Decimal(0)) -> bool:
     if typ == "text":
         return norm(text) == norm(soll)
     if typ == "kennung":
@@ -649,7 +649,7 @@ def profil_name(profil: dict) -> str:
 def einstellungen(profil: dict) -> dict:
     e = dict(STANDARD)
     e.update(profil.get("pdf_erkennung") or {})
-    e["toleranz"] = Decimal(str(e["toleranz"]))
+    e["toleranz"] = Decimal(0)  # ab rc3 immer exakt, auch wenn ein älteres Profil eine Toleranz nennt
     e["nur_pdf_ab"] = int(e["nur_pdf_ab"])
     e["felder"] = [f for f in e["felder"] if f in PRUEFFELDER]
     return e
@@ -2499,10 +2499,7 @@ def _lesart_waehlen(
     for p_ in pes:
         for mm, _ in m[:3]:
             for ee, _ in e[:3]:
-                if (
-                    abs(rechnen.positionsbetrag(mm, ee, p_ if p_ is not None else pe_fest) - g)
-                    <= rechnen.TOLERANZ
-                ):
+                if rechnen.positionsbetrag(mm, ee, p_ if p_ is not None else pe_fest) == g:
                     if (mm, ee, p_) != erste:
                         log.info(
                             "Position: Lesart gewählt, die aufgeht (Menge × Preis ÷ PE = Betrag)"
@@ -2664,7 +2661,7 @@ def summenblock(pv: dict | None, zeilen: list[Zeile]) -> list[tuple[Decimal, lis
     return out
 
 
-SUMMEN_TOLERANZ = rechnen.SUMMEN_TOLERANZ
+SUMMEN_TOLERANZ = Decimal(0)  # ab rc3: Summen exakt (Name bleibt für ältere Aufrufer)
 
 
 def summen_lesart(

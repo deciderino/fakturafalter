@@ -5,6 +5,7 @@ vor Seitensuche, rechnerische Gegenprobe als Schiedsrichter, Typprüfung je Feld
 Selbstkontrolle nach dem Speichern, anonymisierte Diagnose. Alle Rechnungen und Werte sind erfunden."""
 
 import shutil
+from decimal import ROUND_HALF_UP
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -160,7 +161,8 @@ def test_ueberlappende_summen_und_tabelle_auch_mit_mehr_positionen(k):
 def test_summen_lesart():
     g = {"BT-109": D("100.00"), "BT-110": D("19.00"), "BT-112": D("119.00")}
     assert pdferkennung.summen_lesart(D("100.00"), g, [])[1] == "ok"
-    assert pdferkennung.summen_lesart(D("100.01"), g, [])[1] == "ok"  # Rundungstoleranz
+    # ab rc3 keine Rundungstoleranz mehr: 1 Cent Abweichung geht nicht auf
+    assert pdferkennung.summen_lesart(D("100.01"), g, [])[1] == "geht nicht auf"
     falsch = {"BT-109": D("19.00"), "BT-110": D("100.00"), "BT-112": D("119.00")}
     neu, art = pdferkennung.summen_lesart(
         D("100.00"), falsch, [D("100.00"), D("19.00"), D("119.00")]
@@ -543,7 +545,7 @@ def test_dezimalmenge_ohne_einheit_vorlage_und_nur_pdf(k, fall):
     _speichern(k, s)
     pos = POS[:2] + [erp_roh.pos_pe(menge, me, "Transportpauschale", preis, "/1", betrag)] + POS[2:]
     netto = D("1271.50") + sg
-    ust = (netto * D("0.19")).quantize(D("0.01"))
+    ust = (netto * D("0.19")).quantize(D("0.01"), rounding=ROUND_HALF_UP)  # rc3: kaufmännisch, exakt geprüft
     pdf = _direkt(
         k, "t2", pos=pos, beleg="26000043", netto=_de(netto), ust=_de(ust), brutto=_de(netto + ust)
     )
@@ -611,7 +613,7 @@ def test_dezimalmenge_eigene_einheitenspalte(k, fall, links):
     ]
 
     def druck(name, pos, beleg, netto):
-        ust = (netto * D("0.19")).quantize(D("0.01"))
+        ust = (netto * D("0.19")).quantize(D("0.01"), rounding=ROUND_HALF_UP)  # rc3: kaufmännisch, exakt geprüft
         return erp_roh.rechnung(
             k.eingang / f"{name}.pdf",
             zeilen=pos + _summen(netto=_de(netto), ust=_de(ust), brutto=_de(netto + ust)),

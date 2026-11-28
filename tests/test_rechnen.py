@@ -81,12 +81,14 @@ def test_preiseinheit_im_cii():
     assert "<ram:LineTotalAmount>24.00</ram:LineTotalAmount>" in xml
 
 
-def test_positionsbetrag_toleranz_ein_cent():
+def test_positionsbetrag_exakt_ohne_toleranz():
+    # ab rc3: keine Toleranz mehr – 1 Cent Abweichung passt nicht (deciderino: lieber ausweisen als falsche Steuer)
     from decimal import Decimal as D
     from fakturafalter import rechnen
     assert rechnen.positionsbetrag(D("10"), D("0.34"), D("1000")) == D("0.00")
     assert rechnen.positionsbetrag(D("1000"), D("0.0034"), D("1")) == D("3.40")
     assert rechnen.positionsbetrag(D("100"), D("3.40"), D("100")) == D("3.40")
     assert rechnen.positionsbetrag(None, D("3.40"), None) == D("0.00")
-    assert rechnen.betrag_passt(D("3.40"), D("3.41")) and rechnen.betrag_passt(D("3.40"), D("3.39"))
-    assert not rechnen.betrag_passt(D("3.40"), D("3.42")) and rechnen.betrag_passt(D("1"), None)
+    assert not rechnen.betrag_passt(D("3.40"), D("3.41")) and not rechnen.betrag_passt(D("3.40"), D("3.39"))
+    assert rechnen.betrag_passt(D("3.40"), D("3.40")) and rechnen.betrag_passt(D("3.40"), D("3.4"))
+    assert rechnen.betrag_passt(D("1"), None)

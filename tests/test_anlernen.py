@@ -1132,7 +1132,8 @@ def test_preis_gilt_fuer_1000_vorschau_meldet_was_speichern_meldet(k, caplog):
         erg, v = s.speichern(k.pfad_datei)
     assert erg.status != "ok" and v is None
     assert (
-        erg.hinweise[0] == "PRUEFEN: [Pos 1 BT-131] Positionsbetrag 0.00 weicht von Quelle 3.40 ab"
+        erg.hinweise[0] == "PRUEFEN: [Pos 1 BT-131] Positionsbetrag laut Quelle 3.40 ≠ Menge 10 × Preis 0.34 "
+        "÷ Preiseinheit 1000 = 0.00"
     )
     assert (
         "Pos 1: Menge 10 × Preis 0.34 ÷ Preiseinheit 1000 = berechnet 0.00, Quelle 3.40"

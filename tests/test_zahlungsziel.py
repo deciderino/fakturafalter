@@ -68,7 +68,7 @@ def test_netto_tage(text, tage):
 
 
 @pytest.mark.parametrize(
-    "betrag, ok", [("1,17", True), ("37,98", True), ("1,18", True), ("1,20", False)]
+    "betrag, ok", [("1,17", True), ("37,98", True), ("1,18", False), ("1,20", False)]  # rc3: exakt
 )
 def test_skonto_betrag_pruefen(betrag, ok):
     z = zahlungsziel.lesen(
