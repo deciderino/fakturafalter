@@ -8,7 +8,7 @@
 validiert nach EN 16931 und PDF/A-3</p>
 
 <p align="center">
-  <img src="docs/bilder/ablauf.gif" width="800" alt="Schema: Eine Datei wandert aus dem Ordner Eingang zu Fakturafalter, wird geprüft, und eine ZUGFeRD-PDF wandert in den Ordner Ausgang">
+  <img src="docs/bilder/ablauf.gif" width="800" alt="Schema: Jeweils eine Datei (CSV oder XML oder PDF) wandert aus dem Ordner Eingang zu Fakturafalter, wird geprüft, und eine ZUGFeRD-PDF wandert in den Ordner Ausgang">
 </p>
 
 Fakturafalter macht aus den Rechnungen deiner Warenwirtschaft (ERP) gültige E-Rechnungen.

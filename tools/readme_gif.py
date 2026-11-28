@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Fakturafalter-Mitwirkende
-"""Schematisches README-GIF für Fakturafalter: Datei wandert Eingang -> Fakturafalter -> Ausgang.
+"""Schematisches README-GIF für Fakturafalter: eine Datei wandert Eingang -> Fakturafalter -> Ausgang.
 
-    python tools/readme_gif.py                    # docs/bilder/ablauf.gif
-    python tools/readme_gif.py --storyboard x.png # zusätzlich Schlüsselbilder (zum Abstimmen)
+    python tools/readme_gif.py                         # docs/bilder/ablauf.gif
+    python tools/readme_gif.py --storyboard x.png      # zusätzlich Schlüsselbilder (zum Abstimmen)
+    python tools/readme_gif.py --preview-dir ORDNER    # Schlüsselbilder als einzelne PNGs
 
 Schrift: Liberation Sans aus src/fakturafalter/ressourcen/schriften (SIL Open Font License, siehe NOTICE).
 
-Rein schematisch, fiktiv, flach. Anpassen: Farben (FARBEN), Zeiten (PHASEN), Eingabedateien (EINGABEN).
-Gezeichnet wird in doppelter Größe und verkleinert (glatte Kanten), danach auf eine feste Palette reduziert.
+Drei Durchläufe nacheinander, jeweils genau eine Eingabedatei (CSV, dann XML, dann PDF).
+Dazwischen ein kurzes „oder“ – eine Datei reicht. Design und Farben der Einleitung bleiben.
+
+Rein schematisch, fiktiv, flach. Anpassen: Farben (FARBEN), Zeiten (PHASEN, ODER_SEK),
+Eingabedateien (EINGABEN). Gezeichnet wird in doppelter Größe und verkleinert (glatte Kanten),
+danach auf eine feste Palette reduziert. Haltephasen sind wenige Bilder mit langer Dauer
+(ruhiger, Dateigröße im Rahmen).
 """
 from __future__ import annotations
 
 import math
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,7 +31,7 @@ REPO = Path(__file__).resolve().parent.parent
 SCHRIFTEN = REPO / "src" / "fakturafalter" / "ressourcen" / "schriften"
 S = 2                                   # Überabtastung
 B, H = 800, 260                         # Endgröße
-FPS = 15
+FPS = 12
 FARBEN = {
     "grund": (255, 255, 255),
     "linie": (74, 85, 104),             # Schiefergrau
@@ -37,13 +45,21 @@ FARBEN = {
     "gruen_hell": (230, 245, 236),
     "papier": (255, 255, 255),
 }
-# Eingabedatei je Durchlauf: (Dateiname, Kennfarbe des Etiketts)
+# Eingabedatei je Durchlauf: (Dateiname, Kennfarbe des Etiketts) – immer nur eine davon
 EINGABEN = [("rechnung.csv", (56, 161, 105)), ("rechnung.xml", (214, 158, 46)), ("rechnung.pdf", (197, 48, 48))]
-# Phasen eines Durchlaufs in Sekunden
-PHASEN = [("warten", 0.5), ("hinein", 1.2), ("arbeiten", 0.9), ("geprueft", 0.7), ("hinaus", 1.2), ("ruhe", 0.9)]
+# Phasen eines Durchlaufs in Sekunden (Halte länger, Bewegung ruhiger als zuvor)
+PHASEN = [("warten", 1.5), ("hinein", 1.5), ("arbeiten", 1.1), ("geprueft", 1.4), ("hinaus", 1.5), ("ruhe", 1.6)]
+ODER_SEK = 1.4                          # Pause mit „oder“ zwischen den Durchläufen (auch vor dem Loop)
 
 SCHRIFT = SCHRIFTEN / "LiberationSans-Regular.ttf"
 SCHRIFT_FETT = SCHRIFTEN / "LiberationSans-Bold.ttf"
+
+# Lage (Endpixel)
+EIN_X, AUS_X, MITTE_X = 120, 680, 400
+ORDNER_Y = 148
+BOX = (300, 70, 500, 206)               # Fakturafalter-Box
+ORDNER_B, ORDNER_H = 108, 76            # etwas kleiner als zuvor (130×92)
+ORDNER_RAND = ORDNER_B / 2 + 8          # Pfeil beginnt/endet neben dem Ordner
 
 
 def f(groesse: int, fett: bool = False) -> ImageFont.FreeTypeFont:
@@ -55,24 +71,18 @@ def sanft(t: float) -> float:
     return t * t * (3 - 2 * t)
 
 
-# Lage (Endpixel)
-EIN_X, AUS_X, MITTE_X = 120, 680, 400
-ORDNER_Y = 150
-BOX = (300, 70, 500, 210)               # Fakturafalter-Box
-
-
 def ordner(d: ImageDraw.ImageDraw, cx: float, titel: str, voll: float = 0.0, inhalt=None) -> None:
     """Flaches Ordnersymbol mit Beschriftung darunter. ``inhalt``: zeichnet eine Datei zwischen Rückwand und
     Vorderseite (sie schaut oben heraus)."""
-    w, h = 130, 92
+    w, h = ORDNER_B, ORDNER_H
     x0, y0 = cx - w / 2, ORDNER_Y - h / 2
     c = FARBEN
-    d.rounded_rectangle(_s(x0, y0 - 12, x0 + 52, y0 + 6), 6 * S, fill=c["ordner_dunkel"], outline=c["linie"], width=2 * S)
-    d.rounded_rectangle(_s(x0, y0, x0 + w, y0 + h), 8 * S, fill=c["ordner_dunkel"], outline=c["linie"], width=2 * S)
+    d.rounded_rectangle(_s(x0, y0 - 10, x0 + 44, y0 + 5), 5 * S, fill=c["ordner_dunkel"], outline=c["linie"], width=2 * S)
+    d.rounded_rectangle(_s(x0, y0, x0 + w, y0 + h), 7 * S, fill=c["ordner_dunkel"], outline=c["linie"], width=2 * S)
     if inhalt is not None:
         inhalt()
-    d.rounded_rectangle(_s(x0, y0 + 18, x0 + w, y0 + h), 8 * S, fill=c["ordner"], outline=c["linie"], width=2 * S)
-    _text(d, cx, y0 + h + 22, titel, f(17, True), c["text"])
+    d.rounded_rectangle(_s(x0, y0 + 15, x0 + w, y0 + h), 7 * S, fill=c["ordner"], outline=c["linie"], width=2 * S)
+    _text(d, cx, y0 + h + 18, titel, f(16, True), c["text"])
 
 
 def datei(d: ImageDraw.ImageDraw, cx: float, cy: float, name: str, farbe, ausgabe: bool = False,
@@ -163,22 +173,24 @@ def _text(d, cx, cy, text, schrift, farbe) -> None:
 
 
 def bild(eingabe: int, phase: str, t: float) -> Image.Image:
-    """Ein Bild: ``eingabe`` = Index in EINGABEN, ``phase`` aus PHASEN, ``t`` 0..1 innerhalb der Phase."""
+    """Ein Bild: ``eingabe`` = Index in EINGABEN, ``phase`` aus PHASEN oder „oder“, ``t`` 0..1 innerhalb der Phase."""
     im = Image.new("RGB", (B * S, H * S), FARBEN["grund"])
     d = ImageDraw.Draw(im)
     name, farbe = EINGABEN[eingabe]
-    pfeil(d, EIN_X + 78, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
-    pfeil(d, BOX[2] + 8, AUS_X - 78, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
-    y_ordner, y_box = ORDNER_Y - 22, BOX[1] + 82
-    ein = (lambda: datei(d, EIN_X, y_ordner - 14 - 6 * sanft(t), name, farbe, beschriftung=False)) if phase == "warten" else None
-    aus = (lambda: datei(d, AUS_X, y_ordner - 20 + 6 * sanft(t), "", None, ausgabe=True, beschriftung=False)) \
+    pfeil(d, EIN_X + ORDNER_RAND, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
+    pfeil(d, BOX[2] + 8, AUS_X - ORDNER_RAND, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
+    y_ordner, y_box = ORDNER_Y - 18, BOX[1] + 82
+    ein = (lambda: datei(d, EIN_X, y_ordner - 12, name, farbe, beschriftung=False)) if phase == "warten" else None
+    aus = (lambda: datei(d, AUS_X, y_ordner - 16, "", None, ausgabe=True, beschriftung=False)) \
         if phase == "ruhe" else None
     ordner(d, EIN_X, "Eingang", inhalt=ein)
     ordner(d, AUS_X, "Ausgang", inhalt=aus)
     if phase == "warten":                                     # Dateiname über dem Ordner
-        _text(d, EIN_X, ORDNER_Y - 86, name, f(12), FARBEN["leise"])
+        _text(d, EIN_X, ORDNER_Y - 74, name, f(12), FARBEN["leise"])
     if phase == "ruhe":
-        _text(d, AUS_X, ORDNER_Y - 86, "rechnung_zugferd.pdf", f(12), FARBEN["leise"])
+        _text(d, AUS_X, ORDNER_Y - 74, "rechnung_zugferd.pdf", f(12), FARBEN["leise"])
+    if phase == "oder":
+        _text(d, MITTE_X, BOX[3] + 22, "oder", f(16, True), FARBEN["text"])
     arbeit = phase in ("arbeiten", "geprueft")
     winkel = (t * math.pi / 2) if phase == "arbeiten" else 0.0
     if phase == "hinein":                                     # gleitet hinter die Box (wird „aufgenommen“)
@@ -192,6 +204,8 @@ def bild(eingabe: int, phase: str, t: float) -> Image.Image:
         x = MITTE_X + (AUS_X - MITTE_X) * k
         y = y_box + (y_ordner - 8 - y_box) * k - 12 * math.sin(math.pi * k)
         datei(d, x, y, "rechnung_zugferd.pdf", None, ausgabe=True, beschriftung=k > 0.4)
+    # Immer sichtbar: eine Datei reicht (nicht alle drei Formate auf einmal)
+    _text(d, MITTE_X, H - 14, "eine Datei reicht", f(13), FARBEN["leise"])
     return im.resize((B, H), Image.LANCZOS)
 
 
@@ -232,30 +246,77 @@ def palette() -> Image.Image:
     return p
 
 
+def _phase_bilder(e: int, phase: str, sek: float) -> list[tuple[Image.Image, int]]:
+    """Bewegung in FPS-Schritten, Halte als wenige Bilder mit langer Dauer."""
+    if phase in ("warten", "ruhe", "oder"):
+        return [(bild(e, phase, 1.0), max(200, round(sek * 1000)))]
+    if phase == "geprueft":
+        anim = min(0.6, sek * 0.45)
+        n = max(3, round(anim * FPS))
+        schritt = round(1000 / FPS)
+        out = [(bild(e, phase, i / max(n - 1, 1)), schritt) for i in range(n)]
+        rest = round(sek * 1000) - n * schritt
+        if rest > 80:
+            out.append((bild(e, phase, 1.0), rest))
+        return out
+    n = max(2, round(sek * FPS))
+    return [(bild(e, phase, i / max(n - 1, 1)), round(1000 / FPS)) for i in range(n)]
+
+
+def _gifsicle(ziel: Path) -> None:
+    exe = shutil.which("gifsicle")
+    if not exe:
+        return
+    tmp = ziel.with_name(ziel.stem + "-opt.gif")
+    r = subprocess.run([exe, "-O3", "--no-extensions", "-o", str(tmp), str(ziel)], capture_output=True, text=True)
+    if r.returncode == 0 and tmp.exists():
+        tmp.replace(ziel)
+    else:
+        print(f"gifsicle: {r.returncode} {r.stderr[-200:] if r.stderr else ''}", file=sys.stderr)
+        if tmp.exists():
+            tmp.unlink()
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     storyboard = Path(argv[argv.index("--storyboard") + 1]) if "--storyboard" in argv else None
+    preview = Path(argv[argv.index("--preview-dir") + 1]) if "--preview-dir" in argv else None
     pal = palette()
     bilder, dauer = [], []
     for e in range(len(EINGABEN)):
         for phase, sek in PHASEN:
-            n = max(1, round(sek * FPS))
-            for i in range(n):
-                bilder.append(auf_palette(bild(e, phase, i / max(n - 1, 1)), pal))
-                dauer.append(round(1000 / FPS))
+            for im, ms in _phase_bilder(e, phase, sek):
+                bilder.append(auf_palette(im, pal))
+                dauer.append(ms)
+        for im, ms in _phase_bilder(e, "oder", ODER_SEK):
+            bilder.append(auf_palette(im, pal))
+            dauer.append(ms)
     ziel = REPO / "docs" / "bilder" / "ablauf.gif"
     bilder[0].save(ziel, save_all=True, append_images=bilder[1:], duration=dauer, loop=0, optimize=True, disposal=1)
+    _gifsicle(ziel)
     gesamt = sum(dauer) / 1000
     print(f"{ziel.name}: {len(bilder)} Bilder, {gesamt:.1f} s, {ziel.stat().st_size} Bytes")
+    if preview is not None:
+        preview.mkdir(parents=True, exist_ok=True)
+        szenen = [
+            ("01-csv-im-eingang.png", 0, "warten", 1.0),
+            ("02-zugferd-im-ausgang.png", 0, "ruhe", 1.0),
+            ("03-oder.png", 0, "oder", 1.0),
+            ("04-pdf-im-eingang.png", 2, "warten", 1.0),
+        ]
+        for name, e, ph, t in szenen:
+            bild(e, ph, t).save(preview / name, optimize=True)
+            print(f"  {name}")
     if storyboard is None:
         return
-    # Storyboard: fünf Schlüsselbilder untereinander, links beschriftet
+    # Storyboard: Schlüsselbilder untereinander, links beschriftet
     szenen = [
-        (0, "warten", 1.0, "1  Datei liegt im Eingang (CSV, XML oder PDF)"),
+        (0, "warten", 1.0, "1  Eine Datei liegt im Eingang (hier CSV)"),
         (0, "hinein", 0.5, "2  Fakturafalter holt sie ab"),
         (0, "geprueft", 1.0, "3  Rechnung wird erzeugt und lokal geprüft (EN 16931, PDF/A-3)"),
-        (0, "hinaus", 0.5, "4  ZUGFeRD-PDF (PDF/A-3 mit eingebetteter XML) wandert in den Ausgang"),
-        (0, "ruhe", 1.0, "5  Fertig – Datei liegt im Ausgang, nächste Datei (XML, PDF …)"),
+        (0, "hinaus", 0.5, "4  Eine ZUGFeRD-PDF wandert in den Ausgang"),
+        (0, "ruhe", 1.0, "5  Fertig – eine Datei reicht"),
+        (0, "oder", 1.0, "6  „oder“ – danach derselbe Weg mit XML, dann mit PDF"),
     ]
     rand, kopf = 16, 34
     sb = Image.new("RGB", (B + 2 * rand, len(szenen) * (H + kopf) + rand), (247, 250, 252))
