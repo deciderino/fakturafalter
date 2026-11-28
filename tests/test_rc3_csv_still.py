@@ -195,3 +195,64 @@ def test_a3_europaeisch_eindeutig_kein_hinweis(tmp_path):
     assert fmt.datum == "%d/%m/%Y" and not ce.datum_mehrdeutig(fmt)
     assert not ce.datum_mehrdeutig(ce.format_erkennen(_datei_datum(tmp_path, "05/05/2026")))  # Tag = Monat
     assert not ce.datum_mehrdeutig(ce.format_erkennen(_datei_datum(tmp_path, "02.10.2026")))
+
+
+# ------------------------------------------------------------------ A4 PLZ ohne führende Null
+def _plz_xlsx(tmp_path, plz, zahlformat=None):
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(KOPF.split(";"))
+    werte = ZEILE.split(";")
+    werte[5] = plz
+    ws.append(werte)
+    if zahlformat:
+        ws["F2"].number_format = zahlformat
+    p = tmp_path / "plz.xlsx"
+    wb.save(p)
+    return p
+
+
+def test_a4_xlsx_format_00000_behaelt_null(tmp_path, konfig):
+    # vor rc3: Zelle 1067 mit Format „00000“ (angezeigt 01067) wurde still „1067“
+    pfad = _plz_xlsx(tmp_path, 1067, "00000")
+    fmt, _z, p = _assistent(pfad)
+    assert ce.spalte(fmt, "PLZ") == ["01067"]
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.anschrift.plz == "01067"
+    assert not any("führender Null" in t for t in _texte(r))  # Datei war schon richtig
+
+
+def test_a4_vierstellige_plz_in_de_ergaenzt_mit_hinweis(tmp_path, konfig):
+    pfad = _plz_xlsx(tmp_path, 1067)  # Zahl ohne Format
+    _fmt, _z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.anschrift.plz == "01067" and r.status == "ok", r.hinweise
+    assert any("PLZ „1067“ mit führender Null ergänzt: 01067" in t for t in _texte(r, "info"))
+
+
+@pytest.mark.parametrize(("land", "plz", "soll"), [("DE", "1067", "01067"), ("AT", "1010", "1010"),
+                                                   ("CH", "8001", "8001"), ("DE", "12345", "12345")])
+def test_a4_nur_deutschland_wird_aufgefuellt(tmp_path, konfig, land, plz, soll):
+    text = KOPF + ";Land\n" + ZEILE.replace(";12345;", f";{plz};") + f";{land}\n"
+    pfad = _schreiben(tmp_path, text)
+    _fmt, _z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.anschrift.plz == soll
+
+
+def test_a4_ods_angezeigte_nullen_bleiben():
+    from lxml import etree
+
+    from fakturafalter import tabellen
+
+    ns = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+          'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"')
+    zelle = etree.fromstring(f'<table:table-cell {ns} office:value-type="float" office:value="1067">'
+                             "<text:p>01067</text:p></table:table-cell>")
+    assert tabellen._ods_zelle(zelle).wert == "01067"
+    zahl = etree.fromstring(f'<table:table-cell {ns} office:value-type="float" office:value="10.5">'
+                            "<text:p>10,50</text:p></table:table-cell>")
+    assert tabellen._ods_zelle(zahl).wert == D("10.5")

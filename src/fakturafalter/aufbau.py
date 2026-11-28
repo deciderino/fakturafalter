@@ -463,6 +463,7 @@ def rechnung_bauen(
     for a in (r.kaeufer.anschrift, r.lieferung.anschrift):  # „Österreich“ -> AT
         if a.land and not re.fullmatch(r"[A-Z]{2}", a.land):
             a.land = steuerfaelle.land_code(a.land) or a.land
+    _plz_auffuellen(r)
     la = r.lieferung.anschrift
     if la.land and not (r.lieferung.name or la.strasse or la.plz or la.ort or la.zusatz):
         # nur „Lieferland“ (BT-80) ohne Anschrift: gleiches Land wie der Käufer -> Käuferanschrift gilt (die
@@ -898,6 +899,16 @@ def _preis_stellen_anwenden(r: Rechnung, definition: dict) -> None:
     if ohne and not summen:
         r.hinweis("pruefen", "Preis gerundet, keine Gegenprüfung möglich: Die Quelle liefert weder den Positions"
                   f"betrag noch eine Netto- oder Bruttosumme (Position {', '.join(ohne)})", "BT-146")
+
+
+def _plz_auffuellen(r: Rechnung) -> None:
+    """Ab rc3 (A4): Deutsche PLZ mit 4 Ziffern hat die führende Null verloren (Excel speichert „01067“ gern als
+    Zahl 1067). Bei Land DE (oder ohne Land) wird sie ergänzt, mit Hinweis."""
+    for a, bt in ((r.kaeufer.anschrift, "BT-53"), (r.lieferung.anschrift, "BT-78")):
+        plz = (a.plz or "").strip()
+        if re.fullmatch(r"\d{4}", plz) and (a.land or r.kaeufer.anschrift.land or "DE") == "DE":
+            a.plz = "0" + plz
+            r.hinweis("info", f"PLZ „{plz}“ mit führender Null ergänzt: {a.plz} (deutsche PLZ haben 5 Stellen)", bt)
 
 
 def _xrechnung_aus_liste(r: Rechnung, konfig: Konfig) -> None:

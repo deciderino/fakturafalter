@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
@@ -163,6 +164,8 @@ def _xlsx_zelle(c) -> Zelle:
         d = Decimal(v) if isinstance(v, int) else zahl_aus_float(v)
         if "%" in fmt.replace('"%"', "").replace("\\%", ""):
             return Zelle(_ohne_nullen(d * 100), prozent=True)
+        if re.fullmatch(r"0{2,}", fmt) and d == d.to_integral_value() and d >= 0:
+            return Zelle(str(int(d)).zfill(len(fmt)))  # ab rc3 (A4): Format „00000“ (PLZ) – Nullen bleiben
         return Zelle(d)
     if isinstance(v, (datetime, date, time)):
         return Zelle(v)
@@ -261,6 +264,9 @@ def _ods_zelle(zelle) -> Zelle:
             return Zelle(_absatz_text(zelle))
         if typ == "percentage":
             return Zelle(_ohne_nullen(d * 100), prozent=True)
+        text = _absatz_text(zelle).strip()
+        if re.fullmatch(r"0\d+", text) and d == int(text):  # ab rc3 (A4): angezeigt „01067“ (PLZ) – Nullen bleiben
+            return Zelle(text)
         return Zelle(_ohne_nullen(d) if d != 0 else Decimal(0))
     if typ == "date":
         roh = (zelle.get(_q("office", "date-value")) or "").strip()
