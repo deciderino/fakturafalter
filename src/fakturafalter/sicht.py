@@ -11,7 +11,7 @@ from __future__ import annotations
 import copy
 import io
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from importlib import resources
 
 from reportlab.lib.pagesizes import A4
@@ -190,10 +190,10 @@ def preis_text(
     """Einzelpreis mit Preiseinheit (BT-149) für den Sichtteil: „3,40 €“ oder „3,40 € / 10 Stück“ (Fremdwährung:
     „3,40 USD“ bzw. „3,40 USD / 10 Stück“)."""
     if preiseinheit is None or preiseinheit == 1:
-        return betrag(einzelpreis, waehrung)
+        return preis_betrag(einzelpreis, waehrung)
     # Zeichen nur einmal, vor dem „/ 10 Stück“
     return (
-        f"{betrag(einzelpreis, waehrung)} / {menge(preiseinheit)} "
+        f"{preis_betrag(einzelpreis, waehrung)} / {menge(preiseinheit)} "
         f"{einheit_text(code, sprache, lang=True)}"
     ).rstrip()
 
@@ -271,8 +271,26 @@ def eur(d: Decimal | None) -> str:
     """Zahl im Sichtteil ohne Währungszeichen: 1234.56 → „1.234,56“."""
     if d is None:
         return ""
-    s = f"{d.quantize(Decimal('0.01')):,.2f}"
+    s = f"{d.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def zahl_genau(d: Decimal | None, min_stellen: int = 2) -> str:
+    """Preis im Sichtteil mit genau den gelieferten Stellen, mindestens 2 (ab rc3, nie gerundet):
+    12.2300 → „12,23“, 1.549 → „1,549“, 1234.5 → „1.234,50“."""
+    if d is None:
+        return ""
+    d = Decimal(str(d))
+    exp = d.normalize().as_tuple().exponent
+    st = max(min_stellen, -exp if isinstance(exp, int) and exp < 0 else 0)
+    s = f"{d:,.{st}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def preis_betrag(d: Decimal | None, waehrung: str | None = "EUR") -> str:
+    """Einzelpreis im Sichtteil: „1,549 €“ (gelieferte Stellen, mindestens 2)."""
+    s = zahl_genau(d)
+    return f"{s} {waehrung_zeichen(waehrung)}" if s else ""
 
 
 def waehrung_zeichen(waehrung: str | None = "EUR") -> str:
@@ -614,9 +632,9 @@ def unterzeilen(
     # (e) Preis: Listenpreis/Nachlass, Rabatt/Zuschlag
     if p.preisrabatt:
         dazu(
-            t["listenpreis"].format(liste=eur(p.bruttopreis), nachlass=eur(p.preisrabatt))
+            t["listenpreis"].format(liste=zahl_genau(p.bruttopreis), nachlass=zahl_genau(p.preisrabatt))
             if p.bruttopreis is not None
-            else t["nachlass"].format(nachlass=eur(p.preisrabatt))
+            else t["nachlass"].format(nachlass=zahl_genau(p.preisrabatt))
         )
     for a, b in (_za_text(za, sprache=sp, waehrung=waehrung) for za in p.zu_abschlaege):
         dazu(f"{a}: {b}")

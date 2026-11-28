@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import copy
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from lxml import etree
 
@@ -46,8 +46,17 @@ def betrag(d: Decimal) -> str:
     return f"{d.quantize(Decimal('0.01')):f}"
 
 
+def genau(d: Decimal, min_stellen: int = 0) -> str:
+    """Zahl genau mit den gelieferten Stellen (ab rc3: nie gerundet). Nullen am Ende fallen weg, mindestens
+    ``min_stellen`` bleiben: 12.230000 -> „12.23“, 1.549 -> „1.549“, 40 -> „40“ bzw. „40.00“."""
+    d = Decimal(str(d))
+    exp = d.normalize().as_tuple().exponent
+    st = max(min_stellen, -exp if isinstance(exp, int) and exp < 0 else 0)
+    return f"{d:.{st}f}"
+
+
 def _zahl(d: Decimal, min_stellen: int = 0, max_stellen: int = 4) -> str:
-    d = d.quantize(Decimal(1).scaleb(-max_stellen)).normalize()
+    d = d.quantize(Decimal(1).scaleb(-max_stellen), rounding=ROUND_HALF_UP).normalize()
     s = f"{d:f}"
     if min_stellen:
         ganz, _, frac = s.partition(".")
@@ -272,21 +281,21 @@ def erzeugen(r: Rechnung, profil: str = "EN16931") -> bytes:
             )  # BT-132
         if p.bruttopreis is not None:
             gp = _e(ag, "ram:GrossPriceProductTradePrice")
-            _e(gp, "ram:ChargeAmount", _zahl(p.bruttopreis, 2))  # BT-148
+            _e(gp, "ram:ChargeAmount", genau(p.bruttopreis, 2))  # BT-148
             if p.preiseinheit != 1:
-                _e(gp, "ram:BasisQuantity", _zahl(p.preiseinheit), unitCode=p.einheit)
+                _e(gp, "ram:BasisQuantity", genau(p.preiseinheit), unitCode=p.einheit)
             if p.preisrabatt:
                 ac = _e(gp, "ram:AppliedTradeAllowanceCharge")
                 _e(_e(ac, "ram:ChargeIndicator"), "udt:Indicator", "false")
-                _e(ac, "ram:ActualAmount", _zahl(p.preisrabatt, 2))  # BT-147
+                _e(ac, "ram:ActualAmount", genau(p.preisrabatt, 2))  # BT-147
         np_ = _e(ag, "ram:NetPriceProductTradePrice")
-        _e(np_, "ram:ChargeAmount", _zahl(p.einzelpreis, 2))  # BT-146
+        _e(np_, "ram:ChargeAmount", genau(p.einzelpreis, 2))  # BT-146
         if p.preiseinheit != 1:
-            _e(np_, "ram:BasisQuantity", _zahl(p.preiseinheit), unitCode=p.einheit)  # BT-149/BT-150
+            _e(np_, "ram:BasisQuantity", genau(p.preiseinheit), unitCode=p.einheit)  # BT-149/BT-150
         _e(
             _e(li, "ram:SpecifiedLineTradeDelivery"),
             "ram:BilledQuantity",
-            _zahl(p.menge),
+            genau(p.menge),
             unitCode=p.einheit,
         )  # BT-129/130
         st = _e(li, "ram:SpecifiedLineTradeSettlement")

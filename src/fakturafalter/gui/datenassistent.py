@@ -62,6 +62,14 @@ KODIERUNGEN = (
     ("iso-8859-15", "ISO-8859-15"),
 )
 DEZIMAL = ((",", "Komma (1.234,56)"), (".", "Punkt (1,234.56)"))
+# ab rc3: Profil „zahlen.preis_stellen“ (aufbau.PREIS_STELLEN)
+PREIS_STELLEN = (("quelle", "Wie in der Quelle"), ("2", "2"), ("3", "3"), ("4", "4"))
+PREIS_STELLEN_TIPP = (
+    "„Wie in der Quelle“ übernimmt jeden Preis so, wie er in der Datei steht. Nullen am Ende fallen weg: aus "
+    "12,230000 wird 12,23. Wählen Sie eine feste Zahl, wenn Ihr System zu viele Stellen ausgibt, zum Beispiel "
+    "12,2299999. Der Preis wird dann auf diese Stellen gerundet. Passen die Summen danach nicht mehr, landet die "
+    "Rechnung unter „Zu prüfen“. Beträge und Summen bleiben, wie sie sind."
+)
 DATUM = (
     ("%d.%m.%Y", "TT.MM.JJJJ"),
     ("%Y-%m-%d", "JJJJ-MM-TT"),
@@ -361,6 +369,8 @@ class CsvAssistent(_Assistent):
             fmt.trennzeichen = d.get("trennzeichen", fmt.trennzeichen)
             fmt.dezimal = z.get("dezimal", fmt.dezimal)
             fmt.datum = (self.alt.get("datum") or {}).get("format", fmt.datum)
+            ps = str(z.get("preis_stellen", "quelle")).strip().lower()
+            self.f_preis_stellen.setCurrentIndex(max(0, self.f_preis_stellen.findData(ps)))
             try:
                 fmt = self._neu_lesen(fmt)
             except (ValueError, UnicodeError):
@@ -458,6 +468,10 @@ class CsvAssistent(_Assistent):
         self.f_start.valueChanged.connect(self._format_geaendert)
         self.box_tabelle.setVisible(False)
         v.addWidget(self.box_tabelle)
+        v.addWidget(lbl(_("Nachkommastellen bei Preisen"), umbruch=True))
+        self.f_preis_stellen = _auswahl(PREIS_STELLEN, "quelle", _("Nachkommastellen bei Preisen"))
+        self.f_preis_stellen.setToolTip(_(PREIS_STELLEN_TIPP))
+        v.addWidget(self.f_preis_stellen)
         v.addWidget(lbl(_("Aufbau der Datei"), umbruch=True))
         self.f_art = _auswahl(
             (
@@ -2146,6 +2160,13 @@ class CsvAssistent(_Assistent):
                 p["datei"]["muster"] = self.alt["datei"]["muster"]
             if self.art == "zeile_je_position" and getattr(self, "c_posnr", None):
                 p["sicht"] = self._sicht_aus_seite()
+        if getattr(self, "f_preis_stellen", None):  # ab rc3: nur eine feste Zahl wird gespeichert
+            zahlen = p.setdefault("zahlen", {})
+            ps = self.f_preis_stellen.currentData() or "quelle"
+            if ps == "quelle":
+                zahlen.pop("preis_stellen", None)
+            else:
+                zahlen["preis_stellen"] = int(ps)
         if getattr(self, "c_einheit_fehlt_stueck", None):
             auf = p.setdefault("aufbau", {})
             if self.c_einheit_fehlt_stueck.isChecked():

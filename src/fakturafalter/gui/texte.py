@@ -803,6 +803,12 @@ EN.update(
         "Datumsformat": "Date format",
         "Deine Software legt zu jeder PDF eine ZUGFeRD- oder XRechnung-XML ab. Nichts anzulernen, nichts zuzuordnen.": "Your software saves a ZUGFeRD or XRechnung XML next to each PDF. Nothing to train, nothing to map.",
         "Dezimalzeichen": "Decimal separator",
+        "Nachkommastellen bei Preisen": "Decimal places for prices",
+        "Wie in der Quelle": "As in the source",
+        "„Wie in der Quelle“ übernimmt jeden Preis so, wie er in der Datei steht. Nullen am Ende fallen weg: aus 12,230000 wird 12,23. Wählen Sie eine feste Zahl, wenn Ihr System zu viele Stellen ausgibt, zum Beispiel 12,2299999. Der Preis wird dann auf diese Stellen gerundet. Passen die Summen danach nicht mehr, landet die Rechnung unter „Zu prüfen“. Beträge und Summen bleiben, wie sie sind.": "“As in the source” takes every price exactly as it is in the file. Trailing zeros are dropped: 12.230000 "
+        "becomes 12.23. Choose a fixed number if your system outputs too many digits, for example 12.2299999. The price is "
+        "then rounded to that many digits. If the totals no longer match, the invoice goes to “To review”. Amounts and "
+        "totals stay as they are.",
         "Die Software legt zu jeder PDF eine ZUGFeRD- oder XRechnung-XML ab.": "The software saves a ZUGFeRD or XRechnung XML next to each PDF.",
         "Die Verarbeitung startet, sobald PDF und CSV bzw. XML mit gleichem Namen im Eingang liegen. Kommt die zweite Datei nicht, geht es nach dieser Zeit über die Rechnungsnummer weiter. 0 = nicht warten.": "Processing starts as soon as a PDF and a CSV or XML with the same name are in the inbox. If the second file "
         "does not arrive, matching by invoice number takes over after this time. 0 = do not wait.",

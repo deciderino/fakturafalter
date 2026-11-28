@@ -260,3 +260,32 @@ def test_fuenfzig_zeilen():
     r = _r(*pos, kontrolle={"BT-110": str(runden(netto * D("0.19")))})
     berechnen(r)
     assert r.status == "ok" and r.rechenweg == "A"
+
+
+# ------------------------------------------------------------------ XML: Steuerblock BG-23 der Quelle (rc3)
+def _xml_zwei_saetze(konfig, tmp_path, aendern=None):
+    from fakturafalter import adapter_xml, cii
+
+    r = _r(("1", "10", "7"), ("1", "20", "19"), pflicht=False)
+    r.verkaeufer, r.kaeufer = konfig.absender, konfig.absender
+    berechnen(r)
+    x = cii.erzeugen(r).decode()
+    if aendern:
+        x = aendern(x)
+    (tmp_path / "e.xml").write_text(x, encoding="utf-8")
+    (neu,) = adapter_xml.lesen(tmp_path / "e.xml", konfig)
+    return neu
+
+
+def test_xml_steuerblock_wird_uebernommen(konfig, tmp_path):
+    r = _xml_zwei_saetze(konfig, tmp_path)
+    assert sorted((q.satz, q.betrag, q.basis, q.kategorie) for q in r.steuer_quelle) == [
+        (D("7.00"), D("0.70"), D("10.00"), "S"), (D("19.00"), D("3.80"), D("20.00"), "S")]
+    berechnen(r)
+    assert r.rechenweg == "block" and r.status == "ok", r.hinweise
+
+
+def test_xml_steuerblock_falsch_prueft(konfig, tmp_path):
+    r = _xml_zwei_saetze(konfig, tmp_path, lambda x: x.replace("<ram:CalculatedAmount>3.80<", "<ram:CalculatedAmount>3.81<"))
+    berechnen(r)
+    assert r.status == "pruefen", r.hinweise

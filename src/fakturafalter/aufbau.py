@@ -8,7 +8,7 @@ import calendar
 import copy
 import re
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import sicht, steuerfaelle, zahlungsziel
 from .konfig import Konfig, bemerkungen_aus, kunden_namen, partei_aus, xrechnung_treffer, zahlung_aus
@@ -444,6 +444,7 @@ def rechnung_bauen(
             r.hinweis("pruefen", "Bezeichnung fehlt", f"Pos {pos.nr} BT-153")
         r.positionen.append(pos)
     _vorzeichen(r)
+    _preis_stellen_anwenden(r, definition)
 
     # --- Stammdaten (Absender aus Profil/Konfig, Käufer aus der Quelle) --------
     r.verkaeufer, r.zahlung, r.bemerkungen, aus_profil = stamm
@@ -817,6 +818,53 @@ def _vorzeichen(r: Rechnung) -> None:
                 f"Pos {p.nr} BT-146",
             )
 
+
+
+# Profil „Nachkommastellen bei Preisen“ (ab rc3, Schlüssel ``zahlen.preis_stellen``): „quelle“ (Standard) oder 2/3/4
+PREIS_STELLEN = ("quelle", "2", "3", "4")
+PREIS_FELDER = (("einzelpreis", "BT-146"), ("bruttopreis", "BT-148"), ("preisrabatt", "BT-147"))
+
+
+def preis_stellen(definition: dict | None) -> int | None:
+    """Feste Nachkommastellen für Einzelpreise laut Profil – None = „Wie in der Quelle“."""
+    v = str(((definition or {}).get("zahlen") or {}).get("preis_stellen", "quelle")).strip().lower()
+    return int(v) if v in PREIS_STELLEN[1:] else None
+
+
+def _preis_stellen_anwenden(r: Rechnung, definition: dict) -> None:
+    """Feste Nachkommastellen: Preise mit mehr Stellen kaufmännisch runden (Nullen am Ende zählen nicht, 12,230000
+    bleibt 12,23). Beträge, Steuer und Summen bleiben unberührt. Der gerundete Preis läuft durch die exakte
+    Gegenprüfung (rechnen); gibt es nichts zum Gegenrechnen, kommt die Rechnung zur Prüfung."""
+    roh = ((definition or {}).get("zahlen") or {}).get("preis_stellen")
+    if roh is not None and str(roh).strip().lower() not in PREIS_STELLEN:
+        r.hinweis("pruefen", f"Profil: „Nachkommastellen bei Preisen“ hat den ungültigen Wert „{roh}“ (erlaubt: "
+                  "quelle, 2, 3, 4). Bitte das Profil im Assistenten öffnen und neu speichern.")
+        return
+    n = preis_stellen(definition)
+    if n is None:
+        return
+    from .rechnen import stellen
+
+    gerundet = []
+    for p in r.positionen:
+        for attr, bt in PREIS_FELDER:
+            v = getattr(p, attr)
+            if v is None:
+                continue
+            v = Decimal(str(v))
+            if stellen(v) <= n:
+                continue
+            neu = v.quantize(Decimal(1).scaleb(-n), rounding=ROUND_HALF_UP)
+            setattr(p, attr, neu)
+            if not any(q is p for q in gerundet):
+                gerundet.append(p)
+            r.hinweis("info", f"Preis auf {n} Nachkommastellen gerundet: {v} → {neu} (Einstellung im Profil)",
+                      f"Pos {p.nr} {bt}")
+    summen = any(r.kontrolle.get(k) not in (None, "") for k in ("BT-106", "BT-109", "BT-112", "BT-115"))
+    ohne = [p.nr for p in gerundet if p.kontrolle_gesamt is None]
+    if ohne and not summen:
+        r.hinweis("pruefen", "Preis gerundet, keine Gegenprüfung möglich: Die Quelle liefert weder den Positions"
+                  f"betrag noch eine Netto- oder Bruttosumme (Position {', '.join(ohne)})", "BT-146")
 
 
 def _xrechnung_aus_liste(r: Rechnung, konfig: Konfig) -> None:

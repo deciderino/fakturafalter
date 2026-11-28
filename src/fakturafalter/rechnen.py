@@ -61,6 +61,20 @@ def _preis_ergaenzen(r: Rechnung, p) -> None:
                   f"{p.einzelpreis}", f"Pos {p.nr} BT-146")
 
 
+MAX_PREIS_STELLEN = 4  # KoSIT und Mustang bestätigt (tests/test_rc3_genauigkeit.py)
+
+
+def _preis_stellen_pruefen(r: Rechnung, p) -> None:
+    """Einzelpreise behalten ihre gelieferten Stellen (ab rc3, nie gerundet). Mehr als 4 Nachkommastellen (nach
+    Kürzen der Nullen) gibt keine sinnvolle Rechnung – dann „prüfen“ mit dem Weg zur Einstellung im Profil."""
+    for attr, was, bt in (("einzelpreis", "Preis", "BT-146"), ("bruttopreis", "Bruttopreis", "BT-148"),
+                          ("preisrabatt", "Preisnachlass", "BT-147")):
+        v = getattr(p, attr)
+        if v is not None and stellen(v) > MAX_PREIS_STELLEN:
+            r.hinweis("pruefen", f"{was} {v} hat mehr als {MAX_PREIS_STELLEN} Nachkommastellen. Wählen Sie im Profil "
+                      "unter „Nachkommastellen bei Preisen“ eine feste Zahl.", f"Pos {p.nr} {bt}")
+
+
 def _text_abgleichen(r: Rechnung, erste: Steuer, st: Steuer) -> None:
     """Eine Gruppe je Kategorie: weicht der Befreiungstext einer weiteren Position ab, gilt der erste (Hinweis)."""
     if erste is st or erste.kategorie not in EINE_GRUPPE:
@@ -289,6 +303,7 @@ def berechnen(r: Rechnung) -> Summen:
     gruppen: "OrderedDict[tuple, list]" = OrderedDict()  # Gruppe -> [Steuer, Basis, [(Netto, USt laut Quelle)]]
     for p in r.positionen:
         _preis_ergaenzen(r, p)
+        _preis_stellen_pruefen(r, p)
         for za in p.zu_abschlaege:
             _cent_genau(r, za.betrag, "Zu-/Abschlag", f"Pos {p.nr} BT-136")
         # fehlende Menge/Preis (None) zählen hier als 0 – die Pflichtprüfung hält die Rechnung ohnehin an

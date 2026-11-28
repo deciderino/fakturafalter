@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import anlernen
+from .. import anlernen, sicht
 from ..absender import Absender, aus_csv
 from .bausteine import (
     Balken,
@@ -2160,7 +2160,7 @@ class AnlernAssistent(QDialog):
                 p.bezeichnung,
                 anlernen._de(p.menge, 2).rstrip("0").rstrip(",") if p.menge is not None else "",
                 einheit,
-                anlernen._de(p.einzelpreis) if p.einzelpreis is not None else "",
+                sicht.zahl_genau(p.einzelpreis),  # ab rc3: Preis mit den gedruckten Stellen
                 anlernen._de(p.gesamt) if p.gesamt is not None else "",
             )
             for c_, w in enumerate(werte):

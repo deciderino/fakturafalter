@@ -31,6 +31,7 @@ from .modell import (
     Rechnung,
     Rechnungsbezug,
     Steuer,
+    SteuerQuelle,
     Steuervertreter,
     Zahlung,
     Zahlungsempfaenger,
@@ -360,9 +361,10 @@ def _cii(lz: _Leser, k: Konfig) -> Rechnung:
             lz.t(t, "ram:ExemptionReason"),
             lz.t(t, "ram:ExemptionReasonCode"),
         )
-        lz.egal(
-            t, "ram:CalculatedAmount", "ram:BasisAmount", "ram:TypeCode"
-        )  # BG-23: neu gerechnet
+        # BG-23 (ab rc3): Steuerblock der Quelle – die App übernimmt ihn und rechnet exakt gegen
+        _steuerblock(r, lz.t(t, "ram:CalculatedAmount"), lz.t(t, "ram:BasisAmount"),
+                     lz.t(t, "ram:CategoryCode"), lz.t(t, "ram:RateApplicablePercent"))
+        lz.egal(t, "ram:TypeCode")
     z = Zahlung(art="", ziel_tage=None)
     z.glaeubiger_id = lz.t(se, "ram:CreditorReferenceID")  # BT-90
     vz = lz.t(se, "ram:PaymentReference")  # BT-83
@@ -664,7 +666,9 @@ def _ubl(lz: _Leser, k: Konfig) -> Rechnung:
             t(sub, "cac:TaxCategory/cbc:TaxExemptionReason"),
             t(sub, "cac:TaxCategory/cbc:TaxExemptionReasonCode"),
         )
-        lz.egal(sub, "cbc:TaxableAmount", "cbc:TaxAmount", "cac:TaxCategory/cac:TaxScheme/cbc:ID")
+        _steuerblock(r, t(sub, "cbc:TaxAmount"), t(sub, "cbc:TaxableAmount"),  # BG-23 (ab rc3)
+                     t(sub, "cac:TaxCategory/cbc:ID"), t(sub, "cac:TaxCategory/cbc:Percent"))
+        lz.egal(sub, "cac:TaxCategory/cac:TaxScheme/cbc:ID")
     for el in lz.alle(root, "cac:AllowanceCharge"):  # BG-20/BG-21
         r.zu_abschlaege.append(_ubl_za(lz, el, befreiung))
     ms = lz.el(root, "cac:LegalMonetaryTotal")
@@ -812,6 +816,14 @@ def _steuerbetrag(elemente: list, r: Rechnung, steuerwaehrung: str) -> str:
                 r.kurs = kurs
                 break
     return (haupt.text or "").strip() if haupt is not None else ""
+
+
+def _steuerblock(r: Rechnung, betrag: str, basis: str, kategorie: str, satz: str) -> None:
+    """Eine Zeile der Umsatzsteuer-Aufschlüsselung (BG-23) als Steuerblock der Quelle (ab rc3)."""
+    b = _dez(betrag)
+    if b is None:
+        return
+    r.steuer_quelle.append(SteuerQuelle(_dez(satz) or Decimal("0"), b, _dez(basis), (kategorie or "").strip()))
 
 
 def _kontrolle(r: Rechnung, werte: dict[str, str], vorausbezahlt: str, rundung: str = "") -> None:
