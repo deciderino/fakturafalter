@@ -10,6 +10,8 @@
 Schrift: Liberation Sans aus src/fakturafalter/ressourcen/schriften (SIL Open Font License, siehe NOTICE).
 
 Drei Durchläufe nacheinander, jeweils genau eine Eingabedatei (CSV, dann XML, dann PDF).
+Jede Runde beginnt mit dem Dateisymbol groß und mittig (deutliches Etikett CSV / XML / PDF);
+danach wandert es in den Eingangsordner und weiter zur Prüfung und in den Ausgang.
 Dazwischen ein kurzes „oder“ – eine Datei reicht. Design und Farben der Einleitung bleiben.
 
 Rein schematisch, fiktiv, flach. Anpassen: Farben (FARBEN), Zeiten (PHASEN, ODER_SEK),
@@ -44,12 +46,26 @@ FARBEN = {
     "gruen": (47, 133, 90),
     "gruen_hell": (230, 245, 236),
     "papier": (255, 255, 255),
+    # Etikett-Grün/Rot etwas dunkler, damit weiße Schrift kontrastreich bleibt
+    "etikett_gruen": (36, 122, 78),
+    "etikett_rot": (168, 32, 32),
 }
 # Eingabedatei je Durchlauf: (Dateiname, Kennfarbe des Etiketts) – immer nur eine davon
 EINGABEN = [("rechnung.csv", (56, 161, 105)), ("rechnung.xml", (214, 158, 46)), ("rechnung.pdf", (197, 48, 48))]
-# Phasen eines Durchlaufs in Sekunden (Halte länger, Bewegung ruhiger als zuvor)
-PHASEN = [("warten", 1.5), ("hinein", 1.5), ("arbeiten", 1.1), ("geprueft", 1.4), ("hinaus", 1.5), ("ruhe", 1.6)]
+# Phasen eines Durchlaufs in Sekunden. Start: Typ groß mittig, dann in den Eingang, dann Prüfung → Ausgang.
+PHASEN = [
+    ("zeigen", 1.2),
+    ("einlegen", 1.2),
+    ("warten", 0.6),
+    ("hinein", 1.5),
+    ("arbeiten", 1.1),
+    ("geprueft", 1.4),
+    ("hinaus", 1.5),
+    ("ruhe", 1.6),
+]
 ODER_SEK = 1.4                          # Pause mit „oder“ zwischen den Durchläufen (auch vor dem Loop)
+ZEIGEN_SKALA = 2.15                     # Dateisymbol zu Beginn, relativ zum normalen Symbol
+ZEIGEN_Y = 122
 
 SCHRIFT = SCHRIFTEN / "LiberationSans-Regular.ttf"
 SCHRIFT_FETT = SCHRIFTEN / "LiberationSans-Bold.ttf"
@@ -58,7 +74,7 @@ SCHRIFT_FETT = SCHRIFTEN / "LiberationSans-Bold.ttf"
 EIN_X, AUS_X, MITTE_X = 120, 680, 400
 ORDNER_Y = 148
 BOX = (300, 70, 500, 206)               # Fakturafalter-Box
-ORDNER_B, ORDNER_H = 108, 76            # etwas kleiner als zuvor (130×92)
+ORDNER_B, ORDNER_H = 108, 76            # etwas kleiner als die erste Fassung (130×92)
 ORDNER_RAND = ORDNER_B / 2 + 8          # Pfeil beginnt/endet neben dem Ordner
 
 
@@ -69,6 +85,16 @@ def f(groesse: int, fett: bool = False) -> ImageFont.FreeTypeFont:
 def sanft(t: float) -> float:
     t = max(0.0, min(1.0, t))
     return t * t * (3 - 2 * t)
+
+
+def _etikett(farbe) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """Hintergrund und Schrift für ein kontrastreiches Typ-Etikett (CSV grün, XML gold, PDF rot)."""
+    r, g, b = farbe
+    if r > 180 and g > 130 and b < 90:          # Gold: zu hell für weiße Schrift
+        return farbe, FARBEN["text"]
+    if g > r and g > b:                         # Grün
+        return FARBEN["etikett_gruen"], FARBEN["papier"]
+    return FARBEN["etikett_rot"], FARBEN["papier"]
 
 
 def ordner(d: ImageDraw.ImageDraw, cx: float, titel: str, voll: float = 0.0, inhalt=None) -> None:
@@ -86,27 +112,38 @@ def ordner(d: ImageDraw.ImageDraw, cx: float, titel: str, voll: float = 0.0, inh
 
 
 def datei(d: ImageDraw.ImageDraw, cx: float, cy: float, name: str, farbe, ausgabe: bool = False,
-          beschriftung: bool = True) -> None:
-    """Datei-Symbol (Blatt mit Eselsohr), Etikett unten. Ausgabe: PDF/A-3 mit angedeuteter eingebetteter XML."""
+          beschriftung: bool = True, skala: float = 1.0) -> None:
+    """Datei-Symbol (Blatt mit Eselsohr), Etikett unten. Ausgabe: PDF/A-3 mit angedeuteter eingebetteter XML.
+    ``skala`` > 1 vergrößert das Symbol; ab etwa 1,5 wird das Typ-Etikett ausdrücklich groß gesetzt."""
     c = FARBEN
-    w, h = (62, 78) if ausgabe else (54, 68)
+    k = skala
+    w, h = ((62 * k), (78 * k)) if ausgabe else ((54 * k), (68 * k))
     x0, y0 = cx - w / 2, cy - h / 2
-    ohr = 14
+    ohr = 14 * k
     pts = [(x0, y0), (x0 + w - ohr, y0), (x0 + w, y0 + ohr), (x0 + w, y0 + h), (x0, y0 + h)]
-    d.polygon([(px * S, py * S) for px, py in pts], fill=c["papier"], outline=c["linie"], width=2 * S)
-    d.polygon(_sp([(x0 + w - ohr, y0), (x0 + w - ohr, y0 + ohr), (x0 + w, y0 + ohr)]), fill=c["ordner"], outline=c["linie"], width=2 * S)
-    for i in range(3):                                         # Textzeilen andeuten
-        y = y0 + 16 + i * 9
-        d.line(_s(x0 + 9, y, x0 + w - (18 if i == 0 else 10), y), fill=c["ordner_dunkel"], width=3 * S)
+    d.polygon([(px * S, py * S) for px, py in pts], fill=c["papier"], outline=c["linie"], width=max(2, round(2 * k)) * S)
+    d.polygon(_sp([(x0 + w - ohr, y0), (x0 + w - ohr, y0 + ohr), (x0 + w, y0 + ohr)]), fill=c["ordner"], outline=c["linie"], width=max(2, round(2 * k)) * S)
+    if k < 1.5:
+        for i in range(3):                                     # Textzeilen andeuten
+            y = y0 + 16 * k + i * 9 * k
+            d.line(_s(x0 + 9 * k, y, x0 + w - (18 if i == 0 else 10) * k, y), fill=c["ordner_dunkel"], width=max(2, round(3 * k)) * S)
     if ausgabe:                                                # eingebettete XML als kleines Blatt
         d.rounded_rectangle(_s(x0 + w - 26, y0 + h - 36, x0 + w - 6, y0 + h - 18), 3 * S, fill=c["akzent_hell"], outline=c["akzent"], width=S)
         _text(d, x0 + w - 16, y0 + h - 27, "XML", f(7, True), c["akzent"])
         d.rounded_rectangle(_s(x0 - 4, y0 + h - 14, x0 + w + 4, y0 + h + 4), 4 * S, fill=c["akzent"])
         _text(d, cx, y0 + h - 5, "PDF/A-3", f(10, True), c["papier"])
     else:
-        d.rounded_rectangle(_s(x0 - 4, y0 + h - 18, x0 + w - 10, y0 + h - 4), 4 * S, fill=farbe)
-        _text(d, x0 - 4 + (w - 6) / 2, y0 + h - 11, name.rsplit(".", 1)[1].upper(), f(10, True), c["papier"])
-    if beschriftung:
+        typ = name.rsplit(".", 1)[1].upper()
+        bg, fg = _etikett(farbe)
+        if k >= 1.5:
+            # Großes, kontrastreiches Etikett – der Typ soll sofort lesbar sein
+            by0 = y0 + h * 0.56
+            d.rounded_rectangle(_s(x0 + 7, by0, x0 + w - 7, y0 + h - 9), 8 * S, fill=bg)
+            _text(d, cx, (by0 + y0 + h - 9) / 2, typ, f(26, True), fg)
+        else:
+            d.rounded_rectangle(_s(x0 - 4, y0 + h - 18, x0 + w - 10, y0 + h - 4), 4 * S, fill=bg if k > 1.05 else farbe)
+            _text(d, x0 - 4 + (w - 6) / 2, y0 + h - 11, typ, f(10, True), fg if k > 1.05 else c["papier"])
+    if beschriftung and k < 1.5:
         _text(d, cx, y0 + h + 14, name, f(12), c["leise"])
 
 
@@ -172,20 +209,29 @@ def _text(d, cx, cy, text, schrift, farbe) -> None:
     d.text((cx * S, cy * S), text, font=schrift, fill=farbe, anchor="mm")
 
 
+def _ziel_im_ordner() -> tuple[float, float]:
+    y_ordner = ORDNER_Y - 18
+    return EIN_X, y_ordner - 12
+
+
 def bild(eingabe: int, phase: str, t: float) -> Image.Image:
     """Ein Bild: ``eingabe`` = Index in EINGABEN, ``phase`` aus PHASEN oder „oder“, ``t`` 0..1 innerhalb der Phase."""
     im = Image.new("RGB", (B * S, H * S), FARBEN["grund"])
     d = ImageDraw.Draw(im)
     name, farbe = EINGABEN[eingabe]
-    pfeil(d, EIN_X + ORDNER_RAND, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
-    pfeil(d, BOX[2] + 8, AUS_X - ORDNER_RAND, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
     y_ordner, y_box = ORDNER_Y - 18, BOX[1] + 82
-    ein = (lambda: datei(d, EIN_X, y_ordner - 12, name, farbe, beschriftung=False)) if phase == "warten" else None
+    z_x, z_y = _ziel_im_ordner()
+    if phase not in ("zeigen",):
+        pfeil(d, EIN_X + ORDNER_RAND, BOX[0] - 8, ORDNER_Y - 10, 1.0 if phase == "hinein" else 0.0)
+        pfeil(d, BOX[2] + 8, AUS_X - ORDNER_RAND, ORDNER_Y - 10, 1.0 if phase == "hinaus" else 0.0)
+    k_ein = sanft(t) if phase == "einlegen" else 0.0
+    im_ordner = phase == "warten" or (phase == "einlegen" and k_ein >= 0.86)
+    ein = (lambda: datei(d, z_x, z_y, name, farbe, beschriftung=False)) if im_ordner else None
     aus = (lambda: datei(d, AUS_X, y_ordner - 16, "", None, ausgabe=True, beschriftung=False)) \
         if phase == "ruhe" else None
     ordner(d, EIN_X, "Eingang", inhalt=ein)
     ordner(d, AUS_X, "Ausgang", inhalt=aus)
-    if phase == "warten":                                     # Dateiname über dem Ordner
+    if phase == "warten":
         _text(d, EIN_X, ORDNER_Y - 74, name, f(12), FARBEN["leise"])
     if phase == "ruhe":
         _text(d, AUS_X, ORDNER_Y - 74, "rechnung_zugferd.pdf", f(12), FARBEN["leise"])
@@ -193,12 +239,20 @@ def bild(eingabe: int, phase: str, t: float) -> Image.Image:
         _text(d, MITTE_X, BOX[3] + 22, "oder", f(16, True), FARBEN["text"])
     arbeit = phase in ("arbeiten", "geprueft")
     winkel = (t * math.pi / 2) if phase == "arbeiten" else 0.0
+    if phase != "zeigen":
+        fakturafalter(d, winkel, t if phase == "geprueft" else 0.0, arbeit)
+    if phase == "zeigen":
+        datei(d, MITTE_X, ZEIGEN_Y, name, farbe, beschriftung=False, skala=ZEIGEN_SKALA)
+    if phase == "einlegen" and k_ein < 0.86:
+        x = MITTE_X + (z_x - MITTE_X) * k_ein
+        y = ZEIGEN_Y + (z_y - ZEIGEN_Y) * k_ein
+        sk = ZEIGEN_SKALA + (1.0 - ZEIGEN_SKALA) * k_ein
+        datei(d, x, y, name, farbe, beschriftung=False, skala=sk)
     if phase == "hinein":                                     # gleitet hinter die Box (wird „aufgenommen“)
         k = sanft(t)
         x = EIN_X + (MITTE_X - EIN_X) * k
         y = (y_ordner - 8) + (y_box - (y_ordner - 8)) * k - 12 * math.sin(math.pi * k)
         datei(d, x, y, name, farbe, beschriftung=k < 0.55)
-    fakturafalter(d, winkel, t if phase == "geprueft" else 0.0, arbeit)
     if phase == "hinaus":                                     # kommt vor der Box heraus
         k = sanft(t)
         x = MITTE_X + (AUS_X - MITTE_X) * k
@@ -248,7 +302,7 @@ def palette() -> Image.Image:
 
 def _phase_bilder(e: int, phase: str, sek: float) -> list[tuple[Image.Image, int]]:
     """Bewegung in FPS-Schritten, Halte als wenige Bilder mit langer Dauer."""
-    if phase in ("warten", "ruhe", "oder"):
+    if phase in ("zeigen", "warten", "ruhe", "oder"):
         return [(bild(e, phase, 1.0), max(200, round(sek * 1000)))]
     if phase == "geprueft":
         anim = min(0.6, sek * 0.45)
@@ -299,24 +353,25 @@ def main(argv: list[str] | None = None) -> None:
     if preview is not None:
         preview.mkdir(parents=True, exist_ok=True)
         szenen = [
-            ("01-csv-im-eingang.png", 0, "warten", 1.0),
-            ("02-zugferd-im-ausgang.png", 0, "ruhe", 1.0),
-            ("03-oder.png", 0, "oder", 1.0),
-            ("04-pdf-im-eingang.png", 2, "warten", 1.0),
+            ("01-csv-typ.png", 0, "zeigen", 1.0),
+            ("02-csv-einlegen.png", 0, "einlegen", 0.45),
+            ("03-zugferd-im-ausgang.png", 0, "ruhe", 1.0),
+            ("04-oder.png", 0, "oder", 1.0),
         ]
         for name, e, ph, t in szenen:
-            bild(e, ph, t).save(preview / name, optimize=True)
+            p = preview / name
+            bild(e, ph, t).save(p, optimize=True)
             print(f"  {name}")
     if storyboard is None:
         return
-    # Storyboard: Schlüsselbilder untereinander, links beschriftet
     szenen = [
-        (0, "warten", 1.0, "1  Eine Datei liegt im Eingang (hier CSV)"),
-        (0, "hinein", 0.5, "2  Fakturafalter holt sie ab"),
-        (0, "geprueft", 1.0, "3  Rechnung wird erzeugt und lokal geprüft (EN 16931, PDF/A-3)"),
-        (0, "hinaus", 0.5, "4  Eine ZUGFeRD-PDF wandert in den Ausgang"),
-        (0, "ruhe", 1.0, "5  Fertig – eine Datei reicht"),
-        (0, "oder", 1.0, "6  „oder“ – danach derselbe Weg mit XML, dann mit PDF"),
+        (0, "zeigen", 1.0, "1  Der Dateityp steht groß in der Mitte (hier CSV)"),
+        (0, "einlegen", 0.5, "2  Das Symbol wandert in den Eingangsordner"),
+        (0, "warten", 1.0, "3  Eine Datei liegt im Eingang"),
+        (0, "hinein", 0.5, "4  Fakturafalter holt sie ab"),
+        (0, "geprueft", 1.0, "5  Rechnung wird erzeugt und lokal geprüft (EN 16931, PDF/A-3)"),
+        (0, "hinaus", 0.5, "6  Eine ZUGFeRD-PDF wandert in den Ausgang"),
+        (0, "oder", 1.0, "7  „oder“ – danach derselbe Weg mit XML, dann mit PDF"),
     ]
     rand, kopf = 16, 34
     sb = Image.new("RGB", (B + 2 * rand, len(szenen) * (H + kopf) + rand), (247, 250, 252))
