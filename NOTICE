@@ -8,6 +8,11 @@ Dieses Produkt enthält bzw. nutzt Komponenten Dritter:
 
 - Liberation Fonts (Sans, Serif, Mono) – SIL Open Font License 1.1
   (src/fakturafalter/ressourcen/schriften/LIZENZ-Liberation.txt)
+- Source Sans 3 (Adobe) – SIL Open Font License 1.1
+  (src/fakturafalter/ressourcen/schriften/LIZENZ-SourceSans3.txt)
+- Noto Serif (Google/Noto-Projekt) – SIL Open Font License 1.1
+  (src/fakturafalter/ressourcen/schriften/LIZENZ-NotoSerif.txt)
+  Herkunft und Prüfsummen der Schriftdateien: ressourcen/schriften/QUELLEN.txt
 - sRGB-ICC-Profil, erzeugt mit LittleCMS über Pillow – MIT
 - PySide6 / Qt for Python (optional, Oberfläche) – LGPL-3.0, dynamisch gelinkt
 - pikepdf (MPL-2.0) mit qpdf (Apache-2.0)

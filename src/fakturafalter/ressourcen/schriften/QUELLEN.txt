@@ -1,0 +1,14 @@
+Mitgelieferte Schriften (unverändert, statische TTF der Hersteller-Veröffentlichung)
+
+Liberation Sans/Serif/Mono 2.1.5 – SIL Open Font License 1.1 (LIZENZ-Liberation.txt)
+  https://github.com/liberationfonts/liberation-fonts
+
+Source Sans 3, Version 3.052 (Regular, Bold) – SIL Open Font License 1.1 (LIZENZ-SourceSans3.txt)
+  https://github.com/adobe-fonts/source-sans/releases/tag/3.052R
+  Datei: TTF-source-sans-3.052R.zip (SHA-256 1b0dd1ec44b39f1dd98bbd153a1a3815f083639874ddee02c842bd601bad3d21),
+  daraus TTF/SourceSans3-Regular.ttf und TTF/SourceSans3-Bold.ttf
+
+Noto Serif, Version 2.015 (Regular, Bold) – SIL Open Font License 1.1 (LIZENZ-NotoSerif.txt)
+  https://github.com/notofonts/latin-greek-cyrillic/releases/tag/NotoSerif-v2.015
+  Datei: NotoSerif-v2.015.zip (SHA-256 0e9a43c8a4b94ac76f55069ed1d7385bbcaf6b99527a94deb5619e032b7e76c1),
+  daraus NotoSerif/unhinted/ttf/NotoSerif-Regular.ttf und NotoSerif/unhinted/ttf/NotoSerif-Bold.ttf
