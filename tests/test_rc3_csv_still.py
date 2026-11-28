@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from fakturafalter import adapter_csv, rechnen
+from fakturafalter import adapter_csv, rechnen, werte
 from fakturafalter import csv_einrichtung as ce
 
 KOPF = "Rechnungsnummer;Rechnungsdatum;Leistungsdatum;Kundenname;Straße;PLZ;Ort;Bezeichnung;Menge;Einheit;Einzelpreis;Steuersatz;Summe USt"
@@ -374,3 +374,45 @@ def test_a6_leistungsdatum_weicht_ab_pruefen(tmp_path, konfig):
     fmt, z, p = _assistent(pfad)
     (r,) = _lesen(pfad, p, konfig)
     assert any("Leistungsdatum" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+# ------------------------------------------------------------------ A7 Windows-1252 und BOM
+def _a7_standard(tmp_path, data: bytes, kodierung: str | None = None):
+    from fakturafalter import csv_standard
+
+    p = tmp_path / "standard.csv"
+    p.write_bytes(data)
+    profil = csv_standard.profil()
+    if kodierung:
+        profil["datei"]["kodierung"] = kodierung
+    return p, profil
+
+
+def test_a7_standardformat_in_windows_1252(tmp_path, konfig):
+    # vor rc3: Excel-Export in Windows-1252 -> UnicodeDecodeError / „Kein passendes CSV-Profil“
+    from fakturafalter import csv_standard
+
+    text = csv_standard.vorlage_minimal().decode("utf-8-sig")
+    assert "ß" in text or "ä" in text
+    p, profil = _a7_standard(tmp_path, text.encode("cp1252"))
+    assert profil["datei"]["kodierung"] == "auto"
+    assert adapter_csv.profil_passt(p, profil)
+    rs = _lesen(p, profil, konfig)
+    assert rs and not [t for r in rs for t in _texte(r, "fehler")]
+
+
+@pytest.mark.parametrize("kodierung", ["utf-8", "UTF8", "cp1252", "utf-8-sig", None])
+def test_a7_bom_wird_immer_abgeschnitten(tmp_path, konfig, kodierung):
+    # vor rc3: Profil mit „utf-8“ -> erste Spalte „\ufeffRechnungsnummer“, Rechnungsnummer „fehlt“
+    from fakturafalter import csv_standard
+
+    text = csv_standard.vorlage_minimal().decode("utf-8-sig")
+    p, profil = _a7_standard(tmp_path, b"\xef\xbb\xbf" + text.encode("utf-8"), kodierung)
+    rs = _lesen(p, profil, konfig)
+    assert rs and not [t for r in rs for t in _texte(r, "fehler")], [_texte(r) for r in rs]
+
+
+def test_a7_dekodieren_bom_und_umlaute():
+    assert werte.dekodieren("Straße".encode("cp1252"), "auto") == ("Straße", "cp1252")
+    assert werte.dekodieren(b"\xef\xbb\xbfA;B", "utf-8") == ("A;B", "utf-8-sig")
+    assert werte.dekodieren("Straße".encode("utf-8"), "cp1252") == ("Straße", "utf-8")

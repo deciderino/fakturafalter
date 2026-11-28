@@ -98,6 +98,10 @@ def dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
     UTF-8 mit Nicht-ASCII, wird UTF-8 verwendet (sonst zerfällt z. B. „Währung“).
     """
     gewollt = (kodierung or "auto").lower().replace("_", "-")
+    # ab rc3 (A7): Ein UTF-8-BOM gehört nie zum Text – sonst heißt die erste Spalte „\ufeffRechnungsnummer“
+    if raw.startswith(b"\xef\xbb\xbf") and gewollt in ("utf-8", "utf8", "utf-8-sig", "cp1252", "windows-1252",
+                                                       "latin-1", "latin1", "iso-8859-1"):
+        return raw[3:].decode("utf-8"), "utf-8-sig"
     if gewollt not in ("", "auto"):
         latin = gewollt in {"cp1252", "windows-1252", "latin-1", "latin1", "iso-8859-1"}
         if latin:

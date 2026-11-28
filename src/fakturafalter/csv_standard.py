@@ -282,7 +282,7 @@ def profil() -> dict:
         ),
         "datei": {
             "muster": "*.csv",
-            "kodierung": "utf-8-sig",
+            "kodierung": "auto",  # ab rc3 (A7): auch Windows-1252 (Excel „CSV (Trennzeichen-getrennt)“)
             "trennzeichen": ";",
             "textbegrenzer": '"',
             "kopfzeile": True,

@@ -5,7 +5,7 @@ beschreibung: 'Eingebautes Standardformat (DE: UTF-8 mit BOM, Semikolon, Dezimal
   aktives Profil passt.'
 datei:
   muster: '*.csv'
-  kodierung: utf-8-sig
+  kodierung: auto
   trennzeichen: ;
   textbegrenzer: '"'
   kopfzeile: true
