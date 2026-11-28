@@ -587,7 +587,8 @@ def layout_vorpruefen(r: Rechnung, k: Konfig) -> None:
     if not roh:
         return
     try:
-        layout.laden(roh, k.basis, r.verkaeufer, r.zahlung)
+        v = layout.laden(roh, k.basis, r.verkaeufer, r.zahlung)
+        _schrift_warnen(r, v)
         return
     except layout.LayoutAlt as e:
         text = (
@@ -600,6 +601,19 @@ def layout_vorpruefen(r: Rechnung, k: Konfig) -> None:
     if not any(h.text == text for h in r.hinweise):
         log.warning("%s: %s", r.nummer, text, extra=NUR_DATEI)
         r.hinweis("pruefen", text)
+
+
+def _schrift_warnen(r: Rechnung, v) -> None:
+    """Ab rc3 (S4): Fehlt eine eigene Schrift des Layouts (Konfigordner ohne „schriften/“ kopiert), wird mit
+    Liberation Sans erzeugt – Warnung in Rechnung und Log, kein „Zu prüfen“."""
+    if v is None:
+        return
+    from .sicht_layout import schrift_warnungen
+
+    for text in schrift_warnungen(v):
+        if not any(h.text == text for h in r.hinweise):
+            log.warning("%s: %s", r.nummer, text)
+            r.hinweis("warnung", text)
 
 
 def _sichtteil_neu(r: Rechnung, k: Konfig, xml: bytes, titel: str, beschr: str) -> bytes:

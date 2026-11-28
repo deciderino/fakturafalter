@@ -60,10 +60,10 @@ ANGABEN_JE = {
 }
 BRIEFPAPIER_ANGABEN = ("name", "anschrift", "ust_id", "steuernummer", "register", "bank", "kontakt")
 
-_SCHLUESSEL_LAYOUT = {"version", "raster", "raster_an", "logo", "seite1", "folgeseite"}
+_SCHLUESSEL_LAYOUT = {"version", "raster", "raster_an", "logo", "seite1", "folgeseite", "schriftart", "schriften"}
 _SCHLUESSEL_SEITE = {"bausteine", "felder", "briefpapier", "briefpapier_enthaelt"}
 _SCHLUESSEL_ELEMENT = {"x", "y", "breite", "hoehe", "schrift", "ausrichtung", "sichtbar", "ebene", "text", "datei",
-                       "kennung", "art", "angaben"}
+                       "kennung", "art", "angaben", "schriftart"}
 
 
 @dataclass
@@ -81,6 +81,7 @@ class Element:
     datei: str = ""                # Bildfeld (relativ zur Konfiguration)
     kennung: str = ""              # eigene Felder: eindeutig je Seite
     angaben: list[str] | None = None   # Absender/Empfänger/Fußzeile: gezeigte Verkäufer-Angaben
+    schriftart: str = ""           # nur eigene Textfelder (ab rc3, S4): leer = wie das Layout
 
     def __post_init__(self) -> None:
         if self.angaben is None and self.art in ANGABEN_JE:
@@ -124,6 +125,8 @@ class Element:
             d = {"art": self.art, "kennung": self.kennung, **d}
             if self.art == "text":
                 d["text"] = self.text
+                if self.schriftart:
+                    d["schriftart"] = self.schriftart
             else:
                 d["datei"] = self.datei
         return d
@@ -162,6 +165,14 @@ class Vorlage:
     raster: float = 5.0
     raster_an: bool = True
     basis: Path | None = None      # Ordner der Konfiguration (für relative Dateien)
+    schriftart: str = ""           # ab rc3 (S4): Familienname; leer = Liberation Sans (wie bis rc2)
+    schriften: dict = field(default_factory=dict)   # eigene Schriften: {Familie: {normal, fett, …_sha256}}
+
+    def schriftarten(self) -> list[str]:
+        """Alle benutzten Familien (Layout und eigene Textfelder), ohne Doppelte."""
+        out = [self.schriftart or ""]
+        out += [f.schriftart for s in (self.seite1, self.folgeseite) for f in s.felder if f.art == "text" and f.schriftart]
+        return list(dict.fromkeys(x for x in out))
 
     def seite(self, name: str) -> Seite:
         return self.seite1 if name == "seite1" else self.folgeseite
@@ -183,6 +194,11 @@ class Vorlage:
         d: dict = {"version": VERSION, "raster": _r(self.raster), "raster_an": bool(self.raster_an)}
         if self.logo:
             d["logo"] = self.logo
+        if self.schriftart:
+            d["schriftart"] = self.schriftart
+        eigene = {k: dict(v) for k, v in self.schriften.items() if k in self.schriftarten()}
+        if eigene:
+            d["schriften"] = eigene
         for name in SEITEN:
             s = self.seite(name)
             sd: dict = {"bausteine": {k: e.als_dict() for k, e in s.bausteine.items()}}
@@ -292,6 +308,10 @@ def _element(art: str, d: dict, alt: Element | None) -> Element:
                 sichtbar=bool(d.get("sichtbar", True)), ebene=int(_zahl(d, "ebene", a.ebene)),
                 text=str(d.get("text") or ""), datei=str(d.get("datei") or ""), kennung=str(d.get("kennung") or ""),
                 angaben=angaben)
+    if "schriftart" in d:
+        if art != "text":
+            raise LayoutFehler(f"Baustein „{art}“: eine eigene Schriftart gibt es nur für Textfelder")
+        e.schriftart = str(d.get("schriftart") or "").strip()
     if e.ausrichtung not in AUSRICHTUNG:
         e.ausrichtung = "links"
     if e.pflicht:
@@ -352,8 +372,17 @@ def aus_dict(d: dict | None, basis: Path | None = None) -> Vorlage | None:
             )
         enth = [a for a in BRIEFPAPIER_ANGABEN if a in {str(x) for x in enth}]
         seiten[name] = Seite(bs, felder, str(sd.get("briefpapier") or ""), enth)
+    schriftart = d.get("schriftart") or ""
+    if not isinstance(schriftart, str):
+        raise LayoutFehler("„schriftart“ muss ein Schriftname sein")
+    eigene = d.get("schriften") or {}
+    if not isinstance(eigene, dict) or any(
+        not isinstance(v, dict) or not str(v.get("normal") or "").strip() for v in eigene.values()
+    ):
+        raise LayoutFehler("„schriften“: je Schrift wird mindestens die Datei „normal“ gebraucht")
     return Vorlage(seiten["seite1"], seiten["folgeseite"], logo=str(d.get("logo") or ""),
-                   raster=_zahl(d, "raster", 5.0), raster_an=bool(d.get("raster_an", True)), basis=basis)
+                   raster=_zahl(d, "raster", 5.0), raster_an=bool(d.get("raster_an", True)), basis=basis,
+                   schriftart=schriftart.strip(), schriften={str(k): dict(v) for k, v in eigene.items()})
 
 
 def traegt_pflicht(e: Element) -> bool:

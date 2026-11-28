@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import io
 import re
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -23,7 +25,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 from . import layout as lay
-from . import platzhalter, zahlungsziel
+from . import platzhalter, schriften, zahlungsziel
 from .modell import Rechnung
 from .sicht import (
     GESAMT_RECHTS,
@@ -56,7 +58,36 @@ W, H = A4
 PT = 25.4 / 72  # 1 pt in mm
 ZEILE = 1.2  # Zeilenabstand als Vielfaches der Schriftgröße
 MIN_PT = 6.0
-F, FB = "ER-Sans", "ER-Sans-Bold"
+_AKT = threading.local()  # ab rc3 (S4): Schriftsatz des gerade gezeichneten Layouts (je Thread)
+
+
+def _f() -> str:
+    return getattr(_AKT, "normal", "ER-Sans")
+
+
+def _fb() -> str:
+    return getattr(_AKT, "fett", "ER-Sans-Bold")
+
+
+@contextmanager
+def _schriftsatz(satz):
+    alt = (getattr(_AKT, "normal", None), getattr(_AKT, "fett", None))
+    _AKT.normal, _AKT.fett = satz.normal, satz.fett
+    try:
+        yield
+    finally:
+        _AKT.normal, _AKT.fett = alt
+        if alt[0] is None:
+            del _AKT.normal, _AKT.fett
+
+
+def schriftsaetze(v: lay.Vorlage) -> dict[str, schriften.Satz]:
+    """Familie -> Schriftsatz für alle im Layout benutzten Schriften (fehlende mit Ersatz)."""
+    return {fam: schriften.satz_fuer(fam, v.schriften, v.basis) for fam in v.schriftarten()}
+
+
+def schrift_warnungen(v: lay.Vorlage) -> list[str]:
+    return [s.fehlt for s in schriftsaetze(v).values() if s.fehlt]
 SKONTO = re.compile(r"skonto|\d+(?:[.,]\d+)?\s*%", re.I)
 
 
@@ -86,7 +117,7 @@ def _ausgerichtet(
 def _umbrochen(zeilen: list[Zeile], g: float, breite: float) -> list[tuple[str, str, float]]:
     out = []
     for z in zeilen:
-        font, gg = (FB if z.fett else F), g * z.faktor
+        font, gg = (_fb() if z.fett else _f()), g * z.faktor
         for t in umbrechen(_Breite, z.text, font, gg, breite):
             out.append((t, font, gg))
     return out
@@ -226,7 +257,7 @@ def _kopf(c, e: lay.Element, r: Rechnung, seite: int, seiten: int, bericht) -> N
     g = e.schrift
     while True:
         tg = g * 13 / 9
-        zeilen = [(a, umbrechen(_Breite, b or "", F, g, breite - lab_b)) for a, b in info]
+        zeilen = [(a, umbrechen(_Breite, b or "", _f(), g, breite - lab_b)) for a, b in info]
         noetig = (tg * 1.5 + sum(len(z) for _a, z in zeilen) * g * ZEILE * 1.15) * PT * mm
         if noetig <= e.hoehe * mm + 0.01 or g <= MIN_PT:
             break
@@ -235,16 +266,16 @@ def _kopf(c, e: lay.Element, r: Rechnung, seite: int, seiten: int, bericht) -> N
         bericht.append("Rechnungskopf: Angaben passen nicht in den Rahmen (laufen darüber hinaus)")
     x0 = e.x * mm
     y = _y(e.y) - tg * 0.82 * PT * mm
-    tt = einpassen(_Breite, [titel(r)], FB, tg, breite, MIN_PT)[0]
-    c.setFont(FB, tt)
+    tt = einpassen(_Breite, [titel(r)], _fb(), tg, breite, MIN_PT)[0]
+    c.setFont(_fb(), tt)
     c.drawString(x0, y, titel(r))
     y -= tg * 1.5 * PT * mm
     zh = g * ZEILE * 1.15 * PT * mm
     for a, zs in zeilen:
-        ag, al = einpassen(_Breite, [a + ":"], F, g, lab_b - 1 * mm, MIN_PT, max_zeilen=1)
-        c.setFont(F, ag)
+        ag, al = einpassen(_Breite, [a + ":"], _f(), g, lab_b - 1 * mm, MIN_PT, max_zeilen=1)
+        c.setFont(_f(), ag)
         c.drawString(x0, y, al[0])
-        c.setFont(F, g)
+        c.setFont(_f(), g)
         for z in zs:
             c.drawString(x0 + lab_b, y, z)
             y -= zh
@@ -272,8 +303,8 @@ def _summen(c, e: lay.Element, r: Rechnung, zusatz: list[str], bericht) -> None:
     breite = e.breite * mm
     g = e.schrift
     while True:
-        lab_b = breite - max(stringWidth(b, F, g + 1) for _a, b in zeilen) - 3 * mm
-        tz = [u for t in texte for u in umbrechen(_Breite, t, F, g, breite)]
+        lab_b = breite - max(stringWidth(b, _f(), g + 1) for _a, b in zeilen) - 3 * mm
+        tz = [u for t in texte for u in umbrechen(_Breite, t, _f(), g, breite)]
         noetig = (
             (len(zeilen) * g * ZEILE * 1.25 + (len(tz) * g * ZEILE + (g * 0.5 if tz else 0)))
             * PT
@@ -289,7 +320,7 @@ def _summen(c, e: lay.Element, r: Rechnung, zusatz: list[str], bericht) -> None:
     zh = g * ZEILE * 1.25 * PT * mm
     for i, (a, b) in enumerate(zeilen):
         letzte = i == len(zeilen) - 1
-        font, gg = (FB, g + 1) if letzte else (F, g)
+        font, gg = (_fb(), g + 1) if letzte else (_f(), g)
         ag, al = einpassen(_Breite, [a], font, gg, max(lab_b, 10 * mm), MIN_PT, max_zeilen=1)
         c.setFont(font, ag)
         c.drawString(x0, y, al[0])
@@ -298,7 +329,7 @@ def _summen(c, e: lay.Element, r: Rechnung, zusatz: list[str], bericht) -> None:
         y -= zh
     if tz:
         y -= g * 0.5 * PT * mm
-        c.setFont(F, g)
+        c.setFont(_f(), g)
         for t in tz:
             c.drawString(x0, y, t)
             y -= g * ZEILE * PT * mm
@@ -410,11 +441,11 @@ def _zeilen_bauen(r: Rechnung, e: lay.Element, sprache) -> list[_Zeile]:
     lh = g * 0.44 * mm
     out = []
     for p in r.positionen:
-        bez = umbrechen(_Breite, p.bezeichnung, F, g, bez_b)
+        bez = umbrechen(_Breite, p.bezeichnung, _f(), g, bez_b)
         pg, preis = einpassen(
             _Breite,
             [preis_text(p.einzelpreis, p.preiseinheit, p.einheit, sprache, r.waehrung)],
-            F,
+            _f(),
             g,
             preis_b,
             MIN_PT,
@@ -423,7 +454,7 @@ def _zeilen_bauen(r: Rechnung, e: lay.Element, sprache) -> list[_Zeile]:
             _Breite,
             p,
             sprache,
-            F,
+            _f(),
             g * UNTERZEILE_PT / 9,
             bez_b,
             sicht=sicht_von(r),
@@ -434,7 +465,7 @@ def _zeilen_bauen(r: Rechnung, e: lay.Element, sprache) -> list[_Zeile]:
             if ztext == "":
                 davor.append("")
             else:
-                davor.extend(umbrechen(_Breite, ztext, F, g, bez_b) or [ztext])
+                davor.extend(umbrechen(_Breite, ztext, _f(), g, bez_b) or [ztext])
         n = max(len(davor) + len(bez) + len(extra), len(preis))
         out.append(_Zeile(p, bez, extra, preis, pg, lh * n + 1 * mm, davor))
     return out
@@ -447,6 +478,10 @@ def _tabellenkopf_hoehe(g: float) -> float:
 def seiten_aufteilen(r: Rechnung, v: lay.Vorlage, sprache=None) -> list[list[_Zeile]]:
     """Positionen auf Seiten verteilen: Seite 1 nach ihrer Tabelle, danach die Tabelle der Folgeseite.
     Unten bleibt Platz für die Übertragszeile, oben auf Folgeseiten kommt der Übertrag dazu."""
+    if getattr(_AKT, "normal", None) is None:  # von außen gerufen: mit der Schrift des Layouts messen
+        _schriften()
+        with _schriftsatz(schriften.satz_fuer(v.schriftart, v.schriften, v.basis)):
+            return seiten_aufteilen(r, v, sprache)
     e1, ef = v.seite1.bausteine["positionen"], v.folgeseite.bausteine["positionen"]
     zeilen = _zeilen_bauen(r, e1, sprache)
     zeilen_f = (
@@ -487,7 +522,7 @@ def _tabelle(
     f = e.breite / 170
     lh = g * 0.44 * mm
     y = _y(e.y) - g * 0.82 * PT * mm
-    c.setFont(FB, g)
+    c.setFont(_fb(), g)
     titel = {
         "pos": feld_titel(r, "BT-126", "Pos"),
         "bez": feld_titel(r, "BT-153", "Bezeichnung"),
@@ -513,14 +548,14 @@ def _tabelle(
     c.line(e.x * mm, y - 1.5 * mm, rechts, y - 1.5 * mm)
     y -= lh + 2.5 * mm
     if vortrag is not None:
-        c.setFont(F, g)
+        c.setFont(_f(), g)
         c.drawString(sp["bez"], y, "Übertrag")
         rechtsbuendig_passend(
             c,
             rechts - GESAMT_RECHTS * f,
             y,
             betrag(vortrag, r.waehrung if r else "EUR"),
-            F,
+            _f(),
             g,
             (rechts - GESAMT_RECHTS * f) - sp["preis"],
         )
@@ -528,7 +563,7 @@ def _tabelle(
     unten = _y(e.y + e.hoehe)
     for z in zeilen:
         p = z.pos
-        c.setFont(F, g)
+        c.setFont(_f(), g)
         for i, txt in enumerate(z.davor):
             if txt:
                 c.drawString(sp["bez"], y - i * lh, txt)
@@ -538,12 +573,12 @@ def _tabelle(
         for i, txt in enumerate(z.bez):
             c.drawString(sp["bez"], y_p - i * lh, txt)
         if z.extra:  # Unterzeilen (Art.-Nr., Zeichnung, Beschreibung, …, Rabatt)
-            c.setFont(F, g * UNTERZEILE_PT / 9)
+            c.setFont(_f(), g * UNTERZEILE_PT / 9)
             for i, (txt, grau) in enumerate(z.extra, len(z.bez)):
                 c.setFillColorRGB(*(GRAU if grau else (0, 0, 0)))
                 c.drawString(sp["bez"], y_p - i * lh, txt)
             c.setFillColorRGB(0, 0, 0)
-            c.setFont(F, g)
+            c.setFont(_f(), g)
         c.drawRightString(sp["menge"], y_p, menge_anzeige(p, r))
         c.drawString(sp["einh"], y_p, einheit_anzeige(p, r, sprache))
         rechtsbuendig_passend(
@@ -551,13 +586,13 @@ def _tabelle(
             rechts - GESAMT_RECHTS * f,
             y_p,
             betrag(p.netto, r.waehrung if r else "EUR"),
-            F,
+            _f(),
             g,
             (rechts - GESAMT_RECHTS * f) - sp["preis"],
         )
-        c.setFont(F, g)
+        c.setFont(_f(), g)
         c.drawRightString(rechts, y_p, f"{menge(p.steuer.satz)} %")
-        c.setFont(F, z.pg)
+        c.setFont(_f(), z.pg)
         for i, txt in enumerate(z.preis):  # BT-149
             c.drawRightString(sp["preis"], y_p - i * lh, txt)
         y -= z.hoehe
@@ -566,14 +601,14 @@ def _tabelle(
     if uebertrag is not None:  # unten im Rahmen (Platz hält seiten_aufteilen frei)
         yu = unten + 1.5 * mm
         c.line(e.x * mm, yu + lh + 0.5 * mm, rechts, yu + lh + 0.5 * mm)
-        c.setFont(FB, g)
+        c.setFont(_fb(), g)
         c.drawString(sp["bez"], yu, "Übertrag")
         rechtsbuendig_passend(
             c,
             rechts - GESAMT_RECHTS * f,
             yu,
             betrag(uebertrag, r.waehrung if r else "EUR"),
-            FB,
+            _fb(),
             g,
             (rechts - GESAMT_RECHTS * f) - sp["preis"],
         )
@@ -620,7 +655,11 @@ def _seite(
                 _bild(c, e, p, bericht)
         elif e.art == "text":
             text = platzhalter.ersetzen(e.text, r)  # {Spalte}/{BT-xx} (rc2), fehlender Wert = leer
-            _textblock(c, e, [Zeile(t) for t in text.splitlines()], bericht, kuerzen=True)
+            if e.schriftart and e.schriftart != (v.schriftart or ""):  # ab rc3 (S4): eigene Schrift je Textfeld
+                with _schriftsatz(schriften.satz_fuer(e.schriftart, v.schriften, v.basis)):
+                    _textblock(c, e, [Zeile(t) for t in text.splitlines()], bericht, kuerzen=True)
+            else:
+                _textblock(c, e, [Zeile(t) for t in text.splitlines()], bericht, kuerzen=True)
         elif e.art == "zahlung":
             _textblock(c, e, _zahlung(r, sprache), bericht, kuerzen=True)
         elif e.art == "hinweise":
@@ -652,6 +691,14 @@ def erzeugen(
     r: Rechnung, v: lay.Vorlage, sprache: str | None = None, bericht: list[str] | None = None
 ) -> bytes:
     _schriften()
+    satz = schriften.satz_fuer(v.schriftart, v.schriften, v.basis)
+    if bericht is not None:
+        bericht.extend(schrift_warnungen(v))
+    with _schriftsatz(satz):
+        return _erzeugen(r, v, sprache, bericht)
+
+
+def _erzeugen(r: Rechnung, v: lay.Vorlage, sprache, bericht) -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, invariant=1, pageCompression=1)
     c.setTitle(f"{titel(r)} {r.nummer}")
