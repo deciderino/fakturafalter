@@ -68,6 +68,7 @@ _SPALTEN: list[tuple[str, str, str | None, bool]] = [
     ("kunden_name_2", "Kundenbezeichnung 2", None, False),
     ("kunden_name_3", "Kundenbezeichnung 3", None, False),
     ("BT-50", "Straße", None, False),
+    ("hausnummer", "Hausnummer", None, False),  # ab rc3 (S3.4), optional
     ("BT-51", "Adresszusatz", None, False),
     ("BT-53", "PLZ", None, False),
     ("BT-52", "Ort", None, False),
@@ -77,6 +78,7 @@ _SPALTEN: list[tuple[str, str, str | None, bool]] = [
     ("BT-47", "Handelsregister", None, False),
     ("BT-70", "Liefername", None, False),
     ("BT-75", "Lieferstraße", None, False),
+    ("liefer_hausnummer", "Liefer-Hausnummer", None, False),  # ab rc3 (S3.4), optional
     ("BT-78", "Liefer-PLZ", None, False),
     ("BT-77", "Lieferort", None, False),
     ("BT-80", "Lieferland", None, False),

@@ -268,3 +268,78 @@ def test_s33_summenzeile_erkennung():
     assert werte.ist_summenzeile(["Summe", "", "2,85"]) and werte.ist_summenzeile(["Seite 2 von 3"])
     assert not werte.ist_summenzeile(["RE-1", "Gesamt", "2,85"], "RE-1")
     assert not werte.ist_summenzeile(["", "Gesamtpaket", "1"]) and not werte.ist_summenzeile(["", "Seite 1 von 2", "x"])
+
+
+# ------------------------------------------------------------------ S3.4 Hausnummer als eigene Spalte
+_K34 = KOPF.replace("Straße;", "Straße;Hausnummer;")
+
+
+def _a34(tmp_path, konfig, strasse, nr):
+    z = ZEILE.replace("Beispielweg 5;", f"{strasse};{nr};")
+    pfad = _schreiben(tmp_path, _K34 + "\n" + z + "\n")
+    fmt, zu, p = _assistent(pfad)
+    assert zu.get("hausnummer") == "Hausnummer"
+    (r,) = _lesen(pfad, p, konfig)
+    return r
+
+
+@pytest.mark.parametrize("strasse, nr, soll", [
+    ("Beispielweg", "5", "Beispielweg 5"),            # vor rc3: Hausnummer still verloren
+    ("Beispielweg 5", "5", "Beispielweg 5"),          # nie doppelt
+    ("Beispielweg 12a", "12 A", "Beispielweg 12a"),   # Groß/klein, Leerzeichen
+    ("Beispielweg 12-14", "12 - 14", "Beispielweg 12-14"),
+    ("Beispielweg 3/1", "3/1", "Beispielweg 3/1"),
+    ("Beispielweg", "", "Beispielweg"),               # leer: wie bisher
+    ("Straße des 17. Juni", "3", "Straße des 17. Juni 3"),
+])
+def test_s34_hausnummer(tmp_path, konfig, strasse, nr, soll):
+    r = _a34(tmp_path, konfig, strasse, nr)
+    assert r.kaeufer.anschrift.strasse == soll
+    assert not _texte(r, "pruefen") and not _texte(r, "fehler"), _texte(r)
+
+
+def test_s34_andere_nummer_in_der_strasse_pruefen(tmp_path, konfig):
+    r = _a34(tmp_path, konfig, "Beispielweg 7", "5")
+    assert r.kaeufer.anschrift.strasse == "Beispielweg 7"
+    assert any("Hausnummer" in t for t in _texte(r, "pruefen"))
+
+
+def test_s34_hausnummer_ohne_strasse_pruefen(tmp_path, konfig):
+    r = _a34(tmp_path, konfig, "", "5")
+    assert any("ohne Straße" in t for t in _texte(r, "pruefen"))
+
+
+def test_s34_ohne_spalte_wie_bisher(tmp_path, konfig):
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert "hausnummer" not in z
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.kaeufer.anschrift.strasse == "Beispielweg 5"
+
+
+def test_s34_lieferanschrift(tmp_path, konfig):
+    kopf = KOPF + ";Lieferstraße;Liefer-Hausnummer;Liefer-PLZ;Lieferort"
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + ";Lagerweg;9b;54321;Beispielstadt\n")
+    fmt, z, p = _assistent(pfad)
+    assert z.get("liefer_hausnummer") == "Liefer-Hausnummer"
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.lieferung.anschrift.strasse == "Lagerweg 9b"
+
+
+def test_s34_standardformat_hausnummer(tmp_path, konfig):
+    from fakturafalter import csv_standard
+
+    text = csv_standard.vorlage_minimal().decode("utf-8-sig")
+    kopf, *rest = text.splitlines()
+    spalten = kopf.split(";")
+    i = spalten.index("Straße")
+    zeilen = [z.split(";") for z in rest if z.strip()]
+    spalten.insert(i + 1, "Hausnummer")
+    for z in zeilen:
+        z[i] = "Beispielallee"
+        z.insert(i + 1, "99")
+    pfad = _schreiben(tmp_path, "\n".join(";".join(z) for z in [spalten, *zeilen]) + "\n", "std.csv")
+    rs = _lesen(pfad, csv_standard.profil(), konfig)
+    assert rs[0].kaeufer.anschrift.strasse == "Beispielallee 99"
+    assert "Hausnummer" in csv_standard.bekannte_spalten()
+    assert not [t for r in rs for t in _texte(r) if "unbekannt" in t.lower() and "Hausnummer" in t]

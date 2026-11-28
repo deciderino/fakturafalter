@@ -464,6 +464,7 @@ def rechnung_bauen(
         if a.land and not re.fullmatch(r"[A-Z]{2}", a.land):
             a.land = steuerfaelle.land_code(a.land) or a.land
     _plz_auffuellen(r)
+    _hausnummer_anhaengen(r, wert)
     la = r.lieferung.anschrift
     if la.land and not (r.lieferung.name or la.strasse or la.plz or la.ort or la.zusatz):
         # nur „Lieferland“ (BT-80) ohne Anschrift: gleiches Land wie der Käufer -> Käuferanschrift gilt (die
@@ -899,6 +900,38 @@ def _preis_stellen_anwenden(r: Rechnung, definition: dict) -> None:
     if ohne and not summen:
         r.hinweis("pruefen", "Preis gerundet, keine Gegenprüfung möglich: Die Quelle liefert weder den Positions"
                   f"betrag noch eine Netto- oder Bruttosumme (Position {', '.join(ohne)})", "BT-146")
+
+
+_NUMMER_AM_ENDE = re.compile(r"\d+\s*[a-z]?(?:\s*[-/]\s*\d+\s*[a-z]?)?\.?$", re.IGNORECASE)
+
+
+def _kompakt(t: str) -> str:
+    return re.sub(r"[\s.]", "", t).casefold()
+
+
+def _hausnummer_anhaengen(r: Rechnung, wert) -> None:
+    """Ab rc3 (S3.4): Hausnummer aus eigener Spalte an die Straße hängen (BT-50/BT-75) – nie doppelt.
+    Steht dieselbe Nummer schon am Ende der Straße („Musterweg 12a“), bleibt alles; steht dort eine andere,
+    wird nichts angehängt und „prüfen“ gemeldet."""
+    for feld, a, bt in (("hausnummer", r.kaeufer.anschrift, "BT-50"), ("liefer_hausnummer", r.lieferung.anschrift, "BT-75")):
+        nr = str(wert(feld) or "").strip()
+        if not nr:
+            continue
+        strasse = (a.strasse or "").strip()
+        if not strasse:
+            r.hinweis("pruefen", f"Hausnummer „{nr}“ ohne Straße – nicht übernommen", bt)
+            continue
+        m = _NUMMER_AM_ENDE.search(strasse)
+        if m and _kompakt(m.group(0)) == _kompakt(nr):
+            continue  # steht schon da
+        if m and strasse[: m.start()].strip():
+            r.hinweis(
+                "pruefen",
+                f"Straße „{strasse}“ hat schon eine Hausnummer, Spalte Hausnummer sagt „{nr}“ – nicht angehängt",
+                bt,
+            )
+            continue
+        a.strasse = f"{strasse} {nr}"
 
 
 def _plz_auffuellen(r: Rechnung) -> None:

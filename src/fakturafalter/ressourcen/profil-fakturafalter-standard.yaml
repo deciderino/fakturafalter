@@ -102,6 +102,9 @@ felder:
     BT-50:
       spalte: Straße
       optional: true
+    hausnummer:
+      spalte: Hausnummer
+      optional: true
     BT-51:
       spalte: Adresszusatz
       optional: true
@@ -128,6 +131,9 @@ felder:
       optional: true
     BT-75:
       spalte: Lieferstraße
+      optional: true
+    liefer_hausnummer:
+      spalte: Liefer-Hausnummer
       optional: true
     BT-78:
       spalte: Liefer-PLZ

@@ -29,6 +29,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("kunden_name_2", "Kundenname (Zeile 2)", "kopf", "text", False),
     ("kunden_name_3", "Kundenname (Zeile 3)", "kopf", "text", False),
     ("BT-50", "Kunde – Straße", "kopf", "text", False),
+    ("hausnummer", "Kunde – Hausnummer", "kopf", "text", False),  # ab rc3 (S3.4): wird an die Straße gehängt
     ("BT-51", "Kunde – Adresszusatz", "kopf", "text", False),
     ("BT-53", "Kunde – PLZ", "kopf", "text", False),
     ("BT-52", "Kunde – Ort", "kopf", "text", False),
@@ -98,6 +99,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-19", "Buchungsreferenz des Kunden (Kostenstelle)", "kopf", "text", False),
     ("BT-70", "Lieferanschrift – Name", "kopf", "text", False),
     ("BT-75", "Lieferanschrift – Straße", "kopf", "text", False),
+    ("liefer_hausnummer", "Lieferanschrift – Hausnummer", "kopf", "text", False),  # ab rc3 (S3.4)
     ("BT-78", "Lieferanschrift – PLZ", "kopf", "text", False),
     ("BT-77", "Lieferanschrift – Ort", "kopf", "text", False),
     ("BT-80", "Lieferanschrift – Land", "kopf", "text", False),
@@ -167,7 +169,7 @@ _FELD_GRUPPE_IDS = {
         "kursdatum", "BT-25", "BT-26", "BT-22", "steuerhinweis",
     ),
     "kunde": (
-        "kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "BT-51",
+        "kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "hausnummer", "BT-51",
         "BT-53", "BT-52", "BT-55", "BT-48", "BT-49", "BT-47",
     ),
     "summen": ("BT-109", "BT-110", "BT-112", "BT-115", "BT-113", "BT-111"),
@@ -178,7 +180,7 @@ _FELD_GRUPPE_IDS = {
         "skonto_basisbetrag", "skonto_satz_2", "skonto_tage_2", "skonto_basisbetrag_2",
         "BT-89", "BT-91", "BT-90", "BT-83", "BT-59",
     ),
-    "lieferung": ("BT-70", "BT-75", "BT-78", "BT-77", "BT-80", "BT-16", "BT-15"),
+    "lieferung": ("BT-70", "BT-75", "liefer_hausnummer", "BT-78", "BT-77", "BT-80", "BT-16", "BT-15"),
     "referenz": ("BT-13", "BT-14", "BT-11", "BT-12", "BT-17", "BT-18", "BT-19", "BT-10", "BT-124"),
 }
 FELD_GRUPPE = {fid: g for g, ids in _FELD_GRUPPE_IDS.items() for fid in ids}
@@ -307,6 +309,8 @@ FELD_TOOLTIP.update(
         "BT-19": "Kostenstelle oder Buchungskonto des Kunden.",
         "BT-70": "Name der Lieferanschrift, wenn sie von der Rechnungsanschrift abweicht.",
         "BT-75": "Straße der Lieferanschrift.",
+        "hausnummer": "Nur wenn die Hausnummer eine eigene Spalte hat. Wird an die Straße gehängt.",
+        "liefer_hausnummer": "Nur wenn die Hausnummer eine eigene Spalte hat. Wird an die Lieferstraße gehängt.",
         "BT-78": "Postleitzahl der Lieferanschrift.",
         "BT-77": "Ort der Lieferanschrift.",
         "BT-80": "Land der Lieferanschrift, z. B. DE.",
@@ -443,6 +447,8 @@ FELD_STANDARD: dict[str, tuple[str, ...]] = {
     "kundennummer": ("BT-46",),
     "kunden_name_2": ("BT-44",),
     "kunden_name_3": ("BT-44",),
+    "hausnummer": ("BT-50",),
+    "liefer_hausnummer": ("BT-75",),
     "gesamtpreis_position": ("BT-131",),
     "ust_position": (),  # USt je Zeile: im Standard kein eigenes Feld (BT-117 gilt je Steuersatz)
     "steuerblock_satz": ("BT-119",),
@@ -469,6 +475,8 @@ FELD_STANDARD: dict[str, tuple[str, ...]] = {
 _STANDARD_ZUSATZ = {
     "kunden_name_2": ("Teil von", "part of"),
     "kunden_name_3": ("Teil von", "part of"),
+    "hausnummer": ("Teil von", "part of"),
+    "liefer_hausnummer": ("Teil von", "part of"),
     "skonto_satz": ("als Skonto-Angabe in", "as discount entry in"),
     "skonto_tage": ("als Skonto-Angabe in", "as discount entry in"),
     "skonto_basisbetrag": ("als Skonto-Angabe in", "as discount entry in"),
@@ -597,7 +605,7 @@ def anzeige_feld(fid: str, mit_bt: bool = False) -> str:
 
 # Suche: „Käufer“/„Buyer“ finden alle Kundenfelder, „Verkäufer“/„Seller“ die Felder des Verkäufers (rc2)
 _KUNDE_KAEUFER = {
-    fid: "käuferbuyer" for fid in ("kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "BT-51",
+    fid: "käuferbuyer" for fid in ("kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "hausnummer", "BT-51",
                                    "BT-53", "BT-52", "BT-55", "BT-48", "BT-49", "BT-47", "BT-10", "BT-19")
 }
 _KUNDE_KAEUFER.update({fid: "verkäuferseller" for fid in ("BT-155", "BT-59")})
@@ -616,6 +624,7 @@ _SYNONYME = {
     "kunden_name_2": "kundenbezeichnung2 kundename2 kunde2 name2 firma2",
     "kunden_name_3": "kundenbezeichnung3 kundename3 kunde3 name3 firma3",
     "BT-50": "strasse straße street anschrift adresse",
+    "hausnummer": "hausnummer hausnr hnr housenumber",
     "BT-51": "adresszusatz zusatz adresszeile2",
     "BT-53": "plz postleitzahl zip postcode",
     "BT-52": "ort stadt city",
@@ -683,6 +692,7 @@ _SYNONYME = {
     "BT-19": "kostenstelle buchungsreferenz",
     "BT-70": "liefername lieferempfaenger lieferempfänger",
     "BT-75": "lieferstrasse lieferstraße",
+    "liefer_hausnummer": "lieferhausnummer lieferhausnr",
     "BT-78": "lieferplz",
     "BT-77": "lieferort",
     "BT-80": "lieferland",
