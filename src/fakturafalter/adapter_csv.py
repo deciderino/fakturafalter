@@ -340,6 +340,14 @@ def _csv(text: str, profil: dict, pfad: Path):
     w = (felder.get("kopf") or {}).get("BT-5") or {}
     if isinstance(w, dict) and w.get("spalte") and w["spalte"] not in gleich:
         gleich.append(w["spalte"])
+    # Eine Spalte, die auch ein Positionsfeld füllt (z. B. Leistungsdatum als BT-134 je Position), darf je Zeile
+    # verschieden sein – gleich bleiben müssen nur reine Kopfspalten (rc3, A6-Nachtrag)
+    pos_spalten = {
+        str(d.get("spalte")).strip()
+        for d in (felder.get("position") or {}).values()
+        if isinstance(d, dict) and d.get("spalte")
+    }
+    gleich = [f for f in gleich if str(f).strip() not in pos_spalten]
 
     for i, werte in enumerate(daten):
         zeile = start + i

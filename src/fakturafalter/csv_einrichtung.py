@@ -933,6 +933,19 @@ def spalten_vorschlagen(
     # „Artikel“ allein ist meist die Bezeichnung; nur Artikelnummer, wenn es schon eine Bezeichnung gibt
     if "BT-153" not in aus and _norm(aus.get("BT-155") or "") == "artikel":
         aus["BT-153"] = aus.pop("BT-155")
+    # ab rc3 (A6-Nachtrag): Leistungsdatum, das innerhalb einer Rechnung je Zeile wechselt, ist das Datum der
+    # Position (BT-134), nicht das der Rechnung – sonst ginge jede solche Rechnung auf „prüfen“
+    sp, nr = aus.get("BT-72"), {**fest, **aus}.get("BT-1")
+    if sp and nr and zeilen and "BT-134" not in aus and "BT-134" not in fest:
+        i, j = kopf.index(sp), kopf.index(nr)
+        je_rechnung: dict[str, set[str]] = {}
+        for z in zeilen:
+            if i < len(z) and j < len(z) and z[j].strip():
+                je_rechnung.setdefault(z[j].strip(), set()).add(z[i].strip())
+        if any(len(w) > 1 for w in je_rechnung.values()):
+            aus["BT-134"] = aus.pop("BT-72")
+            if unsicher is not None:
+                unsicher.add(sp)
     # ab rc3 (A5): „Umsatzsteuer“/„MwSt“ mit Werten wie 2,85 ist der Steuerbetrag der Zeile, nicht der Satz
     if zeilen and "ust_position" not in aus and "ust_position" not in fest:
         belegt = set(aus.values()) | set(fest.values())
@@ -1213,6 +1226,7 @@ def profil_bauen(
     eh: dict = {w: c for w, c in einheiten.items() if c}
     eh["unbekannt"] = "allgemein"
     gleich = [zuordnung[f] for f in KOPF_GLEICH if zuordnung.get(f)]
+    gleich = [sp for sp in gleich if sp not in {zuordnung[f] for f in pos if zuordnung.get(f)}]
     p = {
         "profil": name,
         "version": 2,

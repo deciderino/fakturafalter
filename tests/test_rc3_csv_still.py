@@ -368,10 +368,49 @@ def test_a6_zwei_rechnungen_mit_verschiedenen_waehrungen_ok(tmp_path, konfig):
     assert len(rs) == 2 and not [t for r in rs for t in _texte(r) if "weicht" in t]
 
 
-def test_a6_leistungsdatum_weicht_ab_pruefen(tmp_path, konfig):
-    z2 = ZEILE.replace("01.10.2026", "15.10.2026")
-    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + z2 + "\n")
+def _a6_leistung_je_position(tmp_path):
+    z2 = ZEILE.replace("01.10.2026", "15.09.2026").replace("Schraube M6", "Mutter M6")
+    return _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + z2 + "\n")
+
+
+def test_a6_leistungsdatum_je_position_ist_erlaubt(tmp_path, konfig):
+    # Leistungsdatum wechselt je Zeile: Datum der Position (BT-134), kein „prüfen“
+    pfad = _a6_leistung_je_position(tmp_path)
+    unsicher: set[str] = set()
+    fmt = ce.format_erkennen(pfad)
+    z = ce.spalten_vorschlagen(fmt.kopf, fmt.zeilen, unsicher=unsicher)
+    assert z.get("BT-134") == "Leistungsdatum" and "BT-72" not in z and "Leistungsdatum" in unsicher
     fmt, z, p = _assistent(pfad)
+    assert "Leistungsdatum" not in p["aufbau"]["kopf_muss_gleich_sein"]
+    (r,) = _lesen(pfad, p, konfig)
+    assert not [t for t in _texte(r) if "weicht" in t], _texte(r)
+    assert [x.leistung_von.isoformat() for x in r.positionen] == ["2026-10-01", "2026-09-15"]
+
+
+def test_a6_gleiches_leistungsdatum_bleibt_kopf():
+    z = ce.spalten_vorschlagen(KOPF.split(";"), [ZEILE.split(";"), ZEILE.split(";")])
+    assert z.get("BT-72") == "Leistungsdatum" and "BT-134" not in z
+
+
+def test_a6_spalte_in_kopf_und_position_darf_wechseln(tmp_path, konfig):
+    # Handprofil: dieselbe Spalte füllt BT-72 und BT-134 – je Zeile verschieden ist erlaubt
+    pfad = _a6_leistung_je_position(tmp_path)
+    fmt, z, p = _assistent(pfad)
+    p["felder"]["kopf"]["BT-72"] = {"spalte": "Leistungsdatum", "typ": "datum"}
+    p["aufbau"]["kopf_muss_gleich_sein"].append("Leistungsdatum")
+    (r,) = _lesen(pfad, p, konfig)
+    assert not [t for t in _texte(r) if "weicht" in t], _texte(r)
+
+
+def test_a6_reines_kopf_leistungsdatum_weicht_ab_pruefen(tmp_path, konfig):
+    # nur als Kopffeld zugeordnet (BT-72) und je Zeile verschieden: nicht still den ersten Wert nehmen
+    pfad = _a6_leistung_je_position(tmp_path)
+    fmt = ce.format_erkennen(pfad)
+    z = ce.spalten_vorschlagen(fmt.kopf, fmt.zeilen)
+    z["BT-72"] = z.pop("BT-134")
+    st = ce.steuer_vorschlag(ce.spalte(fmt, z["steuer"]))
+    eh = ce.einheiten_vorschlag(ce.spalte(fmt, z["BT-130"]))
+    p = ce.profil_bauen("t", pfad, fmt, z, st, eh)
     (r,) = _lesen(pfad, p, konfig)
     assert any("Leistungsdatum" in t for t in _texte(r, "pruefen")), _texte(r)
 
