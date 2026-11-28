@@ -173,12 +173,36 @@ def dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
         return raw.decode("cp1252"), "cp1252"
 
 
-def trennzeichen_erkennen(text: str) -> str:
-    erste = text.splitlines()[0] if text else ""
+def _trennzeichen_erste_zeile(erste: str) -> str:
     try:
         return csv.Sniffer().sniff(erste, delimiters=";,\t|").delimiter
     except csv.Error:
         return max(";,\t|", key=erste.count)
+
+
+def trennzeichen_erkennen(text: str) -> str:
+    """Trennzeichen der Datei. Ab rc3 (A10) zählen die ersten 20 Zeilen: Gewinner ist das Zeichen, mit dem die
+    meisten Zeilen gleich viele Spalten (mindestens zwei) haben – „Kunde, Name“ im Kopf einer Semikolon-Datei
+    macht sie nicht mehr zur Komma-Datei. Bei Gleichstand zählt die größere Spaltenzahl, dann die erste Zeile."""
+    zeilen = [z for z in (text or "").splitlines() if z.strip()][:20]
+    erste_wahl = _trennzeichen_erste_zeile(zeilen[0] if zeilen else "")
+    if len(zeilen) < 2:
+        return erste_wahl
+    wertung: dict[str, tuple[float, int]] = {}
+    for t in ";,\t|":
+        try:
+            anzahl = [len(r) for r in csv.reader(zeilen, delimiter=t)]
+        except csv.Error:
+            continue
+        haeufig, wie_oft = max(((n, anzahl.count(n)) for n in set(anzahl)), key=lambda x: (x[1], x[0]))
+        if haeufig >= 2:
+            wertung[t] = (wie_oft / len(anzahl), haeufig)
+    if not wertung:
+        return erste_wahl
+    beste = max(wertung, key=lambda t: wertung[t])
+    if erste_wahl in wertung and wertung[erste_wahl] >= wertung[beste]:
+        return erste_wahl
+    return beste
 
 
 def eindeutige_namen(namen: list[str]) -> list[str]:

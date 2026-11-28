@@ -509,3 +509,28 @@ def test_a9_waehrung_passt_zur_spalte(tmp_path, konfig):
     (r,) = _lesen(pfad, p, konfig)
     assert not [t for t in _texte(r, "pruefen") if "CHF" in t], _texte(r)
     assert r.positionen[0].einzelpreis == D("1.50")
+
+
+# ------------------------------------------------------------------ A10 Trennzeichen über mehrere Zeilen
+def test_a10_komma_im_kopf_einer_semikolon_datei(tmp_path, konfig):
+    # vor rc3: nur die erste Zeile zählte -> „Kunde, Name“ machte die Datei zur Komma-Datei, Spalten zerfielen
+    kopf = KOPF.replace("Kundenname", "Kunde, Name").replace("Straße", "Straße, Hausnr.")
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + "\n" + ZEILE.replace("Schraube M6", "Mutter M6") + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert fmt.trennzeichen == ";" and "Kunde, Name" in fmt.kopf
+    assert z["BT-44"] == "Kunde, Name"
+    (r,) = _lesen(pfad, p, konfig)
+    assert len(r.positionen) == 2 and not _texte(r, "fehler"), _texte(r)
+
+
+@pytest.mark.parametrize("text, t", [
+    ("A,B,C\n1,x; y,3\n4,5,6\n", ","),          # Semikolon im Text einer Komma-Datei
+    ("A;B;C\n1;2,5;3\n4;5,5;6\n", ";"),         # Dezimalkomma
+    ('A,B,C\n1,"x;y;z",3\n', ","),              # Semikolons in Anführungszeichen
+    ("A\tB\tC\n1\t2\t3\n", "\t"),
+    ("A|B\n1|2\n", "|"),
+    ("Rechnungsnummer\nRE-1\n", ";"),           # eine Spalte: wie bisher
+    ("", ";"),
+])
+def test_a10_trennzeichen(text, t):
+    assert werte.trennzeichen_erkennen(text) == t
