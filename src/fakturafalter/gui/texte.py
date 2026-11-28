@@ -1109,6 +1109,35 @@ _ASSISTENT = {
     "Erst im Layout eine andere Schrift wählen.": "First choose another font in the layout.",
     "Schrift löschen.": "Delete font.",
     "Schrift entfernt": "Font removed",
+    # Meldungen aus schriften.py (Vorlagen, siehe schriften.MELDUNGEN)
+    "Bitte eine einzelne TTF- oder OTF-Datei verwenden (keine Schriftsammlung, keine Web-Schrift).": (
+        "Please use a single TTF or OTF file (no font collection, no web font)."
+    ),
+    "Die Schrift „{familie}“ darf laut Hersteller nicht in PDF-Dateien eingebettet werden. Eine E-Rechnung "
+    "(PDF/A-3) muss alle Schriften enthalten. Bitte eine andere Schrift wählen.": (
+        "According to its maker, the font “{familie}” must not be embedded in PDF files. An e-invoice (PDF/A-3) "
+        "must contain all fonts. Please choose another font."
+    ),
+    "„{datei}“ ist keine lesbare Schrift ({art}).": "“{datei}” is not a readable font ({art}).",
+    "Die Schrift lässt sich nicht für PDF verwenden ({grund}).": "The font cannot be used for PDF ({grund}).",
+    "Variable Schrift: Normal wurde daraus erzeugt (Gewicht {gewicht}).": (
+        "Variable font: regular was created from it (weight {gewicht})."
+    ),
+    "Variable Schrift: Fett wurde daraus erzeugt (Gewicht {gewicht}).": (
+        "Variable font: bold was created from it (weight {gewicht})."
+    ),
+    "Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting).": "The font was converted (OTF → TTF, without hinting).",
+    "In der Schrift „{familie}“ fehlen Zeichen, die eine Rechnung braucht: {zeichen}": (
+        "The font “{familie}” lacks characters an invoice needs: {zeichen}"
+    ),
+    "Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet.": (
+        "Without a bold file, the regular font is also used for bold text."
+    ),
+    "PDF/A-Probe nicht gelaufen (Prüfwerkzeuge fehlen).": "PDF/A test not run (validation tools missing).",
+    "Mit dieser Schrift entsteht keine gültige PDF/A-3-Datei: {gruende}": (
+        "This font does not give a valid PDF/A-3 file: {gruende}"
+    ),
+    "Die eigene Schrift „{familie}“ wurde ersetzt.": "Your font “{familie}” was replaced.",
     "Kunde – Adresszusatz": "Customer – address line 2",
     "Kunde – PLZ": "Customer – postcode",
     "Kunde – Ort": "Customer – city",

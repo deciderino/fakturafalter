@@ -1654,7 +1654,7 @@ class LayoutEditor(QDialog):
         try:
             erg = schriften.hinzufuegen(normal, self.basis, fett=fett)
         except schriften.SchriftFehler as ex:
-            self.toast("fehler", _("Schrift nicht übernommen"), str(ex))
+            self.toast("fehler", _("Schrift nicht übernommen"), meldung_text(ex.meldung))
             return None
         except Exception as ex:  # noqa: BLE001 – Editor bleibt offen
             log.exception("Schrift hinzufügen fehlgeschlagen")
@@ -1664,7 +1664,9 @@ class LayoutEditor(QDialog):
             QApplication.restoreOverrideCursor()
         self.vorlage.schriften[erg.familie] = erg.eintrag
         log.info("Eigene Schrift „%s“ übernommen: %s", erg.familie, "; ".join(erg.hinweise))
-        self.toast("ok", _("Schrift „{name}“ übernommen").format(name=erg.familie), " ".join(erg.hinweise))
+        self.toast(
+            "ok", _("Schrift „{name}“ übernommen").format(name=erg.familie), " ".join(map(meldung_text, erg.hinweise))
+        )
         self.geaendert()
         return erg.familie
 
@@ -1681,6 +1683,12 @@ class LayoutEditor(QDialog):
 
     def ergebnis(self) -> dict | None:
         return self.vorlage.als_dict() if self.eigen else None
+
+
+def meldung_text(m) -> str:
+    """Meldung aus ``schriften`` in der Sprache der Oberfläche (ab rc3)."""
+    vorlage = getattr(m, "vorlage", None)
+    return _(vorlage).format(**m.werte) if vorlage else str(m)
 
 
 def _normal_und_fett(dateien: list[Path]) -> tuple[Path, Path | None]:

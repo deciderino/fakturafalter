@@ -118,3 +118,29 @@ def test_s44_einstellungen_eigene_schriften(fenster, qapp, tmp_path):  # noqa: F
     d.reject()
     d.deleteLater()
     qapp.processEvents()
+
+
+# ------------------------------------------------------------------ Nachtrag: Meldungen auf Englisch
+def test_s4a_meldungen_uebersetzt():
+    import re
+
+    for m in schriften.MELDUNGEN:
+        assert m in texte.EN, m
+        assert set(re.findall(r"\{(\w+)\}", m)) == set(re.findall(r"\{(\w+)\}", texte.EN[m]))
+
+
+def test_s4a_ablehnung_englisch(editor, qapp, tmp_path, monkeypatch):
+    w = editor
+    gesehen = []
+    monkeypatch.setattr(w, "toast", lambda art, titel, detail="": gesehen.append((art, titel, detail)))
+    texte.sprache_setzen("en")
+    try:
+        assert w.schrift_hinzufuegen([bauen(tmp_path / "g.ttf", familie="Sperr Sans", fstype=2)]) is None
+        assert w.schrift_hinzufuegen([bauen(tmp_path / "o.ttf", ohne="€ß")]) is None
+        assert w.schrift_hinzufuegen([bauen(tmp_path / "v.ttf", variabel=True)]) == "Probe Grotesk"
+    finally:
+        texte.sprache_setzen("de")
+    assert gesehen[0][1] == "Font not added" and "must not be embedded" in gesehen[0][2] and "Sperr Sans" in gesehen[0][2]
+    assert "lacks characters an invoice needs: € ß" in gesehen[1][2]
+    assert "Variable font: regular was created from it (weight 400)." in gesehen[2][2]
+    assert "Variable font: bold" in gesehen[2][2] and "Variable Schrift" not in gesehen[2][2]

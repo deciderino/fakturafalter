@@ -148,10 +148,39 @@ GESPERRT = (
     "Die Schrift „{familie}“ darf laut Hersteller nicht in PDF-Dateien eingebettet werden. Eine E-Rechnung "
     "(PDF/A-3) muss alle Schriften enthalten. Bitte eine andere Schrift wählen."
 )
+KEINE_SCHRIFT = "„{datei}“ ist keine lesbare Schrift ({art})."
+NICHT_PDF = "Die Schrift lässt sich nicht für PDF verwenden ({grund})."
+VARIABEL_NORMAL = "Variable Schrift: Normal wurde daraus erzeugt (Gewicht {gewicht})."
+VARIABEL_FETT = "Variable Schrift: Fett wurde daraus erzeugt (Gewicht {gewicht})."
+UMGEWANDELT = "Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting)."
+ZEICHEN_FEHLEN = "In der Schrift „{familie}“ fehlen Zeichen, die eine Rechnung braucht: {zeichen}"
+OHNE_FETT = "Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet."
+OHNE_PROBE = "PDF/A-Probe nicht gelaufen (Prüfwerkzeuge fehlen)."
+KEIN_PDFA = "Mit dieser Schrift entsteht keine gültige PDF/A-3-Datei: {gruende}"
+ERSETZT = "Die eigene Schrift „{familie}“ wurde ersetzt."
+# Für die Übersetzung der Oberfläche (gui/texte.py)
+MELDUNGEN = (NUR_STATISCH, GESPERRT, KEINE_SCHRIFT, NICHT_PDF, VARIABEL_NORMAL, VARIABEL_FETT, UMGEWANDELT,
+             ZEICHEN_FEHLEN, OHNE_FETT, OHNE_PROBE, KEIN_PDFA, ERSETZT)
+
+
+class Meldung(str):
+    """Deutscher Text mit Vorlage und Werten, damit die Oberfläche ihn übersetzen kann (ab rc3)."""
+
+    vorlage: str
+    werte: dict
+
+    def __new__(cls, vorlage: str, **werte):
+        m = super().__new__(cls, vorlage.format(**werte))
+        m.vorlage, m.werte = vorlage, werte
+        return m
 
 
 class SchriftFehler(ValueError):
-    """Schrift kann nicht übernommen werden (Text für die Oberfläche)."""
+    """Schrift kann nicht übernommen werden. ``meldung`` lässt sich übersetzen."""
+
+    def __init__(self, vorlage: str, **werte):
+        self.meldung = Meldung(vorlage, **werte)
+        super().__init__(str(self.meldung))
 
 
 @dataclass
@@ -177,7 +206,7 @@ def _laden(pfad: Path):
         tt.getGlyphOrder()
         tt["cmap"], tt["head"], tt["hmtx"]
     except Exception as e:  # noqa: BLE001
-        raise SchriftFehler(f"„{Path(pfad).name}“ ist keine lesbare Schrift ({type(e).__name__}).") from None
+        raise SchriftFehler(KEINE_SCHRIFT, datei=Path(pfad).name, art=type(e).__name__) from None
     return tt
 
 
@@ -284,7 +313,7 @@ def _reportlab_probe(pfad: Path) -> None:
     try:
         RLFont("FF-Probe", str(pfad))
     except Exception as e:  # noqa: BLE001
-        raise SchriftFehler(f"Die Schrift lässt sich nicht für PDF verwenden ({e}).") from None
+        raise SchriftFehler(NICHT_PDF, grund=str(e)) from None
 
 
 def _vorbereiten(pfad: Path, gewicht: int, hinweise: list, familie: str | None = None):
@@ -292,20 +321,20 @@ def _vorbereiten(pfad: Path, gewicht: int, hinweise: list, familie: str | None =
     tt = _laden(pfad)
     fam = familie or familienname(tt) or Path(pfad).stem
     if gesperrt(tt):
-        raise SchriftFehler(GESPERRT.format(familie=fam))
+        raise SchriftFehler(GESPERRT, familie=fam)
     if "fvar" in tt:
         tt, w = _instanz(tt, gewicht)
-        hinweise.append(f"Variable Schrift: „{'Fett' if gewicht >= 600 else 'Normal'}“ wurde daraus erzeugt"
-                        + (f" (Gewicht {w:g})." if w is not None else "."))
+        hinweise.append(Meldung(VARIABEL_FETT if gewicht >= 600 else VARIABEL_NORMAL,
+                                gewicht=f"{w:g}" if w is not None else "–"))
     if "CFF " in tt or "CFF2" in tt:
         cff_zu_ttf(tt)
-        if "Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting)." not in hinweise:
-            hinweise.append("Die Schrift wurde umgewandelt (OTF → TTF, ohne Hinting).")
+        if UMGEWANDELT not in hinweise:
+            hinweise.append(Meldung(UMGEWANDELT))
     if "glyf" not in tt:
         raise SchriftFehler(NUR_STATISCH)
     fehlt = _fehlende_zeichen(tt)
     if fehlt:
-        raise SchriftFehler(f"In der Schrift „{fam}“ fehlen Zeichen, die eine Rechnung braucht: {' '.join(fehlt)}")
+        raise SchriftFehler(ZEICHEN_FEHLEN, familie=fam, zeichen=" ".join(fehlt))
     return tt, fam
 
 
@@ -345,7 +374,7 @@ def hinzufuegen(normal: Path, basis: Path, fett: Path | None = None, probe: bool
         tt_f, _ = _vorbereiten(Path(normal), 700, hinweise, familie)
     else:
         tt_f = None
-        hinweise.append("Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet.")
+        hinweise.append(Meldung(OHNE_FETT))
     with tempfile.TemporaryDirectory() as tmp:
         teile = {"normal": tt_n, "fett": tt_f}
         probe_dir = Path(tmp)
@@ -359,9 +388,9 @@ def hinzufuegen(normal: Path, basis: Path, fett: Path | None = None, probe: bool
         if probe:
             fehler = pdfa_probe(familie, eintrag_probe, probe_dir)
             if fehler is None:
-                hinweise.append("PDF/A-Probe nicht gelaufen (Prüfwerkzeuge fehlen).")
+                hinweise.append(Meldung(OHNE_PROBE))
             elif fehler:
-                raise SchriftFehler("Mit dieser Schrift entsteht keine gültige PDF/A-3-Datei: " + "; ".join(fehler[:3]))
+                raise SchriftFehler(KEIN_PDFA, gruende="; ".join(fehler[:3]))
     eintrag = {}
     for teil, tt in (("normal", tt_n), ("fett", tt_f)):
         if tt is None:
@@ -370,7 +399,7 @@ def hinzufuegen(normal: Path, basis: Path, fett: Path | None = None, probe: bool
         eintrag[teil], eintrag[f"{teil}_sha256"] = rel, h
     index = index_laden(basis)
     if familie in index:
-        hinweise.append(f"Die eigene Schrift „{familie}“ wurde ersetzt.")
+        hinweise.append(Meldung(ERSETZT, familie=familie))
     index[familie] = eintrag
     index_speichern(basis, index)
     return Ergebnis(familie, eintrag, hinweise)
