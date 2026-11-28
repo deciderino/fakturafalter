@@ -873,6 +873,14 @@ def _sieht_nach_nummer_aus(werte: list[str]) -> bool:
     )
 
 
+# Kopfwerte, die in allen Zeilen einer Rechnung gleich sein müssen; sonst „prüfen“ (ab rc3, A6: wie das
+# Standardformat – vorher nur Datum und Kunde, eine zweite Währung fiel still weg)
+KOPF_GLEICH = (
+    "BT-2", "BT-72", "kundennummer", "BT-44", "belegart", "BT-5", "kurs", "BT-73", "BT-74", "BT-13", "BT-10",
+    "BT-25", "BT-26", "BT-109", "BT-110", "BT-112", "BT-115",
+)
+
+
 def spalten_vorschlagen(
     kopf: list[str],
     zeilen: list[list[str]] | None = None,
@@ -1193,7 +1201,7 @@ def profil_bauen(
     st["unbekannt"] = "satz" if steuer_ist_satz(list(steuer)) else "pruefen"
     eh: dict = {w: c for w, c in einheiten.items() if c}
     eh["unbekannt"] = "allgemein"
-    gleich = [zuordnung[f] for f in ("BT-2", "BT-44", "kundennummer") if zuordnung.get(f)]
+    gleich = [zuordnung[f] for f in KOPF_GLEICH if zuordnung.get(f)]
     p = {
         "profil": name,
         "version": 2,

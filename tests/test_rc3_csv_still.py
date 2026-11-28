@@ -325,3 +325,52 @@ def test_a5_ende_zu_ende_mit_ungewohnten_namen(tmp_path, konfig):
     (r,) = _lesen(pfad, p, konfig)
     assert r.kaeufer.name == "Beispiel Handel GmbH" and r.positionen[0].bezeichnung == "Schraube M6"
     assert not _texte(r, "fehler"), _texte(r)
+
+
+# ------------------------------------------------------------------ A6 zweite Währung in einer Rechnung
+_K6 = KOPF + ";Währung"
+
+
+def _a6_datei(tmp_path, w1="EUR", w2="USD"):
+    z2 = ZEILE.replace("Schraube M6", "Mutter M6")
+    return _schreiben(tmp_path, _K6 + "\n" + ZEILE + ";" + w1 + "\n" + z2 + ";" + w2 + "\n")
+
+
+def test_a6_andere_waehrung_in_derselben_rechnung_pruefen(tmp_path, konfig):
+    # vor rc3: zweite Zeile mit USD still als EUR gerechnet
+    pfad = _a6_datei(tmp_path)
+    fmt, z, p = _assistent(pfad)
+    assert "Währung" in p["aufbau"]["kopf_muss_gleich_sein"]
+    (r,) = _lesen(pfad, p, konfig)
+    assert any("Währung" in t and "„USD“ statt „EUR“" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+def test_a6_gleiche_waehrung_kein_hinweis(tmp_path, konfig):
+    pfad = _a6_datei(tmp_path, "EUR", "EUR")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert not [t for t in _texte(r) if "weicht" in t]
+
+
+def test_a6_altes_profil_ohne_eintrag_prueft_waehrung(tmp_path, konfig):
+    pfad = _a6_datei(tmp_path)
+    fmt, z, p = _assistent(pfad)
+    p["aufbau"]["kopf_muss_gleich_sein"] = ["Rechnungsdatum", "Kundenname"]  # wie vor rc3 gespeichert
+    (r,) = _lesen(pfad, p, konfig)
+    assert any("Währung" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+def test_a6_zwei_rechnungen_mit_verschiedenen_waehrungen_ok(tmp_path, konfig):
+    z2 = ZEILE.replace("RE-2026-8001", "RE-2026-8002")
+    pfad = _schreiben(tmp_path, _K6 + "\n" + ZEILE + ";EUR\n" + z2 + ";USD\n")
+    fmt, z, p = _assistent(pfad)
+    rs = _lesen(pfad, p, konfig)
+    assert len(rs) == 2 and not [t for r in rs for t in _texte(r) if "weicht" in t]
+
+
+def test_a6_leistungsdatum_weicht_ab_pruefen(tmp_path, konfig):
+    z2 = ZEILE.replace("01.10.2026", "15.10.2026")
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + z2 + "\n")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert any("Leistungsdatum" in t for t in _texte(r, "pruefen")), _texte(r)

@@ -315,6 +315,11 @@ def _csv(text: str, profil: dict, pfad: Path):
     from . import csv_bloecke
 
     tz = csv_bloecke.textzeile_konfig(profil)
+    # ab rc3 (A6): Die Währung muss je Rechnung gleich sein – auch bei älteren Profilen ohne diesen Eintrag
+    gleich = list(aufbau.get("kopf_muss_gleich_sein", []))
+    w = (felder.get("kopf") or {}).get("BT-5") or {}
+    if isinstance(w, dict) and w.get("spalte") and w["spalte"] not in gleich:
+        gleich.append(w["spalte"])
 
     for i, werte in enumerate(daten):
         zeile = start + i
@@ -367,14 +372,16 @@ def _csv(text: str, profil: dict, pfad: Path):
             if g[0] is None:
                 g[0] = k
             else:
-                for f in aufbau.get("kopf_muss_gleich_sein", []):
-                    if row.get(f) != g[0].get("_roh_" + f, (row.get(f),))[0]:
+                for f in gleich:
+                    erster = g[0].get("_roh_" + f, (row.get(f),))[0]
+                    if row.get(f) != erster:
                         g[2].append(
                             Pruefen(
-                                f"Zeile {zeile}: Kopfwert „{f}“ weicht innerhalb der Rechnung ab"
+                                f"Zeile {zeile}: Kopfwert „{f}“ weicht innerhalb der Rechnung ab "
+                                f"(„{row.get(f) or ''}“ statt „{erster or ''}“)"
                             )
                         )
-            for f in aufbau.get("kopf_muss_gleich_sein", []):
+            for f in gleich:
                 g[0].setdefault("_roh_" + f, (row.get(f), None))
             _zeile_je_position(g, feldsatz, row, felder, zeile, pfad, tz)
     from .csv_bloecke import Gruppen
