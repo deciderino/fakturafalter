@@ -79,3 +79,67 @@ def test_a1_ust_aus_der_quelle_faengt_bruttopreis_ab(tmp_path, konfig):
     p = ce.profil_bauen("t", pfad, fmt, z, ce.steuer_vorschlag(ce.spalte(fmt, z["steuer"])), {"Stück": "H87"})
     (r,) = _lesen(pfad, p, konfig)
     assert r.status == "pruefen", r.hinweise
+
+
+# ------------------------------------------------------------------ A2 Doppelte Spaltennamen
+DOPPELT_KOPF = KOPF + ";Einzelpreis"
+DOPPELT_ZEILE = ZEILE + ";99,99"
+
+
+def test_a2_eindeutige_namen():
+    from fakturafalter.werte import doppelte_namen, eindeutige_namen
+
+    assert eindeutige_namen(["Preis", " Preis ", "", "", "Preis"]) == ["Preis", "Preis (2)", "", "", "Preis (3)"]
+    assert eindeutige_namen(["Preis", "Preis (2)", "Preis"]) == ["Preis", "Preis (2)", "Preis (3)"]
+    assert doppelte_namen(["A", "B", "A", "", ""]) == ["A"]
+
+
+def test_a2_assistent_und_reader_meinen_dieselbe_spalte(tmp_path, konfig):
+    # vor rc3: Vorschau zeigte 1,50 (erste Spalte), gerechnet wurde mit 99,99 (letzte Spalte) – still
+    pfad = _schreiben(tmp_path, DOPPELT_KOPF + "\n" + DOPPELT_ZEILE + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert fmt.kopf[-1] == "Einzelpreis (2)"
+    assert z["BT-146"] == "Einzelpreis" and ce.spalte(fmt, "Einzelpreis") == ["1,50"]
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.positionen[0].einzelpreis == D("1.50")
+    assert r.status == "ok", r.hinweise
+
+
+def test_a2_zweite_spalte_waehlbar(tmp_path, konfig):
+    pfad = _schreiben(tmp_path, DOPPELT_KOPF + "\n" + DOPPELT_ZEILE.replace(";2,85;", ";189,98;") + "\n")
+    fmt, z, _p = _assistent(pfad)
+    z["BT-146"] = "Einzelpreis (2)"
+    p = ce.profil_bauen("t", pfad, fmt, z, ce.steuer_vorschlag(ce.spalte(fmt, z["steuer"])), {"Stück": "H87"})
+    assert adapter_csv.profil_passt(pfad, p)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.positionen[0].einzelpreis == D("99.99") and r.status == "ok", r.hinweise
+
+
+def test_a2_altes_profil_mit_doppeltem_namen_prueft(tmp_path, konfig):
+    """Ein Profil aus rc2 kennt „Einzelpreis (2)“ nicht: damals las der Reader die letzte Spalte. Jetzt nicht still
+    die erste, sondern Prüfen mit klarer Meldung."""
+    pfad = _schreiben(tmp_path, DOPPELT_KOPF + "\n" + DOPPELT_ZEILE + "\n")
+    _fmt, _z, p = _assistent(pfad)
+    p["datei"].pop("spalten")
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.status == "pruefen"
+    assert any("„Einzelpreis“ kommt in der Datei mehrfach vor" in t for t in _texte(r, "pruefen"))
+
+
+def test_a2_doppelte_unbenutzte_spalte_stoert_nicht(tmp_path, konfig):
+    pfad = _schreiben(tmp_path, KOPF + ";Intern;Intern\n" + ZEILE + ";a;b\n")
+    _fmt, _z, p = _assistent(pfad)
+    p["datei"].pop("spalten")
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.status == "ok", r.hinweise
+
+
+def test_a2_blockmodus_doppelter_name_nur_ueber_spaltennummer():
+    from fakturafalter.csv_bloecke import _feld_aus_zeile, zeile_zu_row
+
+    row = zeile_zu_row(["Schraube", "1,50", "99,99"], ["Bezeichnung", "Preis", "Preis"])
+    assert "Preis" not in row  # vor rc3: „Preis“ = 99,99 (letzte Spalte), auch wenn Spalte 2 gewählt war
+    assert _feld_aus_zeile(row, {"spalte": "Preis", "position": 2}) == (2, "1,50")
+    assert _feld_aus_zeile(row, {"spalte": "Preis", "position": 3}) == (3, "99,99")
+    assert _feld_aus_zeile(row, {"spalte": "Preis"}) == ("Preis", None)  # ohne Nummer: „Spalte fehlt“
+    assert zeile_zu_row(["a"], ["Bezeichnung"])["Bezeichnung"] == "a"

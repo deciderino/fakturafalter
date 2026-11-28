@@ -14,7 +14,16 @@ from .aufbau import Roh, rechnung_bauen
 from .konfig import Konfig
 from .modell import Herkunft, Hinweis, Rechnung
 from .tabellen import TabellenFehler, als_csv_text, ist_tabelle
-from .werte import WertFehler, csv_lesen, datum, dekodieren, trennzeichen_erkennen, zahl
+from .werte import (
+    WertFehler,
+    csv_lesen,
+    datum,
+    dekodieren,
+    doppelte_namen,
+    eindeutige_namen,
+    trennzeichen_erkennen,
+    zahl,
+)
 
 log = logging.getLogger("fakturafalter")
 
@@ -113,7 +122,7 @@ def profil_passt(pfad: Path, profil: dict) -> bool:
         return False
     trenn = profil.get("datei", {}).get("trennzeichen", "auto")
     trenn = trennzeichen_erkennen(text) if trenn in (None, "auto") else trenn
-    kopf = [c.strip() for c in (csv_lesen(text.splitlines()[0] if text else "", trenn) or [[]])[0]]
+    kopf = eindeutige_namen((csv_lesen(text.splitlines()[0] if text else "", trenn) or [[]])[0])
     noetig = {
         d["spalte"]
         for teil in ("kopf", "position")
@@ -152,7 +161,7 @@ def _dateikopf(pfad: Path, profil: dict) -> list[str]:
     zeilen = csv_lesen(text, trenn, dat.get("textbegrenzer", '"'))
     if not zeilen:
         return []
-    return [c.strip() for c in zeilen[0]]
+    return eindeutige_namen(zeilen[0])
 
 
 def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
@@ -274,7 +283,8 @@ def _csv(text: str, profil: dict, pfad: Path):
     zeilen = zeilen[int(dat.get("zeilen_ueberspringen", 0)) :]
     if not zeilen:
         raise ProfilFehler("Datei ist leer")
-    kopfzeile = [c.strip() for c in zeilen[0]]
+    kopfzeile = eindeutige_namen(zeilen[0])  # ab rc3 (A2): „Preis“, „Preis (2)“ – wie im Assistenten
+    doppelt_hinweis = _doppelte_spalten_hinweis(zeilen[0], profil)
     daten = zeilen[1:] if dat.get("kopfzeile", True) else zeilen
     start = 2 if dat.get("kopfzeile", True) else 1
     aufbau = profil.get("aufbau", {})
@@ -388,8 +398,36 @@ def _csv(text: str, profil: dict, pfad: Path):
             for txt in davor:
                 csv_zeilen.kommentar_an(pos[-1], txt, txt == "", tz, 0, pfad)
         kopf = {k: v for k, v in kopf.items() if not k.startswith("_roh_")}
+        if doppelt_hinweis:
+            fehler.append(Pruefen(doppelt_hinweis))
         out[key] = (kopf, pos, fehler)
     return out
+
+
+DOPPELTE_SPALTE = (
+    "Die Spalte „{name}“ kommt in der Datei mehrfach vor. Fakturafalter liest die erste; die weiteren heißen "
+    "„{name} (2)“ usw. Bitte die Zuordnung im Profil prüfen (Assistent: „Format und Spaltenzuordnung ändern“)."
+)
+
+
+def _doppelte_spalten_hinweis(kopf_roh: list[str], profil: dict) -> str:
+    """Ab rc3 (A2): Bis rc2 nahm der Reader bei doppelten Namen die letzte Spalte, der Assistent die erste. Ein
+    Profil, das einen doppelten Namen zuordnet und die eindeutigen Namen („Preis (2)“) noch nicht kennt, ist
+    deshalb unklar -> Prüfen statt still eine andere Spalte zu lesen."""
+    doppelt = doppelte_namen(kopf_roh)
+    if not doppelt:
+        return ""
+    bekannt = {str(x).strip() for x in (profil.get("datei") or {}).get("spalten") or []}
+    zugeordnet = {
+        str(d.get("spalte")).strip()
+        for teil in ("kopf", "position", "zu_abschlag")
+        for d in ((profil.get("felder") or {}).get(teil) or {}).values()
+        if isinstance(d, dict) and d.get("spalte")
+    }
+    for n in doppelt:
+        if n in zugeordnet and f"{n} (2)" not in bekannt | zugeordnet:
+            return DOPPELTE_SPALTE.format(name=n)
+    return ""
 
 
 def _spalten_merken(sp: dict, row: dict) -> None:

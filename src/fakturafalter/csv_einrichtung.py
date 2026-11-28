@@ -17,7 +17,7 @@ import yaml
 
 from . import codelisten, steuerfaelle, tabellen
 from .pdferkennung import einheit_code
-from .werte import csv_lesen, dekodieren, trennzeichen_erkennen
+from .werte import csv_lesen, dekodieren, eindeutige_namen, trennzeichen_erkennen
 
 # (Feld, Anzeige, Teil, Typ, Pflicht)
 FELDER: list[tuple[str, str, str, str, bool]] = [
@@ -789,7 +789,7 @@ def format_erkennen(
             raise ValueError(f"Blatt „{t.blatt}“ ist ab Zeile {start} leer")
         breite = max(len(z) for z in roh)
         roh = [z + [""] * (breite - len(z)) for z in roh]
-        kopf, daten = [c.strip() for c in roh[0]], roh[1:]
+        kopf, daten = eindeutige_namen(roh[0]), roh[1:]  # ab rc3 (A2): „Preis“, „Preis (2)“
         return Format(
             "utf-8", tabellen.TRENNZEICHEN, dez, "." if dez == "," else "", dfmt, kopf, daten,
             blatt=t.blatt, startzeile=start, blaetter=list(t.blaetter),
@@ -799,7 +799,7 @@ def format_erkennen(
     zeilen = [z for z in csv_lesen(text, trenn) if any((w or "").strip().strip("\x1a") for w in z)]
     if not zeilen:
         raise ValueError("Datei ist leer")
-    kopf, daten = [c.strip() for c in zeilen[0]], zeilen[1:]
+    kopf, daten = eindeutige_namen(zeilen[0]), zeilen[1:]  # ab rc3 (A2): wie der Reader
     werte = [w.strip() for z in daten for w in z if w.strip()]
     komma = sum(bool(re.fullmatch(r"-?\d{1,3}(\.\d{3})*,\d+-?|-?\d+,\d+-?", w)) for w in werte)
     punkt = sum(

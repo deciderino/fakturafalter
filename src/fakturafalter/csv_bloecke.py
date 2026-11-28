@@ -285,10 +285,18 @@ def feld_anzeige(name: str) -> str:
 def zeile_zu_row(werte: list[str], kopf: list[str]) -> dict:
     """Zeile als dict: Spaltennamen und 1-basierte Positionsnummern."""
     row: dict = {}
+    # ab rc3 (A2): ein doppelter Spaltenname zählt nicht als Name (sonst gewinnt still die letzte Spalte);
+    # Blockprofile tragen die Spaltennummer, ohne Nummer meldet das Lesen „Spalte fehlt“
+    gesehen: set[str] = set()
+    doppelt: set[str] = set()
+    for k in kopf:
+        n = str(k).strip() if k else ""
+        if n:
+            (doppelt if n in gesehen else gesehen).add(n)
     for i, val in enumerate(werte):
         row[i + 1] = val
         row[str(i + 1)] = val
-        if i < len(kopf) and kopf[i]:
+        if i < len(kopf) and kopf[i] and str(kopf[i]).strip() not in doppelt:
             row[str(kopf[i])] = val
     return row
 

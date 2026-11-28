@@ -125,5 +125,37 @@ def trennzeichen_erkennen(text: str) -> str:
         return max(";,\t|", key=erste.count)
 
 
+def eindeutige_namen(namen: list[str]) -> list[str]:
+    """Spaltennamen eindeutig machen (ab rc3, A2): „Preis“, „Preis“ -> „Preis“, „Preis (2)“. Leere Namen bleiben
+    leer. Reader und Assistent nutzen dieselbe Funktion, damit beide dieselbe Spalte meinen."""
+    namen = [str(n or "").strip() for n in namen]
+    belegt = set(namen)
+    zaehler: dict[str, int] = {}
+    aus: list[str] = []
+    for n in namen:
+        if not n:
+            aus.append(n)
+            continue
+        zaehler[n] = zaehler.get(n, 0) + 1
+        if zaehler[n] == 1:
+            aus.append(n)
+            continue
+        k = zaehler[n]
+        while f"{n} ({k})" in belegt:
+            k += 1
+        neu = f"{n} ({k})"
+        belegt.add(neu)
+        aus.append(neu)
+    return aus
+
+
+def doppelte_namen(namen: list[str]) -> list[str]:
+    """Spaltennamen, die mehr als einmal vorkommen (ohne leere)."""
+    from collections import Counter
+
+    zahl_je = Counter(str(n or "").strip() for n in namen)
+    return [n for n, k in zahl_je.items() if n and k > 1]
+
+
 def csv_lesen(text: str, trenn: str, quote: str = '"') -> list[list[str]]:
     return list(csv.reader(io.StringIO(text), delimiter=trenn, quotechar=quote or '"'))
