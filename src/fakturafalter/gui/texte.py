@@ -984,6 +984,12 @@ EN.update(
             "not convert. Only map it if the values are without VAT."
         ),
         "MM/TT/JJJJ (USA)": "MM/DD/YYYY (USA)",
+        "UTF-16 (Unicode-Text)": "UTF-16 (Unicode text)",
+        "UTF-16 ohne BOM": "UTF-16 without BOM",
+        "DOS (cp850)": "DOS (cp850)",
+        "Zeichensatz erkannt: {name}. Stimmen die Umlaute in der Vorschau nicht, oben einen anderen wählen.": (
+            "Character set detected: {name}. If umlauts look wrong in the preview, choose another one above."
+        ),
         "Vorschlag geraten – bitte prüfen.": "Suggestion is a guess – please check.",
         "Gelb markiert = Vorschlag geraten, bitte prüfen: {spalten}": "Marked yellow = suggestion is a guess, please check: {spalten}",
         "Datum aus der Datei: „{roh}“ = {tag}. {monat} {jahr}": "Date from the file: “{roh}” = {monat} {tag}, {jahr}",

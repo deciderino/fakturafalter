@@ -534,3 +534,36 @@ def test_a10_komma_im_kopf_einer_semikolon_datei(tmp_path, konfig):
 ])
 def test_a10_trennzeichen(text, t):
     assert werte.trennzeichen_erkennen(text) == t
+
+
+# ------------------------------------------------------------------ A11 Mac-CR, UTF-16, cp850
+_TEXT11 = KOPF + "\n" + ZEILE.replace("Beispiel Handel GmbH", "Müller Straße GmbH") + "\n"
+
+
+@pytest.mark.parametrize("name, data, kod", [
+    # vor rc3: Mac-CR -> csv.Error (Assistent stürzte ab), UTF-16 -> still NUL-Zeichen in allen Werten,
+    # cp850 -> „Zeichen nicht lesbar“ bzw. falsche Umlaute
+    ("mac", _TEXT11.replace("\n", "\r").encode("utf-8"), "utf-8"),
+    ("utf16", _TEXT11.encode("utf-16"), "utf-16"),
+    ("utf16le", _TEXT11.encode("utf-16-le"), "utf-16-le"),
+    ("utf16be", _TEXT11.encode("utf-16-be"), "utf-16-be"),
+    ("dos", _TEXT11.encode("cp850"), "cp850"),
+])
+def test_a11_dateien_werden_richtig_gelesen(tmp_path, konfig, name, data, kod):
+    p = tmp_path / f"{name}.csv"
+    p.write_bytes(data)
+    fmt, z, pr = _assistent(p)
+    assert fmt.kodierung == kod and fmt.kopf[0] == "Rechnungsnummer"
+    (r,) = _lesen(p, pr, konfig)
+    assert r.kaeufer.name == "Müller Straße GmbH" and not _texte(r, "fehler"), _texte(r)
+
+
+def test_a11_windows_1252_mit_anfuehrungszeichen_bleibt():
+    raw = "„Größe“;Maß;Stück\n".encode("cp1252")
+    assert werte.dekodieren(raw) == ("„Größe“;Maß;Stück\n", "cp1252")
+
+
+def test_a11_crlf_und_cr_im_feld():
+    assert werte.dekodieren(b"A;B\r\n1;2\r\n")[0] == "A;B\r\n1;2\r\n"  # Windows unverändert
+    text, _k = werte.dekodieren(b'A;B\r1;"x\ry"\r')
+    assert werte.csv_lesen(text, ";") == [["A", "B"], ["1", "x\ny"]]

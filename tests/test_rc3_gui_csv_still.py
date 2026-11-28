@@ -79,3 +79,32 @@ def test_a5_unsichere_vorschlaege_gelb(fenster, qapp, tmp_path):
     qapp.processEvents()
     assert not d.spalten[i].property("unsicher") and not d.l_warnung.isVisibleTo(d)
     d.reject()
+
+
+def test_a11_dos_datei_mit_hinweis_und_auswahl(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "dos.csv"
+    datei.write_bytes((KOPF + "\n" + ZEILE.replace("Beispiel Handel GmbH", "Müller GmbH") + "\n").encode("cp850"))
+    d = CsvAssistent(fenster, fenster)
+    d.datei_setzen(datei)
+    d.name.setText("DOS")
+    d.b_weiter.click()
+    qapp.processEvents()
+    assert d.fmt.kodierung == "cp850" and d.f_kod.currentData() == "cp850"
+    assert d.l_kod.isVisibleTo(d) and "DOS" in d.l_kod.text()
+    d.f_kod.setCurrentIndex(d.f_kod.findData("utf-8"))  # nicht lesbar: Meldung, keine Ausnahme
+    qapp.processEvents()
+    assert d.fmt.kodierung == "cp850"
+    d.reject()
+
+
+def test_a11_mac_datei_stuerzt_nicht_ab(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "mac.csv"
+    datei.write_bytes((KOPF + "\r" + ZEILE + "\r").encode("utf-8"))
+    d = CsvAssistent(fenster, fenster)
+    d.datei_setzen(datei)
+    assert d.fmt and len(d.fmt.kopf) == len(KOPF.split(";")) and not d.l_kod.isVisibleTo(d)
+    d.reject()

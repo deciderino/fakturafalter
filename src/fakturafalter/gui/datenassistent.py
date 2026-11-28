@@ -6,6 +6,7 @@ Fertig) im Stil der Ersteinrichtung. Ergebnis CSV: ein normales CSV-Profil im Pr
 from __future__ import annotations
 
 import copy
+import csv
 import json
 from pathlib import Path
 
@@ -60,7 +61,12 @@ KODIERUNGEN = (
     ("utf-8-sig", "UTF-8 mit BOM"),
     ("cp1252", "Windows-1252 (ANSI)"),
     ("iso-8859-15", "ISO-8859-15"),
+    # ab rc3 (A11): Excel „Unicode-Text“ und alte DOS-Programme
+    ("utf-16", "UTF-16 (Unicode-Text)"),
+    ("utf-16-le", "UTF-16 ohne BOM"),
+    ("cp850", "DOS (cp850)"),
 )
+SELTENE_KODIERUNG = ("cp850", "utf-16", "utf-16-le", "utf-16-be")
 DEZIMAL = ((",", "Komma (1.234,56)"), (".", "Punkt (1,234.56)"))
 # ab rc3: Profil „zahlen.preis_stellen“ (aufbau.PREIS_STELLEN)
 PREIS_STELLEN = (("quelle", "Wie in der Quelle"), ("2", "2"), ("3", "3"), ("4", "4"))
@@ -364,7 +370,7 @@ class CsvAssistent(_Assistent):
                     fmt = ce.format_erkennen(datei)
             else:
                 fmt = ce.format_erkennen(datei)
-        except (OSError, ValueError, UnicodeError) as e:
+        except (OSError, ValueError, UnicodeError, csv.Error) as e:  # csv.Error ab rc3 (A11)
             self.toast("fehler", _("Datei lässt sich nicht lesen"), str(e))
             self.gehe(self.i)
             return
@@ -515,6 +521,10 @@ class CsvAssistent(_Assistent):
         self.l_datum = lbl("", "hinweis", umbruch=True)
         self.l_datum.setObjectName("datum_beispiel")
         v.addWidget(self.l_datum)
+        # ab rc3 (A11): seltener Zeichensatz erkannt (DOS, UTF-16) – Umlaute in der Vorschau prüfen lassen
+        self.l_kod = lbl("", "hinweis", umbruch=True)
+        self.l_kod.setVisible(False)
+        v.addWidget(self.l_kod)
         self.t_format = QTableWidget()
         self.t_format.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.t_format.setMinimumHeight(260)
@@ -573,7 +583,7 @@ class CsvAssistent(_Assistent):
             f.blaetter = list(self.fmt.blaetter)
         try:
             self.fmt = self._neu_lesen(f)
-        except (ValueError, UnicodeError) as e:
+        except (ValueError, UnicodeError, csv.Error) as e:
             self.toast("fehler", _("Mit dieser Einstellung nicht lesbar"), str(e))
             return
         self._tabelle_zeigen()
@@ -588,6 +598,7 @@ class CsvAssistent(_Assistent):
         if not fmt:
             return
         self._datum_zeigen()
+        self._kodierung_zeigen()
         t = self.t_format
         t.clear()
         from .. import csv_bloecke
@@ -610,6 +621,18 @@ class CsvAssistent(_Assistent):
                 for j, w in enumerate(z[: len(fmt.kopf)]):
                     t.setItem(i, j, QTableWidgetItem(w))
         t.resizeColumnsToContents()
+
+    def _kodierung_zeigen(self) -> None:
+        kod = self.fmt.kodierung if self.fmt and not self.fmt.ist_tabelle else ""
+        if kod not in SELTENE_KODIERUNG:
+            self.l_kod.setVisible(False)
+            return
+        name = dict(KODIERUNGEN).get(kod, kod)
+        self.l_kod.setText(
+            _("Zeichensatz erkannt: {name}. Stimmen die Umlaute in der Vorschau nicht, oben einen anderen wählen.")
+            .format(name=_(name))
+        )
+        self.l_kod.setVisible(True)
 
     def _datum_zeigen(self) -> None:
         """Ab rc3 (A3): „10/02/2026 = 10. Februar 2026“; bei „/“ ohne klärenden Wert eine Warnung."""

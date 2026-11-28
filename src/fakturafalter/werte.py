@@ -144,12 +144,51 @@ def datum(text: str, fmt: str = "%d.%m.%Y") -> date:
 
 
 def dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
+    """Bytes -> Text (siehe ``_dekodieren``). Ab rc3 (A11): Zeilenenden nur mit CR (alter Mac) werden zu LF,
+    sonst bricht das Lesen mit „new-line character seen in unquoted field“ ab."""
+    text, kod = _dekodieren(raw, kodierung)
+    if "\r" in text and "\n" not in text:
+        text = text.replace("\r", "\n")
+    return text, kod
+
+
+def _utf16_ohne_bom(raw: bytes) -> str | None:
+    """UTF-16 ohne BOM erkennen: jedes zweite Byte NUL (Text mit lateinischer Schrift)."""
+    probe = raw[:4000]
+    if len(probe) < 8 or probe.count(0) < len(probe) // 3:
+        return None
+    gerade, ungerade = probe[0::2].count(0), probe[1::2].count(0)
+    if ungerade > 0.8 * len(probe[1::2]) and gerade < 0.2 * len(probe[0::2]):
+        return "utf-16-le"
+    if gerade > 0.8 * len(probe[0::2]) and ungerade < 0.2 * len(probe[1::2]):
+        return "utf-16-be"
+    return None
+
+
+# Umlaute in DOS (cp850): ü Ä Ö Ü ß – in Windows-1252 wären das „Ž ™ š á“ bzw. ungültig
+_CP850_UMLAUTE = frozenset(b"\x81\x8e\x99\x9a\xe1")
+_CP1252_UMLAUTE = frozenset(b"\xe4\xf6\xfc\xc4\xd6\xdc\xdf")
+
+
+def _sieht_nach_cp850_aus(raw: bytes) -> bool:
+    dos = sum(1 for b in raw if b in _CP850_UMLAUTE)
+    if 0x84 not in raw and 0x93 not in raw:  # ä/ö in cp850 sind in cp1252 „ und ” – nur ohne deutsche Anführungszeichen
+        dos += raw.count(0x94)
+    win = sum(1 for b in raw if b in _CP1252_UMLAUTE)
+    return dos > 0 and win == 0
+
+
+def _dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
     """Bytes -> Text. ``auto``: BOM/UTF-8 strikt, sonst Windows-1252.
 
     Ist im Profil Windows-1252 oder Latin-1 fest eingetragen, die Datei aber gültiges
     UTF-8 mit Nicht-ASCII, wird UTF-8 verwendet (sonst zerfällt z. B. „Währung“).
     """
     gewollt = (kodierung or "auto").lower().replace("_", "-")
+    # ab rc3 (A11): UTF-16 mit BOM (Excel „Unicode-Text“) ist eindeutig – sonst stünde vor jedem Zeichen ein NUL
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")) and gewollt in ("", "auto", "utf-16", "utf16", "utf-8",
+                                                                   "utf8", "utf-8-sig", "cp1252", "windows-1252"):
+        return raw.decode("utf-16"), "utf-16"
     # ab rc3 (A7): Ein UTF-8-BOM gehört nie zum Text – sonst heißt die erste Spalte „\ufeffRechnungsnummer“
     if raw.startswith(b"\xef\xbb\xbf") and gewollt in ("utf-8", "utf8", "utf-8-sig", "cp1252", "windows-1252",
                                                        "latin-1", "latin1", "iso-8859-1"):
@@ -167,10 +206,22 @@ def dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
         return raw.decode(kodierung), kodierung
     if raw.startswith(b"\xef\xbb\xbf"):
         return raw[3:].decode("utf-8"), "utf-8-sig"
+    utf16 = _utf16_ohne_bom(raw)  # vor UTF-8: NUL-Bytes sind auch gültiges UTF-8
+    if utf16:
+        try:
+            return raw.decode(utf16), utf16
+        except UnicodeDecodeError:
+            pass
     try:
         return raw.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
+        pass
+    if _sieht_nach_cp850_aus(raw):
+        return raw.decode("cp850"), "cp850"
+    try:
         return raw.decode("cp1252"), "cp1252"
+    except UnicodeDecodeError:  # Bytes, die es in Windows-1252 nicht gibt (z. B. 0x81 = „ü“ in DOS)
+        return raw.decode("cp850"), "cp850"
 
 
 def _trennzeichen_erste_zeile(erste: str) -> str:
