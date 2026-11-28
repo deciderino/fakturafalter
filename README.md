@@ -116,7 +116,10 @@ Einmal eine Export-Datei zuordnen. Der Assistent erkennt Format, Excel-Blatt und
 In der Feldliste steht der verständliche Name, grau daneben die BT-Nummer; „Feld suchen …“ findet auch
 Käufer, Verkäufer oder BT-13.
 
-![CSV-Assistent: Spalten zuordnen, verständliche Namen und graue BT-Nummern](docs/bilder/assistent-csv.gif)
+Besteht die Datei aus mehreren Abschnitten (eine Datei = eine Rechnung), markierst du die Zeilen
+und ordnest sie den Blockarten zu: Kopf, Positionen, Summen.
+
+![CSV-Assistent: Zeilen als Blöcke markieren und den Blockarten zuordnen](docs/bilder/assistent-csv.gif)
 
 ### PDF-Anlernen
 
@@ -136,8 +139,9 @@ Pflichtangaben ergänzen, speichern. Danach derselbe Ablauf wie bei CSV und XML.
 
 Die Sichtseite gestaltest du im Layoutformat 2: Briefpapier laden, festlegen was schon darauf steht,
 Pflichtangaben nach § 14 Abs. 4 UStG prüfen, in Textfelder Platzhalter wie `{BT-13}` einfügen.
+Textfelder und Bausteine verschiebst du auf der Seite und passt die Größe an den Ecken an.
 
-![Layout-Editor: Briefpapier, Pflichtprüfung und Platzhalter in einem Textfeld](docs/bilder/layouteditor.gif)
+![Layout-Editor: Textfeld verschieben und in der Größe anpassen](docs/bilder/layouteditor.gif)
 
 <details>
 <summary>Standbild: Layout-Editor</summary>

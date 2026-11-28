@@ -61,8 +61,6 @@ Der Assistent erkennt Format, Excel-Blätter und BT-Nummern als Spaltennamen. In
 steht der verständliche Name, grau daneben die BT-Nummer; „Feld suchen …“ findet auch Käufer
 oder BT-13.
 
-![CSV-Assistent: Spalten zuordnen, verständliche Namen und graue BT-Nummern](bilder/assistent-csv.gif)
-
 Trägt deine CSV die neun Pflichtnamen des [Standardformats](csv-standard.md)
 (`Rechnungsnummer`, `Rechnungsdatum`, `Leistungsdatum`, `Kundenname`,
 `Bezeichnung`, `Menge`, `Einheit`, `Einzelpreis`, `Steuersatz`), brauchst du
@@ -117,6 +115,9 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    steht **„Feld suchen …“**: tippen filtert die gruppierte Liste (z. B.
    „gesamtpreis“ → „Gesamtpreis der Position (nur Kontrolle)“). Ein
    Kopffeld in mehreren Blöcken wird verglichen (Abweichung → Zu prüfen).
+
+![CSV-Assistent: Zeilen als Blöcke markieren und den Blockarten zuordnen](bilder/assistent-csv.gif)
+
 6. **Textzeilen** und **Darstellung** (Standardaufbau und Blöcke): ob Kommentare oder gewollte Leerzeilen vorkommen; 0 und 0,00 gelten
    als leer; Text zwischen zwei Positionen standardmäßig zur oberen Position;
    Platzhalter `#LEER`; Positionsnummer, Menge, Einheit, Schalter
@@ -214,9 +215,10 @@ die Datei kommt mit Begründung in den Fehlerordner.
 ## 5. Layout-Editor
 
 Briefpapier laden, festlegen was schon darauf steht, Pflichtangaben nach § 14 Abs. 4 UStG
-prüfen und in Textfelder Platzhalter wie `{BT-13}` einfügen.
+prüfen und in Textfelder Platzhalter wie `{BT-13}` einfügen. Textfelder und Bausteine
+verschiebst du auf der Seite und passt die Größe an den Ecken an.
 
-![Layout-Editor: Briefpapier, Pflichtprüfung und Platzhalter in einem Textfeld](bilder/layouteditor.gif)
+![Layout-Editor: Textfeld verschieben und in der Größe anpassen](bilder/layouteditor.gif)
 
 ![Layout-Editor mit Briefpapier und markiertem Rechnungskopf](bilder/layouteditor.png)
 
