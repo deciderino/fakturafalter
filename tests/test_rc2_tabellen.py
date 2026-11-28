@@ -206,5 +206,7 @@ def test_csv_zeigt_keine_tabellenfelder(fenster, qapp):
 
     d = CsvAssistent(fenster, fenster)
     d.datei_setzen(BEISPIELE / "variante-a_positionen_utf8.csv")
-    assert d.box_tabelle.isHidden() and not d.f_trenn.isHidden()
+    # ab rc3 (S3.1): „Kopfzeile steht in Zeile“ gilt auch für CSV; Blatt und Zellenhinweis bleiben Excel/ODS
+    assert d.f_blatt.isHidden() and not d.f_start.isHidden() and not d.f_trenn.isHidden()
+    assert all(w.isHidden() for w in d._nur_tabelle)
     d.reject()
