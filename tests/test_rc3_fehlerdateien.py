@@ -5,6 +5,7 @@
 - Eine leere (0 Byte) oder dauerhaft unlesbare Datei hält die Überwachung nicht mehr dauerhaft an (rc2: Stopp
   ohne Meldung, solange die Datei im Eingang lag).
 - Leere Datei: klare Meldung „Die Datei ist leer (0 Byte)“, Datei nach „Fehler“ – die übrigen laufen weiter.
+- Beschädigte .xlsx/.ods: „Tabelle nicht lesbar …“ statt „Kein passendes CSV-Profil gefunden“.
 Nur fiktive Daten."""
 
 import shutil
@@ -56,6 +57,29 @@ def test_leere_pdf_klare_meldung(konfig):
     (konfig.eingang / "leer.pdf").write_bytes(b"")
     lauf = pipeline.verarbeiten(sorted(konfig.eingang.iterdir()), konfig)
     assert [g for g in lauf.datei_fehler.values()] == [pipeline.LEER_TEXT]
+
+
+def test_kaputte_tabelle_klare_meldung(konfig):
+    _mit_excel(konfig)
+    x = XLSX.read_bytes()
+    (konfig.eingang / "defekt.xlsx").write_bytes(b"das ist keine xlsx-datei")
+    (konfig.eingang / "abgeschnitten.xlsx").write_bytes(x[: len(x) // 2])
+    (konfig.eingang / "kaputt.ods").write_bytes(b"PK\x03\x04kaputt")
+    lauf = pipeline.verarbeiten(sorted(konfig.eingang.iterdir()), konfig)
+    gruende = {Path(d).name: g for d, g in lauf.datei_fehler.items()}
+    assert set(gruende) == {"defekt.xlsx", "abgeschnitten.xlsx", "kaputt.ods"}
+    for n, g in gruende.items():
+        assert g.startswith("Tabelle nicht lesbar: "), (n, g)
+        assert "Kein passendes CSV-Profil" not in g
+        assert "neu speichern" in g
+
+
+def test_lesbare_tabelle_ohne_profil_bleibt_kein_profil(konfig):
+    """Eine heile Mappe ohne passendes Profil meldet weiterhin „Kein passendes CSV-Profil gefunden“."""
+    konfig.nachpruefen = False
+    shutil.copy(XLSX, konfig.eingang / "fremd.xlsx")
+    lauf = pipeline.verarbeiten(sorted(konfig.eingang.iterdir()), konfig)
+    assert list(lauf.datei_fehler.values()) == ["Kein passendes CSV-Profil gefunden"]
 
 
 # ------------------------------------------------------------------ Überwachung

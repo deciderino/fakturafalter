@@ -36,6 +36,7 @@ from . import (
     protokoll,
     rechnen,
     sicht,
+    tabellen,
     validierung,
     zahlungsziel,
 )
@@ -238,6 +239,11 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
             art_txt = "Tabelle" if suf in (".xlsx", ".ods") else "CSV"
             raise ValueError(f"{art_txt} nicht lesbar ({type(e).__name__}: {e})") from e
         if prof is None:
+            if suf in (".xlsx", ".ods"):  # ab 1.0.0-rc3: beschädigte Mappe nicht als „kein Profil“ melden
+                try:
+                    tabellen.lesen(datei)
+                except tabellen.TabellenFehler as e:
+                    raise ValueError(f"Tabelle nicht lesbar: {e}. {TABELLE_DEFEKT_TIPP}") from e
             alt = [Path(str(x[0])).name for x in (getattr(k, "abgelehnte_profile", None) or [])]
             if alt:
                 raise ValueError(
@@ -256,9 +262,11 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
     raise ValueError(f"Dateityp {suf or '(ohne Endung)'} wird nicht verarbeitet")
 
 
-# ab 1.0.0-rc3: leere Dateien mit klarer Meldung (nicht „Kein passendes CSV-Profil gefunden“)
+# ab 1.0.0-rc3: leere bzw. beschädigte Dateien mit klarer Meldung (nicht „Kein passendes CSV-Profil gefunden“)
 LEER_TEXT = ("Die Datei ist leer (0 Byte). Wahrscheinlich ist der Export oder das Speichern abgebrochen – bitte "
              "die Datei neu erzeugen und erneut in den Eingang legen.")
+TABELLE_DEFEKT_TIPP = ("Tipp: die Mappe in Excel bzw. LibreOffice öffnen und neu speichern (.xlsx/.ods) oder als CSV "
+                       "exportieren.")
 
 
 # ab 1.0.0-rc2: Word/ODT/RTF und .xls sind ausdrücklich nicht unterstützt – mit Weg, wie es trotzdem geht
