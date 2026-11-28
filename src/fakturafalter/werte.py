@@ -61,8 +61,42 @@ def bloecke_bereinigen(d: dict, schluessel=("verkaeufer", "zahlung", "absender")
     return geaendert
 
 
+# ab rc3 (A9): Währungszeichen am Betrag, Klammer-Minus „(1,50)“, Minuszeichen „−“, schmale Leerzeichen
+_WAEHRUNG = {"€": "EUR", "$": "USD", "£": "GBP", "EUR": "EUR", "USD": "USD", "CHF": "CHF", "GBP": "GBP"}
+_WAEHRUNG_RE = "|".join(re.escape(k) for k in _WAEHRUNG)
+_VORN = re.compile(rf"({_WAEHRUNG_RE})(.+)", re.IGNORECASE)
+_HINTEN = re.compile(rf"(.+?)({_WAEHRUNG_RE})", re.IGNORECASE)
+
+
+def betrag_zerlegen(text: str) -> tuple[str, str | None]:
+    """„1.234,50 €“ -> („1.234,50“, „EUR“); „(1,50)“ -> („-1,50“, None); „−1,50“ -> („-1,50“, None).
+    Nur eindeutige Fälle: ein Währungszeichen vorn oder hinten, Klammer um den ganzen Betrag ohne
+    weiteres Vorzeichen. Alles andere bleibt, wie es ist (und ist dann keine Zahl)."""
+    t = (text or "").strip()
+    for z in ("\u00a0", "\u202f", "\u2009", " "):
+        t = t.replace(z, "")
+    t = t.replace("\u2212", "-")
+    waehrung = None
+    for muster, kern, code in ((_VORN, 2, 1), (_HINTEN, 1, 2)):
+        m = muster.fullmatch(t)
+        if m:
+            waehrung, t = _WAEHRUNG[m.group(code).upper() if m.group(code).isalpha() else m.group(code)], m.group(kern)
+            break
+    m = re.fullmatch(r"\(([^()+-]+)\)", t)
+    if m:
+        t = "-" + m.group(1)
+        if waehrung is None:  # „(1,50 €)“
+            for muster, kern, code in ((_VORN, 2, 1), (_HINTEN, 1, 2)):
+                m2 = muster.fullmatch(t[1:])
+                if m2:
+                    waehrung = _WAEHRUNG[m2.group(code).upper() if m2.group(code).isalpha() else m2.group(code)]
+                    t = "-" + m2.group(kern)
+                    break
+    return t, waehrung
+
+
 def zahl(text: str, dezimal: str = ",", tausender: str = ".", implizit: int = 0) -> Decimal:
-    t = (text or "").strip().replace("\u00a0", "").replace(" ", "")
+    t, _w = betrag_zerlegen(text)
     if not t:
         raise WertFehler("leere Zahl")
     neg = False

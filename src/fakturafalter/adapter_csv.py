@@ -16,6 +16,7 @@ from .modell import Herkunft, Hinweis, Rechnung
 from .tabellen import TabellenFehler, als_csv_text, ist_tabelle
 from .werte import (
     WertFehler,
+    betrag_zerlegen,
     csv_lesen,
     datum,
     dekodieren,
@@ -70,7 +71,20 @@ def _trennzeichen_zweifel(roh: str, dezimal: str, tausender: str) -> bool:
     return not re.fullmatch(rf"[+-]?\d{{1,3}}(?:{t}\d{{3}})+(?:{d}\d+)?-?", roh.replace(" ", ""))
 
 
-def _typisieren(roh: str, d: dict, profil: dict):
+def _rechnungswaehrung(profil: dict, row: dict | None = None) -> str:
+    """Währung der Rechnung laut Profil: Spalte der Zeile, fester Wert oder EUR."""
+    w = ((profil.get("felder") or {}).get("kopf") or {}).get("BT-5") or {}
+    if isinstance(w, dict):
+        wert = (row.get(w["spalte"]) or "").strip().upper() if w.get("spalte") and row is not None else ""
+        if re.fullmatch(r"[A-Z]{3}", wert):
+            return wert
+        if w.get("fest"):
+            return str(w["fest"]).strip().upper()
+    return "EUR"
+
+
+def _typisieren(roh: str, d: dict, profil: dict, waehrung: str | None = None):
+    """``waehrung``: Währung der Rechnung (ab rc3, A9); sonst aus dem Profil, zuletzt EUR."""
     typ = d.get("typ", "text")
     zs = profil.get("zahlen", {})
     if d.get("trim", True):
@@ -84,10 +98,16 @@ def _typisieren(roh: str, d: dict, profil: dict):
     if typ == "zahl":
         dez, tau = zs.get("dezimal", ","), zs.get("tausender", ".")
         implizit = int(d.get("implizite_nachkommastellen", 0))
-        if not implizit and _trennzeichen_zweifel(roh, dez, tau):
+        kern, zeichen = betrag_zerlegen(roh)
+        if not implizit and _trennzeichen_zweifel(kern, dez, tau):
             raise Zweifel(
                 f"„{roh}“ passt nicht zum Dezimalzeichen „{dez}“ des Profils – Wert nicht übernommen, "
                 "bitte prüfen"
+            )
+        if zeichen and zeichen != (waehrung or _rechnungswaehrung(profil)):
+            raise Zweifel(
+                f"„{roh}“ ist in {zeichen}, die Rechnung in {waehrung or _rechnungswaehrung(profil)} – "
+                "Wert nicht übernommen, bitte prüfen"
             )
         return zahl(roh, dez, tau, implizit)
     if typ == "ganzzahl":
@@ -305,7 +325,7 @@ def _csv(text: str, profil: dict, pfad: Path):
                     fehler.append(f"Spalte „{d.get('spalte')}“ fehlt")
                 continue
             try:
-                roh[feld] = (_typisieren(row[d["spalte"]], d, profil), h)
+                roh[feld] = (_typisieren(row[d["spalte"]], d, profil, _rechnungswaehrung(profil, row)), h)
             except Zweifel as e:
                 fehler.append(Pruefen(f"Zeile {zeile}, {feld}: {e}"))
             except WertFehler as e:

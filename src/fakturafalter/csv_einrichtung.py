@@ -17,7 +17,7 @@ import yaml
 
 from . import codelisten, steuerfaelle, tabellen
 from .pdferkennung import einheit_code
-from .werte import csv_lesen, dekodieren, eindeutige_namen, ohne_uhrzeit, trennzeichen_erkennen
+from .werte import betrag_zerlegen, csv_lesen, dekodieren, eindeutige_namen, ohne_uhrzeit, trennzeichen_erkennen
 
 # (Feld, Anzeige, Teil, Typ, Pflicht)
 FELDER: list[tuple[str, str, str, str, bool]] = [
@@ -805,6 +805,8 @@ def format_erkennen(
         raise ValueError("Datei ist leer")
     kopf, daten = eindeutige_namen(zeilen[0]), zeilen[1:]  # ab rc3 (A2): wie der Reader
     werte = [w.strip() for z in daten for w in z if w.strip()]
+    # ab rc3 (A9): „1,50 €“, „(1,50)“ zählen als Zahl
+    werte = [_betrag_kern(w) for w in werte]
     komma = sum(bool(re.fullmatch(r"-?\d{1,3}(\.\d{3})*,\d+-?|-?\d+,\d+-?", w)) for w in werte)
     punkt = sum(
         bool(re.fullmatch(r"-?\d{1,3}(,\d{3})*\.\d+-?|-?\d+\.\d+-?", w))
@@ -816,6 +818,14 @@ def format_erkennen(
     treffer = {f: sum(_ist_datum(w, f) for w in werte) for f in DATUMSFORMATE}
     datum = max(DATUMSFORMATE, key=lambda f: treffer[f]) if any(treffer.values()) else "%d.%m.%Y"
     return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten)
+
+
+def _betrag_kern(w: str) -> str:
+    """„1,50 €“ -> „1,50“, „(1,50)“ -> „-1,50“; andere Werte (Datum mit Uhrzeit, Text) unverändert."""
+    if not re.search(r"\d", w):
+        return w
+    kern, waehrung = betrag_zerlegen(w)
+    return kern if waehrung or w.startswith("(") or "\u2212" in w else w
 
 
 _SCHRAEG = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")

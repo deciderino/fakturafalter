@@ -461,3 +461,51 @@ def test_a8_xlsx_datum_mit_uhrzeit(tmp_path, konfig):
     fmt, z, pr = _assistent(p)
     (r,) = _lesen(p, pr, konfig)
     assert r.datum.isoformat() == "2026-10-02" and not _texte(r, "fehler"), _texte(r)
+
+
+# ------------------------------------------------------------------ A9 Währungszeichen, Klammer-Minus, „−“
+@pytest.mark.parametrize("roh, wert", [
+    ("1,50 €", "1.50"), ("€ 1,50", "1.50"), ("1,50€", "1.50"), ("EUR 1,50", "1.50"), ("1,50 eur", "1.50"),
+    ("(1,50)", "-1.50"), ("(1,50 €)", "-1.50"), ("−1,50", "-1.50"), ("€ −1,50", "-1.50"),
+    ("1\u00a0234,50 €", "1234.50"), ("1\u202f234,50", "1234.50"), ("1,50-", "-1.50"),
+])
+def test_a9_zahl_eindeutige_faelle(roh, wert):
+    # vor rc3: „keine Zahl“
+    assert werte.zahl(roh, ",", ".") == D(wert)
+
+
+@pytest.mark.parametrize("roh", ["-(1,50)", "(−1,50)", "(1,50)-", "€$1", "1,50 € €", "1,50EURO", "€", "(1,50", "1,5 Mio"])
+def test_a9_unklare_faelle_bleiben_fehler(roh):
+    with pytest.raises(werte.WertFehler):
+        werte.zahl(roh, ",", ".")
+
+
+def _a9_datei(tmp_path, preis, w=None):
+    kopf = KOPF + (";Währung" if w else "")
+    z = ZEILE.replace(";1,50;", f";{preis};") + (f";{w}" if w else "")
+    return _schreiben(tmp_path, kopf + "\n" + z + "\n")
+
+
+@pytest.mark.parametrize("preis", ["1,50 €", "EUR 1,50", "€1,50"])
+def test_a9_preis_mit_euro_wird_gelesen(tmp_path, konfig, preis):
+    pfad = _a9_datei(tmp_path, preis)
+    fmt, z, p = _assistent(pfad)
+    assert fmt.dezimal == ","
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.positionen[0].einzelpreis == D("1.50") and not _texte(r, "fehler"), _texte(r)
+
+
+def test_a9_fremde_waehrung_am_betrag_pruefen(tmp_path, konfig):
+    # „$1,50“ in einer EUR-Rechnung nicht still als Euro übernehmen
+    pfad = _a9_datei(tmp_path, "$1,50")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert any("USD" in t and "EUR" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+def test_a9_waehrung_passt_zur_spalte(tmp_path, konfig):
+    pfad = _a9_datei(tmp_path, "CHF 1,50", "CHF")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert not [t for t in _texte(r, "pruefen") if "CHF" in t], _texte(r)
+    assert r.positionen[0].einzelpreis == D("1.50")
