@@ -164,3 +164,32 @@ def test_blocktabelle_auswahl_dunkel_deckend(qapp):
     t.setzen(ZEILEN, [dict(b) for b in BLOECKE])
     hell_normal, hell_gew = _gemalt(t, 1, 1, False), _gemalt(t, 1, 1, True)
     assert hell_gew != hell_normal and hell_gew != thema.AUSWAHL_DUNKEL[0]   # hell: Auflage wie bisher
+
+
+# --- B6a.4: „Word“ -> „Textdokumente (.docx, .doc, .odt, .rtf)“ ---------------------------------------------
+
+def test_app_texte_sagen_textdokumente_statt_word():
+    import re
+    from pathlib import Path
+
+    import fakturafalter
+
+    wurzel = Path(fakturafalter.__file__).parent
+    funde = []
+    for f in wurzel.rglob("*.py"):
+        for nr, zeile in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            code = zeile.split("#", 1)[0]
+            if re.search(r"\bWord\b", code):
+                funde.append(f"{f.name}:{nr}")
+    assert not funde, funde
+
+
+def test_textdokument_fehlermeldung(tmp_path, konfig):
+    from fakturafalter import pipeline
+
+    d = tmp_path / "brief.docx"
+    d.write_bytes(b"PK\x03\x04 nicht leer")
+    with pytest.raises(ValueError) as e:
+        pipeline.einlesen(d, konfig)
+    assert "Textdokumente (.docx, .doc, .odt, .rtf) werden nicht unterstützt" in str(e.value)
+    assert "Nur PDF" in str(e.value)

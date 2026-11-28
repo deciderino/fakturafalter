@@ -97,7 +97,7 @@ def manuell_sammeln(pfade: list[Path], k: Konfig) -> Auswahl:
         gesehen.add(schl)
         suf = p.suffix.lower()
         if suf in NICHT_UNTERSTUETZT:
-            aus.uebersprungen.append((p, "nicht unterstützt (Word/ODT/XLS)"))
+            aus.uebersprungen.append((p, "nicht unterstützt (Textdokument oder altes Excel .xls)"))
         elif suf not in endungen:
             aus.uebersprungen.append((p, "passt nicht zum eingestellten Eingang"))
         elif not relevant(p) or not lesbar(p):

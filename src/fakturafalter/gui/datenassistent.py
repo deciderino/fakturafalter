@@ -306,7 +306,7 @@ class CsvAssistent(_Assistent):
             lbl(
                 _(
                     "Auch Excel (.xlsx) und LibreOffice Calc (.ods) gehen – das Blatt und die Zeile mit den "
-                    "Spaltenüberschriften wählst du im nächsten Schritt. Word/ODT wird nicht unterstützt."
+                    "Spaltenüberschriften wählst du im nächsten Schritt. Textdokumente (.docx, .doc, .odt, .rtf) werden nicht unterstützt."
                 ),
                 "hinweis",
                 umbruch=True,

@@ -257,7 +257,7 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
     if suf == ".xml":
         return "xml", adapter_xml.lesen(datei, k)
     if suf in WORD_ENDUNGEN:
-        raise ValueError(f"Dateityp {suf} (Word/Textverarbeitung) wird nicht unterstützt. {WORD_TIPP}")
+        raise ValueError(f"Dateityp {suf}: Textdokumente (.docx, .doc, .odt, .rtf) werden nicht unterstützt. {WORD_TIPP}")
     if suf == ".xls":
         raise ValueError(XLS_TIPP)
     raise ValueError(f"Dateityp {suf or '(ohne Endung)'} wird nicht verarbeitet")

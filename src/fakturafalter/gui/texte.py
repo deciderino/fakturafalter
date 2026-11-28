@@ -1715,8 +1715,8 @@ EN.update(
         "Umwandeln läuft: {n} Datei(en)": "Converting: {n} file(s)",
         "Umwandeln …": "Convert …",
         "Versuch es gleich noch einmal, wenn sie fertig ist.": "Try again once it has finished.",
-        "{namen} – passt nicht zum eingestellten Eingang oder wird nicht unterstützt (z. B. Word). Details in der Logdatei.": "{namen} – does not match the configured input or is not supported (e.g. Word). Details in the log file.",
-        "Word/ODT: als PDF speichern und unter „Nur PDF“ anlernen, oder als CSV exportieren. .xls: als .xlsx speichern.": "Word/ODT: save as PDF and train it under “PDF only”, or export as CSV. .xls: save as .xlsx.",
+        "{namen} – passt nicht zum eingestellten Eingang oder wird nicht unterstützt (z. B. Textdokumente). Details in der Logdatei.": "{namen} – does not match the configured input or is not supported (e.g. text documents). Details in the log file.",
+        "Textdokumente (.docx, .doc, .odt, .rtf): als PDF speichern und unter „Nur PDF“ anlernen, oder als CSV exportieren. .xls: als .xlsx speichern.": "Text documents (.docx, .doc, .odt, .rtf): save as PDF and train it under “PDF only”, or export as CSV. .xls: save as .xlsx.",
         "{n} Datei(en) übersprungen": "{n} file(s) skipped",
         "{n} Rechnung(en) umgewandelt": "{n} invoice(s) converted",
     }
@@ -1725,7 +1725,7 @@ EN.update(
 # 1.0.0-rc2: Excel/ODS
 EN.update(
     {
-        "Auch Excel (.xlsx) und LibreOffice Calc (.ods) gehen – das Blatt und die Zeile mit den Spaltenüberschriften wählst du im nächsten Schritt. Word/ODT wird nicht unterstützt.": "Excel (.xlsx) and LibreOffice Calc (.ods) work too – you choose the sheet and the row with the column headers in the next step. Word/ODT is not supported.",
+        "Auch Excel (.xlsx) und LibreOffice Calc (.ods) gehen – das Blatt und die Zeile mit den Spaltenüberschriften wählst du im nächsten Schritt. Textdokumente (.docx, .doc, .odt, .rtf) werden nicht unterstützt.": "Excel (.xlsx) and LibreOffice Calc (.ods) work too – you choose the sheet and the row with the column headers in the next step. Text documents (.docx, .doc, .odt, .rtf) are not supported.",
         "CSV- und Tabellendateien (*.csv *.txt *.tsv *.xlsx *.ods)": "CSV and spreadsheet files (*.csv *.txt *.tsv *.xlsx *.ods)",
         "Kopfzeile steht in Zeile": "Header row is row",
         "Tabellenblatt": "Sheet",

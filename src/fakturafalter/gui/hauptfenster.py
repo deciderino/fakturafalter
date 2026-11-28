@@ -357,12 +357,12 @@ class Hauptfenster(QMainWindow):
             self.toast(
                 "info",
                 _("{n} Datei(en) übersprungen").format(n=len(auswahl.uebersprungen)),
-                _("{namen} – passt nicht zum eingestellten Eingang oder wird nicht unterstützt (z. B. Word). Details in der Logdatei.").format(
+                _("{namen} – passt nicht zum eingestellten Eingang oder wird nicht unterstützt (z. B. Textdokumente). Details in der Logdatei.").format(
                     namen=namen
                 )
                 + (
                     "\n"
-                    + _("Word/ODT: als PDF speichern und unter „Nur PDF“ anlernen, oder als CSV exportieren. .xls: als .xlsx speichern.")
+                    + _("Textdokumente (.docx, .doc, .odt, .rtf): als PDF speichern und unter „Nur PDF“ anlernen, oder als CSV exportieren. .xls: als .xlsx speichern.")
                     if any(p.suffix.lower() in NICHT_UNTERSTUETZT for p, _g in auswahl.uebersprungen)
                     else ""
                 ),
