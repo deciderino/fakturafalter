@@ -22,6 +22,7 @@ from .modell import (
     Rechnung,
     Rechnungsbezug,
     Steuer,
+    SteuerQuelle,
     Zahlungsempfaenger,
     ZuAbschlag,
 )
@@ -361,6 +362,7 @@ def rechnung_bauen(
     for k in KONTROLL_FELDER:
         if k in kopf and kopf[k][0] not in (None, ""):
             r.kontrolle[k] = kopf[k][0]
+    _steuerblock_uebernehmen(r, kopf)
 
     for nr, p in enumerate(positionen, 1):
         pos = Position()
@@ -792,6 +794,22 @@ def _zeile_als_zu_abschlag(r: Rechnung, g, art: str, mappings: dict, nr: int) ->
 KONTROLL_FELDER = ("BT-109", "BT-110", "BT-112", "BT-115")
 
 
+def _steuerblock_uebernehmen(r: Rechnung, kopf: Roh) -> None:
+    """Steuerblock je Satz aus dem Block-Modus (ab rc3, optional): jede Zeile mit Satz und USt-Betrag (Netto
+    freiwillig) wird eine Steuerzeile der Quelle; ``rechnen`` ordnet sie den Sätzen der Positionen zu und prüft
+    exakt. Fehlt in einer Zeile Satz oder USt-Betrag -> „prüfen“."""
+    sb = kopf.get("_steuerblock")
+    if not sb or not sb[0]:
+        return
+    for z in sb[0]:
+        satz, ust, netto = _dez(z.get("satz")), _dez(z.get("ust")), _dez(z.get("netto"))
+        if satz is None or ust is None:
+            fehlt = "Steuersatz" if satz is None else "USt-Betrag"
+            r.hinweis("pruefen", f"Steuerblock, Zeile {z.get('zeile')}: {fehlt} fehlt", "BG-23")
+            continue
+        r.steuer_quelle.append(SteuerQuelle(satz, ust, netto))
+
+
 def _vorzeichen(r: Rechnung) -> None:
     """EN 16931: Preise (BT-146/148) sind nie negativ (BR-27/BR-28), Gutschriften (381) tragen positive Beträge –
     das Vorzeichen steckt in der Belegart. Negative Preise -> negative Menge; Gutschrift mit negativen Beträgen ->
@@ -814,6 +832,9 @@ def _vorzeichen(r: Rechnung) -> None:
         for k in KONTROLL_FELDER:
             if k in r.kontrolle:
                 r.kontrolle[k] = abs(Decimal(str(r.kontrolle[k])))
+        for sq in r.steuer_quelle:  # Steuerblock je Satz (ab rc3)
+            sq.betrag = abs(sq.betrag)
+            sq.basis = abs(sq.basis) if sq.basis is not None else None
         r.hinweis(
             "info",
             "Gutschrift mit negativen Beträgen: als positive Beträge übernommen (Belegart 381)",

@@ -834,6 +834,7 @@ def lesen(text_zeilen: list[list[str]], profil: dict, pfad: Path, start: int) ->
     notiz_teile: list[str] = []
     gesehen_positionen = 0
     nummern: set[str] = set()
+    steuerzeilen: list[dict] = []  # ab rc3: Steuerblock je Satz
 
     def defs_fuer(pdef: dict, typ: str, art: str) -> dict:
         b = pdef or {}
@@ -915,11 +916,18 @@ def lesen(text_zeilen: list[list[str]], profil: dict, pfad: Path, start: int) ->
             # auch Zahlungs-/Summenfelder des getroffenen Blocks
             if pdef.get("felder"):
                 felder = {**felder, **(pdef.get("felder") or {})}
+            # ab rc3: Steuerblock je Satz – jede Zeile des Blocks ist eine Steuerzeile (Satz, Netto, USt)
+            steuer_defs = {k: v for k, v in felder.items() if k in STEUERBLOCK_FELDER}
+            if "steuerblock_ust" not in steuer_defs:
+                steuer_defs = {}
+            felder = {k: v for k, v in felder.items() if k not in STEUERBLOCK_FELDER}
             for zeile, werte in bl["daten"]:
                 row = zeile_zu_row(werte, bl["kopf"])
                 for sp, w in row.items():  # Rohwerte für Platzhalter im Layout (rc2)
                     if sp and str(w or "").strip():
                         spalten.setdefault(str(sp).strip(), str(w).strip())
+                if steuer_defs and not _leer_zeile(werte):
+                    _steuerzeile(row, steuer_defs, zeile, fehler, profil, pfad, name, steuerzeilen)
                 roh = feldsatz(row, felder, zeile, fehler, profil, pfad, block=name)
                 kopf_mergen(kopf, roh, zeile, fehler, typ=name)
                 if "BT-1" in roh and roh["BT-1"][0] not in (None, ""):
@@ -946,10 +954,29 @@ def lesen(text_zeilen: list[list[str]], profil: dict, pfad: Path, start: int) ->
 
     for k in [x for x in kopf if str(x).startswith("_typ_")]:
         kopf.pop(k, None)
+    if steuerzeilen:
+        kopf[STEUERBLOCK_SCHLUESSEL] = (steuerzeilen, Herkunft(f"csv:{pfad.name} Steuerblock", 1.0))
     key = str((kopf.get("BT-1") or ("",))[0] or "")
     out = Gruppen([(key, (kopf, positionen, fehler))])
     out.spalten = {key: spalten}
     return out
+
+
+# ab rc3: Felder des Steuerblocks je Satz und der Kopf-Schlüssel, unter dem seine Zeilen an ``aufbau`` gehen
+STEUERBLOCK_FELDER = ("steuerblock_satz", "steuerblock_netto", "steuerblock_ust")
+STEUERBLOCK_SCHLUESSEL = "_steuerblock"
+
+
+def _steuerzeile(row: dict, defs: dict, zeile: int, fehler: list, profil: dict, pfad: Path, block: str,
+                 ziel: list[dict]) -> None:
+    """Eine Zeile des Steuerblocks lesen: {satz, netto, ust, zeile}. Ganz leere Steuerzellen zählen nicht."""
+    roh = feldsatz(row, {k: {**d, "optional": True} for k, d in defs.items()}, zeile, fehler, profil, pfad,
+                   block=block)
+    werte = {k: (roh[k][0] if k in roh else None) for k in STEUERBLOCK_FELDER}
+    if all(v in (None, "") for v in werte.values()):
+        return
+    ziel.append({"satz": werte["steuerblock_satz"], "netto": werte["steuerblock_netto"],
+                 "ust": werte["steuerblock_ust"], "zeile": zeile})
 
 
 class Gruppen(OrderedDict):

@@ -48,6 +48,7 @@ def typ_name(typ: str) -> str:
         "summen": _("Summen"),
         "zahlung": _("Zahlung"),
         "lieferung": _("Lieferung"),
+        "steuer": _("Steuer je Satz"),  # ab rc3: Steuerblock je Satz
     }.get(typ, typ or _("Block"))
 
 

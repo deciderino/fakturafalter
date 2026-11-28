@@ -41,6 +41,10 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-109", "Rechnungsbetrag netto", "kopf", "zahl", False),
     ("BT-110", "Summe USt der Rechnung", "kopf", "zahl", False),
     ("BT-115", "Zahlbetrag", "kopf", "zahl", False),  # ab rc3
+    # ab rc3: Steuerblock je Satz (Block-Modus, eine Zeile je Steuersatz; nur in nicht wiederholenden Blöcken)
+    ("steuerblock_satz", "Steuersatz im Steuerblock", "kopf", "prozent", False),
+    ("steuerblock_netto", "Nettobetrag je Steuersatz", "kopf", "zahl", False),
+    ("steuerblock_ust", "USt-Betrag je Steuersatz", "kopf", "zahl", False),
     ("skonto_satz", "Skonto", "kopf", "prozent", False),
     ("skonto_tage", "Skontofrist (Tage)", "kopf", "tage", False),
     ("skonto_basisbetrag", "Skonto-Basisbetrag", "kopf", "zahl", False),
@@ -133,6 +137,7 @@ GRUPPE_REIHENFOLGE = (
     "beleg",
     "kunde",
     "summen",
+    "steuerblock",
     "nachlass",
     "zahlung",
     "lieferung",
@@ -143,6 +148,7 @@ GRUPPE_TITEL = {
     "beleg": "Beleg",
     "kunde": "Kunde / Käufer",
     "summen": "Summen und Steuer",
+    "steuerblock": "Steuer je Steuersatz (eine Zeile je Satz)",
     "nachlass": "Nachlässe und Zuschläge der Rechnung",
     "zahlung": "Zahlung und Skonto",
     "lieferung": "Lieferung",
@@ -165,6 +171,7 @@ _FELD_GRUPPE_IDS = {
         "BT-53", "BT-52", "BT-55", "BT-48", "BT-49", "BT-47",
     ),
     "summen": ("BT-109", "BT-110", "BT-112", "BT-115", "BT-113", "BT-111"),
+    "steuerblock": ("steuerblock_satz", "steuerblock_ust", "steuerblock_netto"),
     "nachlass": ("BT-94", "BT-92", "BT-97", "BT-99", "BT-101", "BT-104"),
     "zahlung": (
         "zahlungsart", "zahlungsziel_tage", "skonto_satz", "skonto_tage",
@@ -187,6 +194,11 @@ FELD_TOOLTIP = {
         "Zeile auf den Cent genau."
     ),
     "BT-115": "Betrag, den der Kunde überweisen soll, nach Abzug von Anzahlungen. Nur zum Abgleich.",
+    "steuerblock_satz": "Steuersatz einer Zeile im Steuerblock, z. B. 19 oder 7 %. Eine Zeile je Steuersatz.",
+    "steuerblock_ust": (
+        "Umsatzsteuer für diesen Steuersatz in Euro. Fakturafalter übernimmt sie und prüft sie auf den Cent genau."
+    ),
+    "steuerblock_netto": "Nettobetrag für diesen Steuersatz. Wird mit der Summe der Positionen verglichen.",
     "BT-146": "Nettopreis je Preiseinheit, nicht die Zeilensumme. Beispiel: 1,00 € je Stück.",
     "BT-149": (
         "Auf wie viele Einheiten sich der Einzelpreis bezieht, oft 1. Beispiel: "
@@ -388,6 +400,9 @@ STANDARD_NAME: dict[str, tuple[str, str]] = {
     "BT-112": ("Gesamtbetrag einschließlich Umsatzsteuer", "Invoice total amount with VAT"),
     "BT-113": ("Vorauszahlungsbetrag", "Paid amount"),
     "BT-115": ("Fälliger Zahlungsbetrag", "Amount due for payment"),
+    "BT-116": ("Steuerbasisbetrag je Kategorie", "VAT category taxable amount"),
+    "BT-117": ("Steuerbetrag je Kategorie", "VAT category tax amount"),
+    "BT-119": ("Steuersatz der Kategorie", "VAT category rate"),
     "BT-120": ("Grund der Steuerbefreiung", "VAT exemption reason text"),
     "BT-124": ("Externe Unterlage (Speicherort)", "External document location"),
     "BT-126": ("Kennung der Rechnungsposition", "Invoice line identifier"),
@@ -430,6 +445,9 @@ FELD_STANDARD: dict[str, tuple[str, ...]] = {
     "kunden_name_3": ("BT-44",),
     "gesamtpreis_position": ("BT-131",),
     "ust_position": (),  # USt je Zeile: im Standard kein eigenes Feld (BT-117 gilt je Steuersatz)
+    "steuerblock_satz": ("BT-119",),
+    "steuerblock_netto": ("BT-116",),
+    "steuerblock_ust": ("BT-117",),
     "steuer": ("BT-151", "BT-152"),
     "belegart": ("BT-3",),
     "zahlungsart": ("BT-81",),
@@ -517,7 +535,10 @@ def bt_kurz(fid: str) -> str:
 
 
 def felder_in_gruppe(gruppe: str, *, wiederholend: bool) -> list[str]:
-    """Feld-IDs einer Gruppe, Pflichtfelder zuerst. Positionsfelder nur im wiederholenden Block."""
+    """Feld-IDs einer Gruppe, Pflichtfelder zuerst. Positionsfelder nur im wiederholenden Block, der Steuerblock
+    je Satz nur in einem nicht wiederholenden Block (ab rc3)."""
+    if gruppe == "steuerblock" and wiederholend:
+        return []
     ids = [f for f in _FELD_GRUPPE_IDS.get(gruppe, ()) if f in FELD]
     if not wiederholend:
         ids = [f for f in ids if FELD[f][2] != "position"]
@@ -930,18 +951,18 @@ def fehlende_pflicht(zuordnung: dict[str, str]) -> list[str]:
     return [FELD[f][1] for f, *_r, pflicht in FELDER if pflicht and not zuordnung.get(f)]
 
 
-# ab rc3: Die Quelle muss die Umsatzsteuer liefern – eine dieser Spalten genügt (oder ein Steuerblock je Satz)
-STEUERQUELLEN = ("BT-110", "ust_position", "BT-112", "BT-115")
+# ab rc3: Die Quelle muss die Umsatzsteuer liefern – eine dieser Spalten genügt (auch ein Steuerblock je Satz)
+STEUERQUELLEN = ("BT-110", "ust_position", "steuerblock_ust", "BT-112", "BT-115")
 STEUER_FEHLT = (
-    "Steuerbetrag: „Summe USt der Rechnung“, „USt-Betrag je Zeile“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ "
-    "(eins davon genügt)"
+    "Steuerbetrag: „Summe USt der Rechnung“, „USt-Betrag je Zeile“, „USt-Betrag je Steuersatz“, "
+    "„Rechnungsbetrag brutto“ oder „Zahlbetrag“ (eins davon genügt)"
 )
 
 
 def fehlende_steuer(zuordnung: dict[str, str], ohne_steuer: bool = False) -> list[str]:
     """[STEUER_FEHLT], wenn keine Spalte die Umsatzsteuer liefert. ``ohne_steuer``: Kleinunternehmer oder nur 0 %
     in der Steuerspalte – dann gibt es keinen Steuerbetrag."""
-    if ohne_steuer or any(zuordnung.get(f) for f in STEUERQUELLEN) or zuordnung.get("_steuerblock"):
+    if ohne_steuer or any(zuordnung.get(f) for f in STEUERQUELLEN):
         return []
     return [STEUER_FEHLT]
 

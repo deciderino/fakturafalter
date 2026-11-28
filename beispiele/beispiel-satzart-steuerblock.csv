@@ -1,0 +1,18 @@
+#Kopf
+Satzart;Rechnungsnr;Datum;Leistungsdatum;Kundennummer;Kunde;Straße;PLZ;Ort
+K;RE-2026-2205;18.11.2026;18.11.2026;K-2205;Beispiel Elektro KG;Beispielweg 5;12345;Musterstadt
+
+#Positionen
+Satzart;Artikel;Menge;Einheit;Einzelpreis;USt-Satz
+P;Schaltaktor 8-fach;1;Stück;129,00;19
+P;Einbau pauschal;1;pauschal;49,00;19
+P;Fachbuch Gebäudetechnik;2;Stück;24,90;7
+
+#Steuer
+Satzart;Steuersatz;Netto;USt
+T;19;178,00;33,82
+T;7;49,80;3,49
+
+#Summen
+Satzart;Gesamt Netto;Gesamt Brutto;Zahlungsziel ohne Abzug
+S;227,80;265,11;14

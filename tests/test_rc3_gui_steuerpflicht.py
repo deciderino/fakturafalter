@@ -61,3 +61,40 @@ def test_nur_null_prozent_braucht_keine_steuerspalte(fenster, qapp, tmp_path):
     assert d.zuordnung().get("steuer") == "Steuersatz"
     assert "Steuerbetrag" not in d.l_fehlt.text()
     d.reject()
+
+
+def _spalten_je_block(qapp, steuer_feld):
+    from fakturafalter.gui.blockassistent import SpaltenJeBlock
+
+    zeilen = [
+        ["Satzart", "Rechnungsnr", "Datum", "Kunde"], ["K", "RE-2026-2205", "18.11.2026", "Beispiel Elektro KG"],
+        ["Satzart", "Artikel", "Menge", "Einzelpreis", "USt-Satz"], ["P", "Schaltaktor", "1", "129,00", "19"],
+        ["Satzart", "Steuersatz", "Netto", "USt"], ["T", "19", "129,00", "24,51"],
+    ]
+    bloecke = [
+        {"typ": "kopf", "start": 1, "kopf": zeilen[0], "daten": [(2, zeilen[1])]},
+        {"typ": "positionen", "wiederholend": True, "start": 3, "kopf": zeilen[2], "daten": [(4, zeilen[3])]},
+        {"typ": "summen", "start": 5, "kopf": zeilen[4], "daten": [(6, zeilen[5])]},
+    ]
+    felder = {0: {1: "BT-1", 2: "BT-2", 3: "BT-44"}, 1: {1: "BT-153", 2: "BT-129", 3: "BT-146", 4: "steuer"},
+              2: {1: "steuerblock_satz", 2: "steuerblock_netto"}}
+    if steuer_feld:
+        felder[2][3] = steuer_feld
+    s = SpaltenJeBlock()
+    s.setzen(zeilen, bloecke, felder)
+    qapp.processEvents()
+    return s
+
+
+def test_block_assistent_steuerblock_erfuellt_pflicht(qapp):
+    s = _spalten_je_block(qapp, "steuerblock_ust")
+    assert "✓  Steuerbetrag" in s.l_pflicht.text()
+    assert s.l_pflicht_status.text() == "Alle Pflichtangaben der Rechnung sind zugeordnet."
+    s.close()
+
+
+def test_block_assistent_ohne_steuerbetrag_hinweis(qapp):
+    s = _spalten_je_block(qapp, None)
+    assert "○  Steuerbetrag – fehlt noch" in s.l_pflicht.text()
+    assert "eins davon genügt" in s.l_pflicht_status.text()
+    s.close()

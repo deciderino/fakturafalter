@@ -263,8 +263,8 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
     if gesamt is None:
         if r.steuer_pflicht:
             r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle. Bitte im Profil „Summe USt“, „USt-Betrag je "
-                      "Zeile“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ zuordnen (eins davon genügt) – Fakturafalter "
-                      "legt die Umsatzsteuer nicht selbst fest", "BT-110")
+                      "Zeile“, „USt-Betrag je Steuersatz“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ zuordnen (eins "
+                      "davon genügt) – Fakturafalter legt die Umsatzsteuer nicht selbst fest", "BT-110")
         return a
     if not _cent_genau(r, gesamt, woher, "BT-110"):
         return a
