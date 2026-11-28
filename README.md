@@ -16,7 +16,7 @@ Typischerweise kommen die Exporte als CSV, Excel oder XML; bei Bedarf erzeugst d
 auch aus einem fertigen Rechnungs-PDF. Heraus kommt immer ZUGFeRD: PDF/A-3 mit eingebetteter
 XML nach EN 16931. Du kannst einen Eingangsordner überwachen oder Dateien und Ordner von Hand
 umwandeln – auch per Ziehen ins Fenster. Jede Rechnung wird lokal geprüft und im Ausgang
-abgelegt. Von dort übernimmt sie dein Archiv (z. B. ELO), ein anderes Programm oder du selbst.
+abgelegt. Von dort übernimmt sie dein Archiv- oder DMS-Programm oder du selbst.
 
 ## Für wen ist Fakturafalter?
 
@@ -198,7 +198,7 @@ Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. De
 ## Geplante Funktionen
 
 - *geplant:* Anlagen aus der CSV (eingebettete Dateien), Abschlags-, Teil- und Schlussrechnungen.
-- *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, Word- und Textdateien
+- *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, Textdokumente
   (`.docx`, `.doc`, `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und
   unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV exportieren.
 

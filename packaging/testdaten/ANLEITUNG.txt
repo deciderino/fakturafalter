@@ -8,7 +8,7 @@ stehen für Exporte einer Warenwirtschaft (ERP).
 von Hand und per Ziehen ins Fenster, BT-Nummern als Spaltennamen, Layout-Editor im Layoutformat 2
 („Briefpapier enthält …“, Pflichtangaben-Prüfung, Platzhalter). Layouts bis 1.0.0-rc1 werden abgelehnt
 und im Editor neu eingerichtet; CSV-Profile aus 1.0.0-rc1 bleiben gültig.
-Nicht unterstützt: Word/ODT/RTF und das alte .xls (Tipp: als PDF speichern und „Nur PDF“ anlernen,
+Nicht unterstützt: Textdokumente (.docx, .doc, .odt, .rtf) und das alte .xls (Tipp: als PDF speichern und „Nur PDF“ anlernen,
 oder als CSV exportieren).
 
 1.0.0-rc1: CSV-Profile aus 0.9.11 werden abgelehnt (Profilformat 2). Die alte
@@ -468,7 +468,7 @@ und ein Blatt „Notizen“; Spalte „Bestellnummer (BT-13)“).
 5. Dasselbe mit der .ods. Ohne Klicken: beispiele/rc2/profil-rc2-excel.yaml bzw. profil-rc2-ods.yaml
    über „Profil übernehmen…“.
 6. Eine fiktive .docx, .odt oder .xls über „Umwandeln …“: Hinweis „übersprungen … nicht unterstützt“
-   mit Tipp (Word/ODT als PDF speichern und „Nur PDF“ anlernen oder als CSV exportieren; .xls als
+   mit Tipp (Textdokumente als PDF speichern und „Nur PDF“ anlernen oder als CSV exportieren; .xls als
    .xlsx speichern). Im Eingang: die Datei geht nach Fehler, die _fehler.txt nennt denselben Tipp.
 
 

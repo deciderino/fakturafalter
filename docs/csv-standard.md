@@ -514,7 +514,7 @@ Strukturiertes Skonto (§ 4.6) und das eingebaute Standardprofil sind
 ### 8.2 Nicht unterstützt
 
 - **Verkäufer außerhalb Deutschlands** (BT-40 ≠ DE).
-- **Word- und Textverarbeitungsdateien** (`.docx`, `.doc`, `.odt`, `.rtf`) und das
+- **Textdokumente** (`.docx`, `.doc`, `.odt`, `.rtf`) und das
   alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und unter
   „Nur PDF“ anlernen, oder aus der Warenwirtschaft (ERP) als CSV exportieren
   (bzw. `.xls` als `.xlsx` speichern).
@@ -627,4 +627,4 @@ Spezifikation erhöhen und die Änderung in der Liste unten eintragen.
 | 1.4 | 26.11.2026 | Satzart als Anfangsregel im optionalen Block-Eingang, Spalten je Block (Name und Position) und farbiger Assistent: *verfügbar ab 0.9.10*. Der Export-Standard bleibt eine Zeile je Position.
 | 1.5 | 26.11.2026 | Optionaler Block-Eingang: Blöcke frei anlegen und benennen, Blockart (normal / sich wiederholend) manuell, Satzart-Wert auch in einer Datenzeile (z. B. `#Kopf`, `#Beleg`), mehrere normale Blöcke (Kunde und Beleg) ohne Kollision, Pflichtfelder inkl. Käufername oder Kundennummer vor dem Weiter im Spalten-Schritt: *verfügbar ab 0.9.11*. Ab 0.9.11.1 liest der Eingang die Blockspalten gegen die jeweilige Block-Kopfzeile (wie die Vorschau); der Export-Standard bleibt eine Zeile je Position. Ab 0.9.11.2 gelten EURO/Euro/€/EUR als EUR; Text- und Restzeilen im Positionsblock lösen keine falsche Meldung „Spalte fehlt“ aus.
 | 1.6 | 27.11.2026 | App 1.0.0-rc1. Kundenname (BT-44) ist Pflichtspalte des Standardformats, Kundennummer optional. Der Kundenstamm entfällt; Käuferangaben kommen aus der Quelle. Profile im Format 1 werden abgelehnt (neu einrichten oder bei 0.9.11 bleiben). XRechnung zusätzlich über eine einfache Liste in den Einstellungen (Name und/oder Nummer, optionale Leitweg-ID). Marker *nicht unterstützt* (früher: nicht vorgesehen).
-| 1.7 | 27.11.2026 | App 1.0.0-rc2. Spaltennamen dürfen BT-Nummern sein (`BT-13` …), *verfügbar ab 1.0.0-rc2*. Excel (`.xlsx`) und LibreOffice Calc (`.ods`) über ein Profil (Blatt und Kopfzeile im Assistenten), *verfügbar ab 1.0.0-rc2*. Word/ODT/RTF und `.xls`: *nicht unterstützt* (mit Tipp). Der Export-Standard bleibt CSV, eine Zeile je Position.
+| 1.7 | 27.11.2026 | App 1.0.0-rc2. Spaltennamen dürfen BT-Nummern sein (`BT-13` …), *verfügbar ab 1.0.0-rc2*. Excel (`.xlsx`) und LibreOffice Calc (`.ods`) über ein Profil (Blatt und Kopfzeile im Assistenten), *verfügbar ab 1.0.0-rc2*. Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und `.xls`: *nicht unterstützt* (mit Tipp). Der Export-Standard bleibt CSV, eine Zeile je Position.

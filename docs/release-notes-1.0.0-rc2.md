@@ -79,7 +79,7 @@ erscheint.
   Standardlayout. Mit „Original-Druck verwenden“ ändert sich nichts.
   CSV-Profile (Profilformat 2) sind nicht betroffen.
 
-- **Nicht unterstützt: Word und Textdateien.** `.docx`, `.doc`, `.odt`, `.rtf`
+- **Nicht unterstützt: Textdokumente (.docx, .doc, .odt, .rtf).** Diese Dateien
   werden nicht gelesen. Tipp: als PDF speichern und unter „Nur PDF“ anlernen,
   oder aus der Warenwirtschaft (ERP) als CSV exportieren.
 

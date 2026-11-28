@@ -355,7 +355,7 @@ Validierungsprüfung, Prüfansicht, Ausgang). Deine **Originale bleiben
 unangetastet**: verarbeitet wird eine Kopie, die danach wie eine Datei aus dem
 Eingang in `Erledigt`, `Zu prüfen` oder `Fehler` landet. Bei einem Ordner zählen
 nur die Dateien direkt darin (keine Unterordner). Passt eine Datei zu keinem
-Eingangsformat (z. B. Word), sagt Fakturafalter das, statt sie still zu
+Eingangsformat (z. B. Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`)), sagt Fakturafalter das, statt sie still zu
 überspringen.
 
 **Ausgang als Postbox.** In den Ausgang kommt nur die fertige, geprüfte Datei,
@@ -784,8 +784,8 @@ Profilformat 2 der CSV-Profile ist davon nicht betroffen.
 
 Stand der Funktionen in 1.0: *geplant* sind Anlagen aus der CSV sowie
 Abschlags-, Teil- und Schlussrechnungen; *nicht unterstützt* sind OCR, eine
-Layout-Erkennung ohne Vorlage, Word- und Textdateien (`.docx`, `.doc`, `.odt`,
-`.rtf`) und das alte Excel-Format `.xls`. Tipp für Word/ODT: als PDF speichern
+Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`,
+`.rtf`) und das alte Excel-Format `.xls`. Tipp für Textdokumente: als PDF speichern
 und unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV
 exportieren.
 

@@ -45,8 +45,8 @@ eine CSV („Neue CSV einrichten…“, Dateiauswahl „CSV- und Tabellendateien
 - Die Tabellen laufen über den Eingangsordner und über **Umwandeln …** im Hauptfenster.
 
 *Nicht unterstützt:* das alte Excel-Format `.xls` (in Excel als `.xlsx` speichern),
-verschlüsselte Mappen sowie Word- und Textdateien (`.docx`, `.doc`, `.odt`, `.rtf`).
-Tipp für Word/ODT: als PDF speichern und unter „Nur PDF“ anlernen, oder aus der
+verschlüsselte Mappen sowie Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`).
+Tipp für Textdokumente: als PDF speichern und unter „Nur PDF“ anlernen, oder aus der
 Warenwirtschaft (ERP) als CSV exportieren.
 
 ## Spaltennamen mit BT-Nummer (ab 1.0.0-rc2)
@@ -385,5 +385,5 @@ Beispiel: `beispiele/industrie/absender-normteile.csv` (erfunden).
 
 - *unterstützt:* eine Zeile je Position, Blöcke mit eigener Kopfzeile, Satzart-Spalte, Festbreite, Skonto in zwei Stufen (maschinenlesbar in BT-20), Excel `.xlsx` und LibreOffice `.ods` (ab 1.0.0-rc2), BT-Nummern als Spaltennamen (ab 1.0.0-rc2).
 - *geplant:* Anlagen aus der CSV, Abschlags-, Teil- und Schlussrechnungen.
-- *nicht unterstützt:* OCR, Layout-Erkennung ohne Vorlage, Word/ODT/RTF und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
+- *nicht unterstützt:* OCR, Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
 

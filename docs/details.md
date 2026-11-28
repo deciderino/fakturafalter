@@ -29,8 +29,7 @@ Wer Ordner getrennt braucht (z. B. Ausgang auf einem Netzlaufwerk): Einstellunge
 
 ## Ausgang, Protokoll und Dateihandling (ab 0.9.6)
 
-Der Ausgang ist eine reine Postbox: Ein Archiv, das den Ordner überwacht (z. B. ELO), ein anderes Programm oder
-ein Mensch darf ihn jederzeit leeren.
+Der Ausgang ist eine reine Postbox: Dein Archiv- oder DMS-Programm oder du selbst darf ihn jederzeit leeren.
 
 - **Erzeugen und Prüfen** geschehen in einem eigenen Ordner im System-Temp (`fakturafalter-…`), der danach sofort
   gelöscht wird. Erst die fertige, geprüfte Datei kommt in den Ausgang – je Datei atomar (Umbenennen), die

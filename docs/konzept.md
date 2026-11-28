@@ -25,7 +25,7 @@ Legende: ✅ geprüft (Quelle am 31.10.2026 abgerufen) · ⚠️ unsicher / nur 
 | **csv2zugferd** – https://github.com/rillsoft/csv2zugferd · https://zugferd-tools.de/ | CSV + vorhandene PDF + YAML-Mapping → ZUGFeRD-PDF/A-3 | Apache-2.0, .NET-CLI | **kein XRechnung-XML**, kein Hotfolder, keine UI, PDF muss schon da sein, Basis ZUGFeRD-csharp (Wartung endet 30.11.2026, s.u.) |
 | **Mustang CLI** – https://github.com/ZUGFeRD/mustangproject | Validieren, PDF+XML kombinieren, Visualisierung | Apache-2.0, Java | reine Kommandozeile, kein Hotfolder, keine UI |
 | **Rechnungsfuchs** – https://github.com/oskarwalluga-cmyk/rechnungsfuchs | Rechnungseditor, XRechnung-UBL, ZUGFeRD (Pro) | Open Core | Editor zum Tippen, **keine** Massen-/Ordnerverarbeitung |
-| **W-Pferd** – https://x-pferd.de/w-pferd/ | E-Rechnung aus mitgelieferter Word-Vorlage | ⚠️ ca. 85 € netto/Rechner (lt. Suchergebnis) | nur eigene Vorlage, kein Hotfolder |
+| **W-Pferd** – https://x-pferd.de/w-pferd/ | E-Rechnung aus mitgelieferter Vorlage für Textdokumente | ⚠️ ca. 85 € netto/Rechner (lt. Suchergebnis) | nur eigene Vorlage, kein Hotfolder |
 | **XRechnung PRO Konverter** – https://xrechnung.pro/xrechnung-konverter-tool/ | Hotfolder, Windows-Dienst | ⚠️ kommerziell, volumenabhängig, lt. Suchergebnis Internet nötig | Cloud-Abhängigkeit, Windows-only |
 | **PDF2PDFA-FM** – https://www.pdfa.at/ | PDF→PDF/A/ZUGFeRD, Ordnerüberwachung, Windows-Dienst | kommerziell | erwartet fertiges XML bzw. PDF; Windows-only |
 
@@ -88,7 +88,7 @@ Legende: ✅ geprüft (Quelle am 31.10.2026 abgerufen) · ⚠️ unsicher / nur 
 | Option | Qualität docx | PDF/A | Bundle | Lizenz | Anmerkung |
 |---|---|---|---|---|---|
 | **LibreOffice headless** (`soffice --headless --convert-to pdf:writer_pdf_Export:{"SelectPdfVersion":…}`) | sehr gut | PDF/A-1b/2b/3b direkt ⚠️ Filteroption je Version testen | **groß**: ~300–400 MB; Windows: LibreOffice Portable (PortableApps), Linux: offizielle LO-AppImage | MPL-2.0 | beste Wahl; eigenes `-env:UserInstallation`-Profil, Prozess-Queue (nicht parallel) |
-| MS Word per COM (docx2pdf) | perfekt | nur PDF/A-1b/2b (⚠️), Nachkonvertierung nötig | 0 MB, aber Word nötig | proprietär | nur Windows, nicht im Dienst (Session 0) – nur als „wenn vorhanden“-Option |
+| Textverarbeitung per COM (docx2pdf) | perfekt | nur PDF/A-1b/2b (⚠️), Nachkonvertierung nötig | 0 MB, aber ein Textverarbeitungsprogramm nötig | proprietär | nur Windows, nicht im Dienst (Session 0) – nur als „wenn vorhanden“-Option |
 | python-docx + fpdf2/reportlab + pikepdf | schwach (Layout geht verloren) | selbst bauen (Fonts einbetten, OutputIntent, XMP) | klein | MIT/LGPL/BSD/MPL | **gut für .txt**, schlecht für docx |
 | docx4j + Apache FOP (Java) | mittel | PDF/A via FOP ⚠️ A-3-Support prüfen | im JRE-Bundle | Apache-2.0 | Fallback ohne LO |
 | Ghostscript (PDF → PDF/A) | – | PDF/A-2b/3b | ~50 MB | **AGPL-3.0** | nur zur Nachkonvertierung; AGPL mit GPL-3 kompatibel, aber Pflichten beachten |
@@ -620,7 +620,7 @@ Größen grob: App ~80 MB + JRE ~50 MB + Mustang ~60 MB = **~190 MB ohne LibreOf
 ---
 
 ## 6. Offene Fragen an den Nutzer
-1. **docx-Treue vs. Größe:** LibreOffice mitliefern (+~350 MB, beste Darstellung) oder Variante „Sichtteil aus Daten erzeugen“ / installiertes LibreOffice/Word nutzen?
+1. **docx-Treue vs. Größe:** LibreOffice mitliefern (+~350 MB, beste Darstellung) oder Variante „Sichtteil aus Daten erzeugen“ / installiertes LibreOffice oder ein Textverarbeitungsprogramm nutzen?
 2. **Hauptziel:** Überwiegend XRechnung (z. B. Behörden, Leitweg-ID) oder ZUGFeRD an Firmen? Davon hängt der Default und die Priorität der docx-Konvertierung ab.
 3. **Woher kommen CSV/JSON?** Eigenes Tool/ERP-Export (welches Format, eine Datei je Rechnung oder Sammel-CSV) oder von Hand? Braucht es Gutschriften/Korrekturen, Abschlagsrechnungen, Reverse Charge, Kleinunternehmer?
 4. ~~Lizenz: GPL-3.0 oder PySide6?~~ → entschieden: Apache-2.0 + PySide6 (Phase 2a).
