@@ -58,7 +58,7 @@ def test_standard_ist_format2_und_wie_rc1():
     assert _text(pdf).count(r.verkaeufer.name) == 3
     assert r.verkaeufer.ust_id in _text(pdf)
     befund = layout.pflicht_pruefen(v, r.verkaeufer, r.zahlung)
-    assert befund.ok and befund.doppelt  # Name/Anschrift in Absender und Fußzeile: nur Hinweis
+    assert befund.ok and befund.fehler == []  # Name/Anschrift in Absender und Fußzeile: ab rc3 kein Hinweis
 
 
 @pytest.mark.parametrize("roh", [{"version": 1, "raster": 5}, {"raster": 5}, {"version": "eins"}])
@@ -100,7 +100,7 @@ def test_briefpapier_enthaelt_druckt_nicht_doppelt():
     assert "Gesamtbetrag" in _text(pdf) or "Summe" in _text(pdf)
     b = layout.pflicht_pruefen(v, r.verkaeufer, r.zahlung)
     assert b.ok, b.fehler
-    assert any("Briefpapier" in x and "nicht noch einmal" in x for x in b.doppelt)
+    assert not hasattr(b, "doppelt")  # ab rc3: Doppeltes ist kein Hinweis mehr
     # ohne Briefpapier zählt der Haken nicht (z. B. nicht PDF/A-taugliches Briefpapier entfernt)
     s.briefpapier = ""
     pdf2 = sicht.erzeugen(r, vorlage=v, sprache="de")
@@ -174,21 +174,21 @@ def test_ust_steuernummer_register_bank_bedingt():
     assert layout.pflicht_pruefen(v, vk, r.zahlung).ok
 
 
-def test_folgeseite_ohne_verkaeufer_nur_hinweis():
+def test_folgeseite_ohne_verkaeufer_kein_hinweis():
     r = _r()
     v = layout.standard()
     v.folgeseite.bausteine["absender"].sichtbar = False
     v.folgeseite.bausteine["fusszeile"].angaben = ["bank"]
     b = layout.pflicht_pruefen(v, r.verkaeufer, r.zahlung)
     assert b.ok
-    assert "Folgeseite: Der Verkäufer steht hier nicht – das ist in Ordnung, er steht auf Seite 1." in b.hinweise
+    assert b.fehler == [] and not hasattr(b, "hinweise")  # ab rc3: nur Fehlendes wird gemeldet
 
 
-def test_doppelt_ist_nur_hinweis():
+def test_doppelt_kein_hinweis_mehr():
+    """rc3 (Testfund deciderino): Name in Absender und Fußzeile ist zulässig und wird nicht mehr gemeldet."""
     r = _r()
     b = layout.pflicht_pruefen(layout.standard(), r.verkaeufer, r.zahlung)
-    assert b.ok
-    assert "Seite 1: Der Verkäufername steht doppelt (Absender und Fußzeile)." in b.doppelt
+    assert b.ok and b.fehler == []
 
 
 def test_ueberlappung_absender_ausgeblendet_erlaubt():
@@ -306,7 +306,7 @@ def test_editor_angaben_und_pruefung(qapp, tmp_path):
         w.waehlen(fuss)
         assert w.sichtbar.isEnabled() and "nicht fest vorgeschrieben" in w.e_hinweis.text()
         assert not w.angaben["bank"].isHidden() and w.angaben["ruecksendezeile"].isHidden()
-        assert w.pruef_fehler.isHidden() and not w.pruef_doppelt.isHidden()  # Doppeltes: gelber Hinweis
+        assert w.pruef_fehler.isHidden() and not hasattr(w, "pruef_doppelt")  # rc3: kein Hinweis auf Doppeltes
         w.angaben["anschrift"].setChecked(False)
         assert fuss.angaben and "anschrift" not in fuss.angaben
         w.waehlen(w.seite.bausteine["absender"])

@@ -722,15 +722,13 @@ class LayoutEditor(QDialog):
         self.status = lbl("", "sub", umbruch=True)
         self.status.setMinimumHeight(40)
         sv.addWidget(self.status)
-        # Pflichtangaben (§ 14 Abs. 4 UStG): rot = fehlt (blockiert Speichern), gelb = doppelt (Hinweis)
+        # Pflichtangaben (§ 14 Abs. 4 UStG): rot = fehlt (blockiert Speichern). Ab rc3 kein gelber Hinweis mehr
+        # auf Doppeltes – gemeldet wird nur, was fehlt.
         self.pruef_fehler = lbl("", "", umbruch=True)
         self.pruef_fehler.setObjectName("pruef_fehler")
-        self.pruef_doppelt = lbl("", "", umbruch=True)
-        self.pruef_doppelt.setObjectName("pruef_doppelt")
         hb = QHBoxLayout()
         hb.setSpacing(8)
         hb.addWidget(self.pruef_fehler, 1)
-        hb.addWidget(self.pruef_doppelt, 1)
         sv.addLayout(hb)
         fh.addLayout(sv, 1)
         self.b_eigen = knopf(_("Eigenes Layout anlegen"), klick=self._eigen_anlegen)
@@ -989,25 +987,15 @@ class LayoutEditor(QDialog):
         c = self.c
         if not self.eigen:
             self.pruef_fehler.setVisible(False)
-            self.pruef_doppelt.setVisible(False)
             return
         b = self.pflichtbefund()
         rot = b.fehler
-        gelb = b.doppelt + b.hinweise
         self.pruef_fehler.setText(
             (_("Fehlt (Speichern nicht möglich):") + "\n• " + "\n• ".join(rot)) if rot else ""
         )
         self.pruef_fehler.setVisible(bool(rot))
         self.pruef_fehler.setStyleSheet(
             f"background:{c['er_bg']}; color:{c['er_t']}; border:1px solid {c['err']}; "
-            "border-radius:6px; padding:6px 10px;"
-        )
-        self.pruef_doppelt.setText(
-            (_("Hinweis:") + "\n• " + "\n• ".join(gelb)) if gelb else ""
-        )
-        self.pruef_doppelt.setVisible(bool(gelb))
-        self.pruef_doppelt.setStyleSheet(
-            f"background:{c['in_bg']}; color:{c['in_t']}; border:1px solid {c['busy']}; "
             "border-radius:6px; padding:6px 10px;"
         )
 

@@ -282,9 +282,9 @@ Die strukturierten Daten (XML) ändert es nicht.
   Steuernummer (die, die im Absender steht), das Handelsregister nur, wenn keine
   USt-IdNr. eingetragen ist, die Bank nur bei Überweisung mit IBAN (im Baustein
   „Zahlung / Bank“, in der Fußzeile oder im Briefpapier). Fehlt etwas,
-  steht es im **roten Kasten** und Speichern ist gesperrt. Steht etwas doppelt,
-  erscheint ein **gelber Hinweis**; Speichern bleibt möglich. Fakturafalter hakt
-  nichts von selbst ab.
+  steht es im **roten Kasten** und Speichern ist gesperrt. Steht eine Angabe
+  mehrfach auf der Seite, ist das zulässig und wird nicht gemeldet. Fakturafalter
+  hakt nichts von selbst ab.
 - Die **Folgeseite** braucht Rechnungskopf und Positionen (die Summen stehen auf
   der letzten Seite). Der Verkäufer muss dort nicht stehen – er steht auf Seite 1.
 - Bausteine mit Pflichtangaben dürfen sich nicht überlappen (rote Rahmen).

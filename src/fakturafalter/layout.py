@@ -15,7 +15,7 @@ Layoutformat 2 (1.0.0-rc2):
   hakst du an, was schon draufsteht (``briefpapier_enthaelt`` – das druckt Fakturafalter auf der Seite nicht noch
   einmal). Die Empfängeranschrift hat einen Schalter für die Rücksendezeile.
 - Statt fester Pflichtbausteine prüft :func:`pflicht_pruefen`, ob jede Pflichtangabe nach § 14 Abs. 4 UStG
-  mindestens einmal auf der Rechnung steht (fehlend = Fehler, doppelt = Hinweis).
+  mindestens einmal auf der Rechnung steht (fehlend = Fehler; Doppeltes meldet es ab rc3 nicht mehr).
 - Layouts im Format 1 (oder ohne Version) werden abgelehnt (:class:`LayoutAlt`), ohne Migration; die Datei bleibt
   unangetastet.
 """
@@ -398,9 +398,7 @@ def pruefen(v: Vorlage, t=lambda s: s) -> list[str]:
 # ---------------------------------------------------------------- Pflichtangaben (§ 14 Abs. 4 UStG)
 @dataclass
 class Pflichtbefund:
-    fehler: list[str] = field(default_factory=list)    # blockiert Speichern / Erzeugen
-    doppelt: list[str] = field(default_factory=list)   # Hinweis, Speichern möglich
-    hinweise: list[str] = field(default_factory=list)  # ruhige Hinweise (z. B. Folgeseite ohne Verkäufer)
+    fehler: list[str] = field(default_factory=list)    # fehlende Pflichtangaben: blockiert Speichern / Erzeugen
 
     @property
     def ok(self) -> bool:
@@ -446,8 +444,9 @@ def pflicht_pruefen(v: Vorlage, verkaeufer=None, zahlung=None, t=lambda s: s) ->
     - Seite 1: Name, Anschrift, USt-IdNr. oder Steuernummer (die, die im Profil steht), Handelsregister nur ohne
       USt-IdNr. (wenn eingetragen) – im Briefpapier oder in einem sichtbaren Baustein.
     - Bank nur bei Überweisung mit IBAN im Profil, rechnungsweit (Zahlung, Fußzeile oder Briefpapier).
-    - Folgeseite: Rechnungskopf und Positionen; ohne Verkäufer nur ein ruhiger Hinweis.
-    - Doppelt (Briefpapier und Baustein oder zwei Bausteine): Hinweis."""
+    - Folgeseite: Rechnungskopf und Positionen (der Verkäufer muss dort nicht stehen).
+    - Ab rc3 nur noch Fehlendes; Doppeltes ist kein Hinweis mehr (gedruckt wird es trotzdem nur einmal, wenn es
+      im Briefpapier angehakt ist)."""
     b = Pflichtbefund()
     s1, sf = v.seite1, v.folgeseite
     ust = bool(getattr(verkaeufer, "ust_id", "")) if verkaeufer is not None else True
@@ -492,25 +491,8 @@ def pflicht_pruefen(v: Vorlage, verkaeufer=None, zahlung=None, t=lambda s: s) ->
         e = sf.bausteine.get(k)
         if e is None or not e.sichtbar:
             b.fehler.append(t("Folgeseite: {name} fehlt.").format(name=t(NAMEN[k])))
-    if not _quellen(sf, "name", t):
-        b.hinweise.append(t("Folgeseite: Der Verkäufer steht hier nicht – das ist in Ordnung, er steht auf Seite 1."))
-    # Doppeltes
-    for name in SEITEN:
-        s = v.seite(name)
-        titel = t("Seite 1") if name == "seite1" else t("Folgeseite")
-        for a in ("name", "anschrift", "ust_id", "steuernummer", "register", "bank"):
-            q = _quellen(s, a, t)
-            if len(q) > 1:
-                satz = t(_ANGABE_SATZ[a])
-                if s.im_briefpapier(a):
-                    b.doppelt.append(
-                        t("{seite}: {angabe} steht im Briefpapier und ist zusätzlich in {wo} angehakt – gedruckt wird "
-                          "sie dort nicht noch einmal.").format(seite=titel, angabe=satz, wo=", ".join(q[1:]))
-                    )
-                else:
-                    b.doppelt.append(
-                        t("{seite}: {angabe} steht doppelt ({wo}).").format(seite=titel, angabe=satz, wo=" und ".join(q))
-                    )
+    # ab rc3 keine Hinweise mehr auf Doppeltes (Briefpapier + Baustein, zwei Bausteine) oder auf eine
+    # Folgeseite ohne Verkäufer: gemeldet wird nur, was fehlt
     return b
 
 

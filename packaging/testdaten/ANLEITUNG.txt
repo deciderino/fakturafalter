@@ -491,10 +491,10 @@ Test 27: Layout-Editor, Layoutformat 2 (neu in 1.0.0-rc2)
    anhaken → roter Kasten leer. Ebenso: „Bank“ abwählen und „Zahlung / Bank“ ausblenden → „Die
    Bankverbindung (IBAN) fehlt …“ (Zahlungsart Überweisung mit IBAN).
 2. Absender ausblenden (Sichtbar aus). Name und Anschrift stehen noch in der Fußzeile → kein roter
-   Kasten. Im Standard steht ein gelber Hinweis „steht doppelt (Absender und Fußzeile)“ – Speichern
-   geht trotzdem.
+   Kasten. Dass Name und Anschrift im Standard doppelt stehen (Absender und Fußzeile), meldet die App
+   ab 1.0.0-rc3 nicht mehr – Speichern geht.
 3. Briefpapier laden (Test 6) und im Dialog „Name“ anhaken: der Name entfällt in Absender und
-   Fußzeile dieser Seite, ein gelber Hinweis erklärt das; die Haken an den Bausteinen bleiben.
+   Fußzeile dieser Seite (kein Hinweis mehr dazu); die Haken an den Bausteinen bleiben.
 4. Textfeld hinzufügen → „Platzhalter einfügen…“ → „Bestellnummer (BT-13)“; unter „Eigene Spalten aus
    deinen CSV-Profilen“ stehen nicht zugeordnete Spalten (nach Test 25: „Bauleiter“).
    Fertige Vorlage: der Block „layout:“ aus beispiele/rc2/layout-platzhalter-fiktiv.yaml mit der
