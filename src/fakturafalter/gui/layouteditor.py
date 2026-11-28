@@ -49,7 +49,7 @@ from PySide6.QtWidgets import (
 from .. import beispielrechnung, pdfa, sicht, validierung
 from .. import layout as lay
 from ..modell import Partei, Zahlung
-from . import texte
+from . import texte, thema
 from .bausteine import ToastStapel, knopf, lbl
 from .texte import _
 
@@ -224,7 +224,7 @@ class BlockItem(QGraphicsRectItem):
         farbe = (
             QColor(c["err"])
             if self.fehler
-            else QColor(c["acc"] if sel else ("#333333" if self.e.oben else "#7a7a7a"))
+            else QColor(thema.AUSWAHL_PAPIER if sel else ("#333333" if self.e.oben else "#7a7a7a"))
         )
         pen = QPen(farbe, 2.5 if sel else 1.4)
         pen.setCosmetic(True)
@@ -245,7 +245,7 @@ class BlockItem(QGraphicsRectItem):
         p.setPen(QColor("#ffffff"))
         p.drawText(QRectF(S, -h, w, h), Qt.AlignmentFlag.AlignVCenter, t)
         if sel:
-            p.setBrush(QColor(c["acc"]))
+            p.setBrush(QColor(thema.AUSWAHL_PAPIER))
             p.setPen(Qt.PenStyle.NoPen)
             d = 2.2 * S
             for pt in self._punkte().values():

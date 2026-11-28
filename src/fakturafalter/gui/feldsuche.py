@@ -66,7 +66,7 @@ class BtDelegate(QStyledItemDelegate):
         f = QFont(opt.font)
         f.setBold(False)
         painter.setFont(f)
-        painter.setPen(QColor(c["fg"] if markiert else c["sub"]))
+        painter.setPen(QColor(c.get("sel_t", c["fg"]) if markiert else c["sub"]))  # rc3: Schrift der Auswahl
         r = text_rect.adjusted(x - text_rect.left(), 0, 0, 0)
         painter.drawText(r, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), fm.elidedText(bt, Qt.TextElideMode.ElideRight, r.width()))
         painter.restore()

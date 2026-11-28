@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -90,19 +90,33 @@ def typ_farbe(typ: str, wiederholend: bool = False, palette=None) -> tuple[QColo
 
 
 class _AuswahlDelegate(QStyledItemDelegate):
-    """Auswahl als transparente Auflage, damit Blockfarbe und Schrift bleiben."""
+    """Hell: Auswahl als transparente Auflage, damit Blockfarbe und Schrift bleiben.
+    Dunkel (ab rc3): deckende Auswahlfarbe mit dunkler Schrift – die weiße Auflage (16 %) war auf den dunklen
+    Blockfarben kaum zu sehen (Kontrast ≈ 1,3:1)."""
 
     def __init__(self, tabelle: "BlockTabelle", parent=None):
         super().__init__(parent)
         self._t = tabelle
+        self._dunkel_auswahl = False
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if self._dunkel_auswahl:
+            hg, schrift = thema.AUSWAHL_DUNKEL
+            option.backgroundBrush = QBrush(QColor(hg))
+            option.palette.setColor(QPalette.ColorRole.Text, QColor(schrift))
 
     def paint(self, painter, option, index):
         opt = QStyleOptionViewItem(option)
+        gewaehlt = bool(option.state & QStyle.StateFlag.State_Selected)
         opt.state &= ~QStyle.StateFlag.State_Selected
-        super().paint(painter, opt, index)
-        if option.state & QStyle.StateFlag.State_Selected:
-            overlay = QColor(0, 0, 0, 36) if self._t._hell else QColor(255, 255, 255, 40)
-            painter.fillRect(option.rect, overlay)
+        self._dunkel_auswahl = gewaehlt and not self._t._hell
+        try:
+            super().paint(painter, opt, index)
+        finally:
+            self._dunkel_auswahl = False
+        if gewaehlt and self._t._hell:
+            painter.fillRect(option.rect, QColor(0, 0, 0, 36))
 
 
 class _Farbkasten(QWidget):
@@ -1180,8 +1194,12 @@ class SpaltenJeBlock(QWidget):
             for j in range(n_c):
                 val = row[j] if j < len(row) else ""
                 it = QTableWidgetItem(val)
-                if j == self.spalte_i:
-                    it.setBackground(QBrush(QColor(hg).lighter(130) if self._hell else QColor(hg).lighter(140)))
+                gewaehlt = j == self.spalte_i
+                if gewaehlt and not self._hell:  # ab rc3: deutliche Auswahlfarbe (rc2: lighter(140) ≈ 1,3:1)
+                    it.setBackground(QBrush(QColor(thema.AUSWAHL_DUNKEL[0])))
+                    it.setFont(fett)
+                elif gewaehlt:
+                    it.setBackground(QBrush(QColor(hg).lighter(130)))
                     it.setFont(fett)
                 elif ist_marker:
                     pal = thema.block_palette(self._hell)
@@ -1193,7 +1211,9 @@ class SpaltenJeBlock(QWidget):
                     it.setBackground(QBrush(hg))
                     if ist_kopf:
                         it.setFont(fett)
-                if not ist_marker:
+                if gewaehlt and not self._hell:
+                    it.setForeground(QBrush(QColor(thema.AUSWAHL_DUNKEL[1])))
+                elif not ist_marker:
                     it.setForeground(QBrush(fg))
                 t.setItem(ri, j + 1, it)
             t.setRowHeight(ri, 26)

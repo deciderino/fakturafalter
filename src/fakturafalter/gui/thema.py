@@ -7,6 +7,13 @@ from __future__ import annotations
 ZIEL_PX = 48  # Mindesthöhe für Knöpfe/Reiter/Kästchen (44 px + 2 x 2 px Rahmen)
 
 
+# ab 1.0.0-rc3: Auswahlfarbe im dunklen Theme (Hintergrund, Schrift). Kontrast gegen alle dunklen Flächen
+# (Fenster, Tabellen, Blockfarben) mindestens 5,9:1, Schrift darauf 9,5:1 (WCAG: Fläche 3:1, Text 4,5:1).
+AUSWAHL_DUNKEL = ("#90cdf4", "#1a202c")
+# Auswahl auf dem Papier im Layouteditor (weißes Blatt in beiden Themes): 5,75:1 gegen Weiß, weiße Schrift 5,75:1
+AUSWAHL_PAPIER = "#1565c0"
+
+
 def farben(hell: bool) -> dict[str, str]:
     if hell:
         return dict(
@@ -47,6 +54,7 @@ def farben(hell: bool) -> dict[str, str]:
             danger_b="#8e0000",
             sec="#555555",
             sel="#bbdefb",
+            sel_t="#222222",
         )
     return dict(
         win="#1e1e1e",
@@ -85,7 +93,9 @@ def farben(hell: bool) -> dict[str, str]:
         danger="#b3261e",
         danger_b="#e53935",
         sec="#bbbbbb",
-        sel="#1f4f6f",
+        # ab rc3: Auswahl hell mit dunkler Schrift – rc2 „#1f4f6f“ hatte nur 1,6:1 gegen den Hintergrund
+        sel=AUSWAHL_DUNKEL[0],
+        sel_t=AUSWAHL_DUNKEL[1],
     )
 
 
@@ -131,7 +141,7 @@ def css(c: dict[str, str]) -> str:
     QDoubleSpinBox:disabled {{ background: {c["dis_bg"]}; color: {c["dis_fg"]}; border-color: {c["dis_b"]}; }}
     QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ subcontrol-origin: margin; width: 0px; height: 0px;
                    border: none; }}
-    QComboBox QAbstractItemView {{ background: {c["base"]}; selection-background-color: {c["sel"]}; }}
+    QComboBox QAbstractItemView {{ background: {c["base"]}; selection-background-color: {c["sel"]}; selection-color: {c["sel_t"]}; }}
     QComboBox QAbstractItemView::item {{ min-height: 44px; }}
     QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ background: {c["dis_bg"]}; color: {c["dis_fg"]}; border-color: {c["dis_b"]}; }}
     QCheckBox, QRadioButton {{ spacing: 12px; min-height: 48px; }}
@@ -151,11 +161,11 @@ def css(c: dict[str, str]) -> str:
     QFrame#trenner {{ background: {c["card_b"]}; max-height: 1px; min-height: 1px; }}
     QMenu {{ background: {c["card"]}; border: 1px solid {c["card_b"]}; }}
     QMenu::item {{ padding: 14px 24px; min-height: 20px; }}
-    QMenu::item:selected {{ background: {c["sel"]}; }}
+    QMenu::item:selected {{ background: {c["sel"]}; color: {c["sel_t"]}; }}
     QMenu::item:disabled {{ color: {c["dis_fg"]}; }}
     QToolTip {{ background: {c["card"]}; color: {c["fg"]}; border: 1px solid {c["card_b"]}; }}
     QAbstractItemView {{ background: {c["base"]}; color: {c["fg"]}; alternate-background-color: {c["card"]};
-                   selection-background-color: {c["sel"]}; selection-color: {c["fg"]}; }}
+                   selection-background-color: {c["sel"]}; selection-color: {c["sel_t"]}; }}
     QTableView {{ gridline-color: {c["btn_b"]}; }}
     QHeaderView::section {{ background: {c["btn"]}; color: {c["fg"]}; border: 1px solid {c["btn_b"]}; padding: 4px 6px; }}
     """

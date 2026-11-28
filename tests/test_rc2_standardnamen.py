@@ -91,4 +91,4 @@ def test_bt_grau_kontrast(hell):
 
     c = thema.farben(hell)
     assert _kontrast(c["sub"], c["base"]) >= 4.5
-    assert _kontrast(c["fg"], c["sel"]) >= 4.5  # markiert: Schriftfarbe
+    assert _kontrast(c["sel_t"], c["sel"]) >= 4.5  # markiert: Schriftfarbe der Auswahl (ab rc3 sel_t)

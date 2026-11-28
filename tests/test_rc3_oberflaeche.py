@@ -2,11 +2,16 @@
 # Copyright 2026 Fakturafalter-Mitwirkende
 """1.0.0-rc3 Block 6a: Testfunde aus der Oberfläche (fiktive Daten).
 
-1. CSV-Block-Assistent „Spalten je Block“: Klick auf den Spaltenkopf wählt die ganze Spalte."""
+1. CSV-Block-Assistent „Spalten je Block“: Klick auf den Spaltenkopf wählt die ganze Spalte.
+2. Dunkles Theme: Auswahl-/Markierungsfarbe mit deutlichem Kontrast (WCAG: Fläche ≥ 3:1, Text ≥ 4,5:1)."""
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QModelIndex, QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
+
+from fakturafalter.gui import thema
 
 
 @pytest.fixture
@@ -14,6 +19,21 @@ def qapp():
     from fakturafalter.gui.app import anwendung
 
     return anwendung()
+
+
+def _lum(c: str) -> float:
+    q = QColor(c)
+
+    def f(x):
+        x /= 255
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * f(q.red()) + 0.7152 * f(q.green()) + 0.0722 * f(q.blue())
+
+
+def kontrast(a: str, b: str) -> float:
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
 
 
 ZEILEN = [
@@ -64,3 +84,83 @@ def test_klick_in_zelle_weiter_wie_bisher(qapp):
     s.tabelle.cellClicked.emit(1, 4)
     assert s.spalte_i == 3
     s.close()
+
+
+# ------------------------------------------------------------------ 2. Kontrast der Auswahl im dunklen Theme
+def test_auswahlfarbe_dunkel_kontrast():
+    hg, schrift = thema.AUSWAHL_DUNKEL
+    c = thema.farben(False)
+    assert (c["sel"], c["sel_t"]) == (hg, schrift)
+    assert kontrast(hg, schrift) >= 4.5                        # Text auf der Auswahl lesbar
+    flaechen = [c["base"], c["win"], c["card"], "#1a202c", "#2d3748"]
+    flaechen += [f[0] for f in thema.BLOCK_DUNKEL.values()]
+    for f in flaechen:                                         # Auswahl hebt sich von jeder dunklen Fläche ab
+        assert kontrast(hg, f) >= 3.0, f
+    assert kontrast("#1f4f6f", c["base"]) < 3.0                # rc2-Farbe (zur Erinnerung): zu schwach
+
+
+def test_auswahl_papier_kontrast():
+    """Layouteditor: Auswahlrahmen auf dem weißen Blatt, in beiden Themes gleich."""
+    assert kontrast(thema.AUSWAHL_PAPIER, "#ffffff") >= 4.5
+    assert kontrast(thema.farben(False)["acc"], "#ffffff") < 3.0   # warum nicht die dunkle Akzentfarbe
+
+
+def test_css_nutzt_auswahlschrift():
+    css = thema.css(thema.farben(False))
+    assert f"selection-background-color: {thema.AUSWAHL_DUNKEL[0]}; selection-color: {thema.AUSWAHL_DUNKEL[1]}" in css
+    assert f"QMenu::item:selected {{ background: {thema.AUSWAHL_DUNKEL[0]}; color: {thema.AUSWAHL_DUNKEL[1]}; }}" in css
+    hell = thema.css(thema.farben(True))
+    assert "selection-color: #222222" in hell                  # hell unverändert dunkle Schrift
+
+
+def test_spalte_dunkel_deutlich(qapp):
+    s = _seite(qapp, hell=False)
+    _kopf_klicken(s, 2)
+    qapp.processEvents()
+    hg, schrift = thema.AUSWAHL_DUNKEL
+    for r in range(s.tabelle.rowCount()):
+        it = s.tabelle.item(r, 2)
+        assert it.background().color().name() == hg
+        assert it.foreground().color().name() == schrift
+        nachbar = s.tabelle.item(r, 1).background().color().name()
+        assert kontrast(hg, nachbar) >= 3.0
+    s.close()
+
+
+def test_spalte_hell_unveraendert(qapp):
+    s = _seite(qapp, hell=True)
+    hg = thema.BLOCK_HELL["kopf"][0]
+    assert s.tabelle.item(1, 1).background().color().name() == QColor(hg).lighter(130).name()
+    s.close()
+
+
+def _gemalt(tabelle, zeile, spalte, gewaehlt):
+    deleg = tabelle.itemDelegate()
+    idx = tabelle.model().index(zeile, spalte, QModelIndex())
+    opt = QStyleOptionViewItem()
+    opt.initFrom(tabelle.viewport())
+    opt.rect = QRect(0, 0, 80, 24)
+    if gewaehlt:
+        opt.state |= QStyle.StateFlag.State_Selected
+    img = QImage(80, 24, QImage.Format.Format_RGB32)
+    img.fill(QColor("#000000"))
+    p = QPainter(img)
+    deleg.paint(p, opt, idx)
+    p.end()
+    return img.pixelColor(2, 2).name()
+
+
+def test_blocktabelle_auswahl_dunkel_deckend(qapp):
+    from fakturafalter.gui.blockassistent import BlockTabelle
+
+    t = BlockTabelle()
+    t.set_hell(False)
+    t.setzen(ZEILEN, [dict(b) for b in BLOECKE])
+    qapp.processEvents()
+    normal, gewaehlt = _gemalt(t, 1, 1, False), _gemalt(t, 1, 1, True)
+    assert gewaehlt == thema.AUSWAHL_DUNKEL[0]
+    assert kontrast(gewaehlt, normal) >= 3.0
+    t.set_hell(True)
+    t.setzen(ZEILEN, [dict(b) for b in BLOECKE])
+    hell_normal, hell_gew = _gemalt(t, 1, 1, False), _gemalt(t, 1, 1, True)
+    assert hell_gew != hell_normal and hell_gew != thema.AUSWAHL_DUNKEL[0]   # hell: Auflage wie bisher
