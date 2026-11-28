@@ -55,8 +55,15 @@ _lock = threading.Lock()
 _registriert: dict[str, str] = {}  # SHA-256 der Datei -> ReportLab-Name
 
 
+_sha_cache: dict[tuple, str] = {}
+
+
 def sha256_datei(pfad: Path) -> str:
-    return hashlib.sha256(Path(pfad).read_bytes()).hexdigest()
+    st = Path(pfad).stat()  # OSError, wenn die Datei fehlt
+    schl = (str(pfad), st.st_mtime_ns, st.st_size)
+    if schl not in _sha_cache:
+        _sha_cache[schl] = hashlib.sha256(Path(pfad).read_bytes()).hexdigest()
+    return _sha_cache[schl]
 
 
 def registrieren(pfad, sha: str | None = None) -> str:

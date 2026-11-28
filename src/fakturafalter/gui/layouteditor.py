@@ -21,8 +21,10 @@ from PySide6.QtCore import QObject, QPointF, QRect, QRectF, QSize, Qt, QTimer, S
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
+    QApplication,
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -46,7 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import beispielrechnung, pdfa, sicht, validierung
+from .. import beispielrechnung, pdfa, schriften, sicht, validierung
 from .. import layout as lay
 from ..modell import Partei, Zahlung
 from . import texte, thema
@@ -526,6 +528,14 @@ class LayoutEditor(QDialog):
             b.setCheckable(True)
             grp.addButton(b)
         self.b_s1.setChecked(True)
+        # ab rc3 (S4): Schrift des Layouts; letzter Eintrag „Eigene Schrift hinzufügen …“
+        self.f_schrift = QComboBox()
+        self.f_schrift.setObjectName("schriftart")
+        self.f_schrift.setAccessibleName(_("Schrift"))
+        self.f_schrift.setToolTip(_("Schrift für die ganze Rechnung."))
+        self.f_schrift.setMinimumHeight(48)
+        self.f_schrift.setMinimumWidth(220)
+        self.f_schrift.activated.connect(self._schrift_gewaehlt)
         self.b_vorschau = knopf(_("Vorschau mit Beispieldaten"), klick=self._vorschau_umschalten)
         self.b_vorschau.setCheckable(True)
         self.b_standard = knopf(_("Zurücksetzen auf Standard"), klick=self.zuruecksetzen)
@@ -535,6 +545,7 @@ class LayoutEditor(QDialog):
             self.b_brief,
             self.b_brief_weg,
             self.b_raster,
+            self.f_schrift,
             self.b_s1,
             self.b_sf,
             self.b_vorschau,
@@ -688,6 +699,15 @@ class LayoutEditor(QDialog):
         self.text.setMinimumHeight(96)
         self.text.textChanged.connect(self._text)
         rv.addWidget(self.text)
+        self.l_feldschrift = lbl(_("Schrift"))
+        rv.addWidget(self.l_feldschrift)
+        self.e_schrift = QComboBox()
+        self.e_schrift.setObjectName("eig_schriftart")
+        self.e_schrift.setAccessibleName(_("Schrift dieses Textfelds"))
+        self.e_schrift.setToolTip(_("Nur für dieses Textfeld."))
+        self.e_schrift.setMinimumHeight(48)
+        self.e_schrift.activated.connect(self._feldschrift_gewaehlt)
+        rv.addWidget(self.e_schrift)
         self.b_platzhalter = knopf(_("Platzhalter einfügen…"), klick=self.platzhalter_menue)
         self.b_platzhalter.setObjectName("platzhalter")
         rv.addWidget(self.b_platzhalter)
@@ -730,6 +750,20 @@ class LayoutEditor(QDialog):
         hb.setSpacing(8)
         hb.addWidget(self.pruef_fehler, 1)
         sv.addLayout(hb)
+        # ab rc3 (S4): fehlende eigene Schrift (Konfigordner ohne „schriften/“ kopiert) – gelber Hinweis
+        sh = QHBoxLayout()
+        sh.setSpacing(8)
+        self.schrift_fehlt = lbl("", "", umbruch=True)
+        self.schrift_fehlt.setObjectName("schrift_fehlt")
+        self.schrift_fehlt.setStyleSheet(
+            f"background:{self.c['in_bg']}; color:{self.c['in_t']}; border:1px solid {self.c['busy']}; "
+            "border-radius:6px; padding:6px 10px;"
+        )
+        sh.addWidget(self.schrift_fehlt, 1)
+        self.b_schrift_fehlt = knopf(_("Schrift hinzufügen…"), klick=lambda *_a: self.schrift_hinzufuegen())
+        self.b_schrift_fehlt.setObjectName("schrift_fehlt_hinzufuegen")
+        sh.addWidget(self.b_schrift_fehlt)
+        sv.addLayout(sh)
         fh.addLayout(sv, 1)
         self.b_eigen = knopf(_("Eigenes Layout anlegen"), klick=self._eigen_anlegen)
         fh.addWidget(self.b_eigen)
@@ -868,6 +902,9 @@ class LayoutEditor(QDialog):
             self.b_platzhalter.setVisible(e is not None and e.art == "text")
             self.b_platzhalter.setEnabled(self.eigen)
             self.l_platzhalter.setVisible(e is not None and e.art == "text")
+            if e is None or e.art != "text":
+                self.l_feldschrift.setVisible(False)
+                self.e_schrift.setVisible(False)
             if e is None:
                 self.e_titel.setText(_("Nichts gewählt"))
                 self.e_hinweis.setText(_("Baustein links oder auf der Seite anklicken."))
@@ -916,6 +953,11 @@ class LayoutEditor(QDialog):
                 _("Sichtbar") if not e.pflicht else _("Sichtbar (nicht änderbar)")
             )
             ist_text = e.art == "text"
+            self.l_feldschrift.setVisible(ist_text)
+            self.e_schrift.setVisible(ist_text)
+            self.e_schrift.setEnabled(ist_text and self.eigen)
+            if ist_text:
+                self._schriftliste(self.e_schrift, e.schriftart, wie_layout=True)
             self.l_text.setVisible(ist_text)
             self.text.setVisible(ist_text)
             if ist_text and self.text.toPlainText() != e.text:
@@ -945,8 +987,19 @@ class LayoutEditor(QDialog):
         )
         self.b_brief_weg.setEnabled(bool(bp) and self.eigen)
         self.b_brief.setEnabled(self.eigen and not self._pruefung_laeuft)
-        for b in (self.b_text, self.b_bild, self.b_raster):
+        for b in (self.b_text, self.b_bild, self.b_raster, self.f_schrift):
             b.setEnabled(self.eigen)
+        self._schriftliste(self.f_schrift, self.vorlage.schriftart if self.eigen else "")
+        fehlt = self._fehlende_schriften() if self.eigen else []
+        self.schrift_fehlt.setText(
+            _("Schrift fehlt auf diesem Rechner: {namen}. Die Rechnung nutzt bis dahin Liberation Sans.").format(
+                namen=", ".join(f"„{n}“" for n in fehlt)
+            )
+            if fehlt
+            else ""
+        )
+        self.schrift_fehlt.setVisible(bool(fehlt))
+        self.b_schrift_fehlt.setVisible(bool(fehlt))
         self.b_eigen.setVisible(not self.eigen)
         self.b_raster.setText(_("Raster an") if self.vorlage.raster_an else _("Raster aus"))
         self.raster_item.setVisible(self.vorlage.raster_an and self.eigen and not self.vorschau)
@@ -1507,6 +1560,114 @@ class LayoutEditor(QDialog):
             self.briefpapier_dialog(seite)  # gleich danach: was steht schon auf dem Briefpapier?
 
     # ------------------------------------------------------------------ Ergebnis
+    # ------------------------------------------------------------------ Schriften (ab rc3, S4)
+    HINZU = "\x00hinzufuegen"
+    WIE_LAYOUT = "\x00layout"
+
+    def eigene_schriften(self) -> dict:
+        """Eigene Schriften: Verzeichnis im Konfigurationsordner, dazu was das Layout schon nennt."""
+        out = dict(self.vorlage.schriften)
+        out.update(schriften.index_laden(self.basis))
+        return out
+
+    def _fehlende_schriften(self) -> list[str]:
+        return [
+            fam for fam in self.vorlage.schriftarten()
+            if fam and fam not in schriften.MITGELIEFERT
+            and schriften.satz_fuer(fam, self.vorlage.schriften, self.basis).fehlt
+        ]
+
+    def _schriftliste(self, cb: QComboBox, aktuell: str, wie_layout: bool = False) -> None:
+        cb.blockSignals(True)
+        cb.clear()
+        if wie_layout:
+            cb.addItem(_("Wie das Layout"), self.WIE_LAYOUT)
+        for fam in schriften.MITGELIEFERT:
+            cb.addItem(_("{name} (Standard)").format(name=fam) if fam == schriften.STANDARD else fam, fam)
+        eigene = self.eigene_schriften()
+        for fam in sorted(eigene, key=str.casefold):
+            fehlt = schriften.satz_fuer(fam, eigene, self.basis).fehlt
+            cb.addItem(_("{name} (fehlt)").format(name=fam) if fehlt else fam, fam)
+        if aktuell and cb.findData(aktuell) < 0:  # genannt, aber nirgends eingetragen
+            cb.addItem(_("{name} (fehlt)").format(name=aktuell), aktuell)
+        cb.insertSeparator(cb.count())
+        cb.addItem(_("Eigene Schrift hinzufügen …"), self.HINZU)
+        ziel = aktuell or (self.WIE_LAYOUT if wie_layout else schriften.STANDARD)
+        cb.setCurrentIndex(max(0, cb.findData(ziel)))
+        cb.blockSignals(False)
+
+    def _schrift_setzen(self, fam: str) -> None:
+        self.vorlage.schriftart = "" if fam == schriften.STANDARD else fam
+        self._schrift_eintragen(fam)
+        self.geaendert()
+
+    def _schrift_eintragen(self, fam: str) -> None:
+        eigene = schriften.index_laden(self.basis)
+        if fam in eigene:
+            self.vorlage.schriften[fam] = eigene[fam]
+
+    def _schrift_gewaehlt(self, idx: int) -> None:
+        fam = self.f_schrift.itemData(idx)
+        if fam == self.HINZU:
+            neu = self.schrift_hinzufuegen()
+            if neu:
+                self._schrift_setzen(neu)
+            else:
+                self._infos()
+            return
+        if fam:
+            self._schrift_setzen(fam)
+
+    def _feldschrift_gewaehlt(self, idx: int) -> None:
+        e = self.element()
+        if e is None or e.art != "text":
+            return
+        fam = self.e_schrift.itemData(idx)
+        if fam == self.HINZU:
+            fam = self.schrift_hinzufuegen()
+            if not fam:
+                self.werte_zeigen()
+                return
+        e.schriftart = "" if fam in (self.WIE_LAYOUT, None) else fam
+        if e.schriftart:
+            self._schrift_eintragen(e.schriftart)
+        self.werte_zeigen()
+        self.geaendert()
+
+    def schrift_dialog(self) -> list[Path]:
+        dateien, _f = QFileDialog.getOpenFileNames(
+            self, _("Schrift wählen (Normal, optional dazu Fett)"), str(Path.home()),
+            _("Schriften (*.ttf *.otf)"),
+        )
+        return [Path(d) for d in dateien]
+
+    def schrift_hinzufuegen(self, dateien: list[Path] | None = None) -> str | None:
+        """Eigene Schrift prüfen und übernehmen -> Familienname (None: abgebrochen oder abgelehnt)."""
+        dateien = list(dateien) if dateien is not None else self.schrift_dialog()
+        if not dateien:
+            return None
+        if len(dateien) > 2:
+            self.toast("fehler", _("Zu viele Dateien"), _("Bitte eine Datei für Normal und höchstens eine für Fett."))
+            return None
+        normal, fett = _normal_und_fett(dateien)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            erg = schriften.hinzufuegen(normal, self.basis, fett=fett)
+        except schriften.SchriftFehler as ex:
+            self.toast("fehler", _("Schrift nicht übernommen"), str(ex))
+            return None
+        except Exception as ex:  # noqa: BLE001 – Editor bleibt offen
+            log.exception("Schrift hinzufügen fehlgeschlagen")
+            self.toast("fehler", _("Schrift nicht übernommen"), f"{type(ex).__name__}: {ex}")
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.vorlage.schriften[erg.familie] = erg.eintrag
+        log.info("Eigene Schrift „%s“ übernommen: %s", erg.familie, "; ".join(erg.hinweise))
+        self.toast("ok", _("Schrift „{name}“ übernommen").format(name=erg.familie), " ".join(erg.hinweise))
+        self.geaendert()
+        return erg.familie
+
     def speichern(self) -> None:
         if self._pruefung_laeuft:
             self.toast("info", _("Briefpapier wird noch geprüft"), _("Bitte kurz warten."))
@@ -1520,6 +1681,23 @@ class LayoutEditor(QDialog):
 
     def ergebnis(self) -> dict | None:
         return self.vorlage.als_dict() if self.eigen else None
+
+
+def _normal_und_fett(dateien: list[Path]) -> tuple[Path, Path | None]:
+    """Zwei Dateien: die mit dem höheren Gewicht (OS/2) ist Fett."""
+    if len(dateien) == 1:
+        return dateien[0], None
+
+    def gewicht(p: Path) -> int:
+        try:
+            from fontTools.ttLib import TTFont
+
+            return int(TTFont(str(p), lazy=True)["OS/2"].usWeightClass)
+        except Exception:  # noqa: BLE001 – unlesbar: die Prüfung meldet es
+            return 400
+
+    a, b = sorted(dateien[:2], key=gewicht)
+    return a, b
 
 
 class BriefpapierDialog(QDialog):

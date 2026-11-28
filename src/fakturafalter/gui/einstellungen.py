@@ -400,8 +400,18 @@ class Einstellungen(QDialog):
         self.abs_form = AbsenderFormular(self.roh, self.toast)
         self.abs = self.abs_form.felder
         v.addWidget(self.abs_form)
+        # ab rc3 (S4): eigene Schriften verwalten (kein eigenes Fenster)
+        _abschnitt(
+            v,
+            _("Eigene Schriften"),
+            _("Im Layouteditor über die Schriftauswahl hinzugefügt. Sie liegen im Konfigurationsordner unter „schriften“."),
+        )
+        self.schrift_box = QVBoxLayout()
+        self.schrift_box.setSpacing(6)
+        v.addLayout(self.schrift_box)
         v.addStretch(1)
         self._absender_liste()
+        self._schriften_liste()
         self.abs_wahl.activated.connect(self._absender_wechseln)
         return w
 
@@ -449,6 +459,60 @@ class Einstellungen(QDialog):
                 sl.pop("layout", None)
             self._absender_liste()
             self.toast("ok", _("Layout übernommen"), _("Mit „Speichern“ unten sichern."))
+        self._schriften_liste()  # im Editor hinzugefügte Schriften zeigen
+
+    def _schriften_benutzt(self) -> dict[str, list[str]]:
+        from .. import schriften
+
+        roh = {"absender": self.abs_slots[0].get("absender") or {}, "layout": self.abs_slots[0].get("layout"),
+               "absender_profile": self.abs_slots[1:]}
+        return schriften.benutzt_von(roh)
+
+    def _schriften_liste(self) -> None:
+        from .. import schriften
+
+        while self.schrift_box.count():
+            it = self.schrift_box.takeAt(0)
+            if it.layout() is not None:
+                while it.layout().count():
+                    k = it.layout().takeAt(0).widget()
+                    if k is not None:
+                        k.setParent(None)
+                        k.deleteLater()
+            if it.widget() is not None:
+                it.widget().setParent(None)
+                it.widget().deleteLater()
+        index = schriften.index_laden(self.haupt.k.basis)
+        if not index:
+            self.schrift_box.addWidget(lbl(_("Noch keine eigene Schrift."), "hinweis", umbruch=True))
+            return
+        benutzt = self._schriften_benutzt()
+        for fam in sorted(index, key=str.casefold):
+            zeile = QHBoxLayout()
+            zeile.setSpacing(8)
+            wer = benutzt.get(fam) or []
+            info = lbl(
+                f"{fam} – "
+                + (_("wird benutzt von: {namen}").format(namen=", ".join(wer)) if wer else _("wird nicht benutzt")),
+                "",
+                umbruch=True,
+            )
+            zeile.addWidget(info, 1)
+            b = knopf(_("Entfernen"), danger=True, klick=lambda _c=False, f=fam: self._schrift_entfernen(f))
+            b.setObjectName(f"schrift_entfernen_{fam}")
+            b.setEnabled(not wer)
+            b.setToolTip(_("Erst im Layout eine andere Schrift wählen.") if wer else _("Schrift löschen."))
+            zeile.addWidget(b)
+            self.schrift_box.addLayout(zeile)
+
+    def _schrift_entfernen(self, fam: str) -> None:
+        from .. import schriften
+
+        if self._schriften_benutzt().get(fam):
+            return
+        schriften.entfernen(self.haupt.k.basis, fam, dateien_loeschen=True)
+        self._schriften_liste()
+        self.toast("info", _("Schrift entfernt"), fam)
 
     def _eigene_spalten(self) -> list[str]:
         """Nicht zugeordnete Spalten der aktiven CSV-Profile – Auswahl der Platzhalter im Layouteditor (rc2)."""
