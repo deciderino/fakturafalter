@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -1008,6 +1008,42 @@ class CsvAssistent(_Assistent):
             t.setColumnWidth(j, max(t.columnWidth(j), 200))
         self._zuordnung_geaendert(None)
 
+    def _auffuellen_zeigen(self, spalte: str | None) -> bool:
+        """Ab rc3 (S3.2): übernommene Rechnungsnummern in der Vorschau grau und kursiv zeigen."""
+        t = self.t_map
+        for (r, c) in getattr(self, "_aufgefuellt", []):
+            it = t.item(r, c)
+            if it is not None:
+                it.setText("")
+                it.setToolTip("")
+                it.setData(Qt.ItemDataRole.ForegroundRole, None)
+                f = it.font()
+                f.setItalic(False)
+                it.setFont(f)
+        self._aufgefuellt = []
+        if self.art == "bloecke" or not self.fmt or not spalte:
+            return False
+        zeilen = ce.auffuellen_zeilen(self.fmt, spalte)
+        kopf = getattr(self, "_map_kopf", None) or []
+        if not zeilen or spalte not in kopf:
+            return bool(zeilen)
+        c = kopf.index(spalte)
+        for n, wert in zeilen.items():
+            r = n + 1
+            if r >= t.rowCount():
+                continue
+            it = t.item(r, c) or QTableWidgetItem("")
+            if t.item(r, c) is None:
+                t.setItem(r, c, it)
+            it.setText(wert)
+            it.setToolTip(_("Übernommen aus der Zeile darüber."))
+            it.setForeground(QColor("#888888"))
+            f = it.font()
+            f.setItalic(True)
+            it.setFont(f)
+            self._aufgefuellt.append((r, c))
+        return True
+
     def _unsicher_loesen(self, spalte: int) -> None:
         """Nach eigener Auswahl ist der Vorschlag nicht mehr geraten: gelbe Markierung weg."""
         b = self.spalten[spalte]
@@ -1127,6 +1163,8 @@ class CsvAssistent(_Assistent):
             self.l_fehlt.setVisible(bool(fehlt))
         brutto = ce.brutto_spalten(self._alle_zuordnungen())
         warnungen = [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto]
+        if self._auffuellen_zeigen(z.get("BT-1")):
+            warnungen.append(_(ce.AUFFUELLEN_HINWEIS))
         unsicher = self._unsichere_spalten()
         if unsicher:
             warnungen.append(_(UNSICHER_HINWEIS).format(spalten=", ".join(f"„{s}“" for s in unsicher)))

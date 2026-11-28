@@ -81,3 +81,118 @@ def test_s31_sep_hilfsfunktionen():
     assert werte.sep_zeile("sep=|\nA|B") == "|" and werte.sep_zeile("A;B\nsep=;") is None
     assert werte.csv_lesen("sep=;\nA;B\n", ";") == [["A", "B"]]
     assert werte.trennzeichen_erkennen("sep=\t\nA,B,C\n1,2,3\n") == "\t"
+
+
+# ------------------------------------------------------------------ S3.2 Fill-down und K/P ohne Nummer
+Z2_LEER = ";;;;;;;Mutter M6;2;Stück;1,50;19 %;"   # Folgezeile: nur Positionswerte
+
+
+def _a32(tmp_path, *zeilen, name="f.csv"):
+    return _schreiben(tmp_path, KOPF + "\n" + "\n".join(zeilen) + "\n", name)
+
+
+def test_s32_kopfwerte_nur_in_erster_zeile(tmp_path, konfig):
+    # vor rc3: Folgezeile wurde eine zweite Rechnung ohne Nummer, die erste Rechnung verlor die Position
+    z1 = ZEILE.replace("2,85", "3,42")
+    pfad = _a32(tmp_path, z1, Z2_LEER)
+    fmt, z, p = _assistent(pfad)
+    assert p["aufbau"].get("auffuellen") is True
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.nummer == "RE-2026-8001" and len(r.positionen) == 2
+    assert not _texte(r, "fehler") and not _texte(r, "pruefen"), _texte(r)
+    assert any("ohne Rechnungsnummer" in t and "Zeile 3" in t for t in _texte(r, "info"))
+
+
+def test_s32_betrag_wird_nie_aufgefuellt(tmp_path, konfig):
+    # Einzelpreis in der Folgezeile leer: nicht aus der Zeile darüber nehmen
+    pfad = _a32(tmp_path, ZEILE.replace("2,85", "3,42"), Z2_LEER.replace(";1,50;", ";;"))
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.positionen[1].einzelpreis is None or r.positionen[1].einzelpreis != r.positionen[0].einzelpreis
+    assert _texte(r, "fehler") or _texte(r, "pruefen")
+
+
+def test_s32_menge_wird_nie_aufgefuellt(tmp_path, konfig):
+    pfad = _a32(tmp_path, ZEILE.replace("2,85", "3,42"), Z2_LEER.replace(";2;", ";;"))
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert _texte(r, "fehler") or _texte(r, "pruefen")
+
+
+def test_s32_mehrere_rechnungen_mit_folgezeilen(tmp_path, konfig):
+    z_b = ZEILE.replace("RE-2026-8001", "RE-2026-8002").replace("2,85", "3,42")
+    pfad = _a32(tmp_path, ZEILE.replace("2,85", "3,42"), Z2_LEER, z_b, Z2_LEER)
+    fmt, z, p = _assistent(pfad)
+    rs = _lesen(pfad, p, konfig)
+    assert [(r.nummer, len(r.positionen)) for r in rs] == [("RE-2026-8001", 2), ("RE-2026-8002", 2)]
+    assert not [t for r in rs for t in _texte(r, "fehler") + _texte(r, "pruefen")]
+
+
+def test_s32_abweichender_kopfwert_in_folgezeile_bleibt_pruefen(tmp_path, konfig):
+    pfad = _a32(tmp_path, ZEILE.replace("2,85", "3,42"), Z2_LEER.replace(";;;;;;;", ";;;Andere GmbH;;;;"))
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert any("Kundenname" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+def test_s32_ohne_auffuellen_wie_bisher(tmp_path, konfig):
+    pfad = _a32(tmp_path, ZEILE, ZEILE.replace("Schraube M6", "Mutter M6"))
+    fmt, z, p = _assistent(pfad)
+    assert "auffuellen" not in p["aufbau"]
+
+
+def test_s32_erste_zeile_ohne_nummer_wird_nicht_zugeordnet(tmp_path, konfig):
+    pfad = _a32(tmp_path, Z2_LEER, ZEILE)
+    fmt, z, p = _assistent(pfad)
+    rs = _lesen(pfad, p, konfig)
+    assert len(rs) == 2 and any(_texte(r, "pruefen") or _texte(r, "fehler") for r in rs if not r.nummer)
+
+
+_KP_PROFIL = {
+    "profil": "kp", "version": 2,
+    "datei": {"muster": "*.csv", "kodierung": "auto", "trennzeichen": ";", "kopfzeile": True},
+    "zahlen": {"dezimal": ",", "tausender": "."}, "datum": {"format": "%d.%m.%Y"},
+    "aufbau": {"art": "satzart", "satzart_spalte": "Satzart", "kopf": "K", "position": "P",
+               "rechnung_schluessel": "fortlaufend"},
+    "felder": {
+        "kopf": {"BT-1": {"spalte": "Belegnr"}, "BT-2": {"spalte": "Datum", "typ": "datum"},
+                 "BT-44": {"spalte": "Kunde"}, "BT-50": {"spalte": "Straße"}, "BT-53": {"spalte": "PLZ"},
+                 "BT-52": {"spalte": "Ort"}, "BT-110": {"spalte": "USt", "typ": "zahl"}},
+        "position": {"BT-153": {"spalte": "Bezeichnung"}, "BT-129": {"spalte": "Menge", "typ": "zahl"},
+                     "BT-146": {"spalte": "Preis", "typ": "zahl"}, "steuer": {"spalte": "Satz", "mapping": "steuer"}},
+    },
+    "mappings": {"steuer": {"19": "S19", "unbekannt": "satz"}},
+}
+_KP_KOPF = "Satzart;Belegnr;Datum;Kunde;Straße;PLZ;Ort;USt;Bezeichnung;Menge;Preis;Satz"
+
+
+def test_s32_satzart_kp_ohne_nummer_in_p(tmp_path, konfig):
+    text = "\n".join([
+        _KP_KOPF,
+        "K;RE-2026-8101;02.10.2026;Beispiel Handel GmbH;Beispielweg 5;12345;Musterstadt;3,42;;;;",
+        "P;;;;;;;;Schraube;10;1,50;19",
+        "P;;;;;;;;Mutter;2;1,50;19",
+        "K;RE-2026-8102;03.10.2026;Muster AG;Musterweg 1;54321;Beispielstadt;0,29;;;;",
+        "P;;;;;;;;Scheibe;1;1,50;19",
+    ]) + "\n"
+    pfad = _schreiben(tmp_path, text, "kp.csv")
+    rs = _lesen(pfad, copy.deepcopy(_KP_PROFIL), konfig)
+    assert [(r.nummer, len(r.positionen)) for r in rs] == [("RE-2026-8101", 2), ("RE-2026-8102", 1)]
+    assert not [t for r in rs for t in _texte(r, "fehler")], [_texte(r) for r in rs]
+
+
+def test_s32_satzart_p_vor_erstem_k(tmp_path, konfig):
+    text = _KP_KOPF + "\nP;;;;;;;;Schraube;10;1,50;19\n" \
+        "K;RE-2026-8101;02.10.2026;Beispiel Handel GmbH;Beispielweg 5;12345;Musterstadt;0,29;;;;\nP;;;;;;;;Mutter;1;1,50;19\n"
+    pfad = _schreiben(tmp_path, text, "kp.csv")
+    rs = _lesen(pfad, copy.deepcopy(_KP_PROFIL), konfig)
+    assert any(_texte(r, "fehler") for r in rs)  # verwaiste P-Zeile nicht still angehängt
+    assert ("RE-2026-8101", 1) in [(r.nummer, len(r.positionen)) for r in rs]
+
+
+def test_s32_fortlaufend_nur_mit_satzart(tmp_path, konfig):
+    p = copy.deepcopy(_KP_PROFIL)
+    p["aufbau"]["art"] = "zeile_je_position"
+    pfad = _schreiben(tmp_path, _KP_KOPF + "\nK;RE-1;02.10.2026;A;B;1;C;0;;;;\n", "kp.csv")
+    with pytest.raises(adapter_csv.ProfilFehler):
+        adapter_csv.lesen(pfad, p, konfig)

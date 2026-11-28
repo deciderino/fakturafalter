@@ -824,6 +824,32 @@ def format_erkennen(
     return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten, startzeile=start)
 
 
+AUFFUELLEN_HINWEIS = (
+    "Zeilen ohne Rechnungsnummer gehören zur Rechnung darüber (grau markiert). Beträge werden nie übernommen."
+)
+
+
+def auffuellen_zeilen(fmt: Format, spalte: str | None) -> dict[int, str]:
+    """Ab rc3 (S3.2): Datenzeilen (Index in ``fmt.zeilen``) ohne Rechnungsnummer unter einer Zeile mit Nummer ->
+    übernommene Nummer. Leer, wenn jede Zeile ihre Nummer trägt."""
+    if not spalte or spalte not in fmt.kopf:
+        return {}
+    i = fmt.kopf.index(spalte)
+    aus: dict[int, str] = {}
+    letzte = ""
+    for n, z in enumerate(fmt.zeilen):
+        w = z[i].strip() if i < len(z) else ""
+        if w:
+            letzte = w
+        elif letzte:
+            aus[n] = letzte
+    return aus
+
+
+def auffuellen_noetig(fmt: Format, zuordnung: dict[str, str]) -> bool:
+    return bool(auffuellen_zeilen(fmt, zuordnung.get("BT-1")))
+
+
 def _belegt(z: list[str]) -> int:
     return sum(1 for w in z if (w or "").strip().strip("\x1a"))
 
@@ -1280,6 +1306,8 @@ def profil_bauen(
         "mappings": {"einheiten": eh, "steuer": st},
     }
     _tabelle_ins_profil(p, fmt)
+    if auffuellen_noetig(fmt, zuordnung):  # ab rc3 (S3.2)
+        p["aufbau"]["auffuellen"] = True
     # alle Spaltennamen (rc2): Auswahl der Platzhalter im Layouteditor, auch nicht zugeordnete Spalten
     p["datei"]["spalten"] = [c for c in dict.fromkeys(str(x).strip() for x in fmt.kopf) if c]
     if textzeile:

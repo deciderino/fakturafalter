@@ -129,3 +129,21 @@ def test_s31_kopfzeile_in_zeile_auch_fuer_csv(fenster, qapp, tmp_path):
     qapp.processEvents()
     assert d.fmt.kopf[0] == "Rechnungsnummer"
     d.reject()
+
+
+def test_s32_uebernommene_nummer_grau(fenster, qapp, tmp_path):
+    from fakturafalter import csv_einrichtung as ce
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "fill.csv"
+    datei.write_text(KOPF + "\n" + ZEILE + "\n;;;;;;;Mutter M6;2;Stück;1,50;19 %;\n", encoding="utf-8")
+    d = CsvAssistent(fenster, fenster)
+    _bis_zuordnung(d, qapp, datei)
+    it = d.t_map.item(2, 0)
+    assert it.text() == "RE-2026-8001" and it.font().italic() and it.toolTip()
+    assert d.l_warnung.isVisibleTo(d) and _texts_in(d.l_warnung.text(), ce.AUFFUELLEN_HINWEIS)
+    d.reject()
+
+
+def _texts_in(text, hinweis):
+    return hinweis.split(" (")[0] in text

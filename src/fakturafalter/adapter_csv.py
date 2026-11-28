@@ -57,6 +57,10 @@ class Pruefen(str):
     """Hinweistext der Stufe „prüfen“ (statt „fehler“) in der Fehlerliste einer Rechnung."""
 
 
+class Info(str):
+    """Hinweistext der Stufe „info“ in der Fehlerliste einer Rechnung (ab rc3, S3.2)."""
+
+
 def _trennzeichen_zweifel(roh: str, dezimal: str, tausender: str) -> bool:
     """Steht das „andere“ Trennzeichen im Wert, ohne dass es eine gültige Tausendergruppe bildet?
     Beispiel Profil „,“/„.“: „1.234,50“ ist eindeutig, „2.5“ nicht (2,5 oder 25?)."""
@@ -205,7 +209,7 @@ def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
             k: v for k, v in (spalten.get(nr) or {}).items() if k not in pos_spalten
         }
         for f in fehler:
-            r.hinweis("pruefen" if isinstance(f, Pruefen) else "fehler", f)
+            r.hinweis("pruefen" if isinstance(f, Pruefen) else "info" if isinstance(f, Info) else "fehler", f)
         r.herkunft.setdefault("_kodierung", Herkunft(f"erkannt: {kod}", 1.0))
         r.profil = str(
             profil.get("profil") or profil.get("name") or Path(profil.get("_datei", "profil")).stem
@@ -351,31 +355,51 @@ def _csv(text: str, profil: dict, pfad: Path):
         if isinstance(d, dict) and d.get("spalte")
     }
     gleich = [f for f in gleich if str(f).strip() not in pos_spalten]
+    # ab rc3 (S3.2): Rechnungsnummer und Kopfwerte nur in der ersten Zeile einer Rechnung („auffuellen“), bzw.
+    # Satzart K/P ohne Nummer in den P-Zeilen („rechnung_schluessel: fortlaufend“). Übernommen wird nur die
+    # Zugehörigkeit zur Rechnung darüber – Beträge und andere Positionswerte werden nie aufgefüllt.
+    satzart = aufbau.get("art") == "satzart"
+    fortlaufend = str(schl or "").strip().lower() == "fortlaufend"
+    if fortlaufend and not satzart:
+        raise ProfilFehler("„rechnung_schluessel: fortlaufend“ geht nur mit Satzart (K/P)")
+    auffuellen = bool(aufbau.get("auffuellen")) or fortlaufend
+    letzter: str | None = None
+    uebernommen: dict[str, list[int]] = {}
+
+    def _satzart(row: dict) -> tuple[str, str | None]:
+        sa = (row.get(aufbau.get("satzart_spalte", "Satzart")) or "").strip()
+        kenn = {
+            str(k): str(v)
+            for k, v in (aufbau.get("satzarten") or aufbau.get("kennwerte") or {}).items()
+        }
+        art_sa = kenn.get(sa)
+        if art_sa is None:
+            if sa == aufbau.get("kopf", "K"):
+                art_sa = "kopf"
+            elif sa == aufbau.get("position", "P"):
+                art_sa = "position"
+            elif sa == aufbau.get("rabatt", "R"):
+                art_sa = "rabatt"
+            elif sa == aufbau.get("zuschlag", "Z"):
+                art_sa = "zuschlag"
+        return sa, art_sa
 
     for i, werte in enumerate(daten):
         zeile = start + i
         if csv_bloecke.zeile_ohne_inhalt(werte):
             continue
         row = dict(zip(kopfzeile, werte))
-        key = (row.get(schl) or "").strip()
+        sa, art_sa = _satzart(row) if satzart else ("", None)
+        key = "" if fortlaufend else (row.get(schl) or "").strip()
+        if fortlaufend and art_sa == "kopf":
+            key = f"\x00{zeile}"  # neue Rechnung je K-Zeile; die Nummer kommt aus dem Kopffeld BT-1
+        elif not key and auffuellen and letzter is not None:
+            key = letzter
+            uebernommen.setdefault(key, []).append(zeile)
+        letzter = key if key else letzter
         g = gruppen.setdefault(key, [None, [], []])
         sp = spalten.setdefault(key, {})
-        if aufbau.get("art") == "satzart":
-            sa = (row.get(aufbau.get("satzart_spalte", "Satzart")) or "").strip()
-            kenn = {
-                str(k): str(v)
-                for k, v in (aufbau.get("satzarten") or aufbau.get("kennwerte") or {}).items()
-            }
-            art_sa = kenn.get(sa)
-            if art_sa is None:
-                if sa == aufbau.get("kopf", "K"):
-                    art_sa = "kopf"
-                elif sa == aufbau.get("position", "P"):
-                    art_sa = "position"
-                elif sa == aufbau.get("rabatt", "R"):
-                    art_sa = "rabatt"
-                elif sa == aufbau.get("zuschlag", "Z"):
-                    art_sa = "zuschlag"
+        if satzart:
             if art_sa == "kopf":
                 _spalten_merken(sp, row)
                 g[0] = feldsatz(row, felder.get("kopf", {}), zeile, g[2])
@@ -405,6 +429,8 @@ def _csv(text: str, profil: dict, pfad: Path):
             else:
                 for f in gleich:
                     erster = g[0].get("_roh_" + f, (row.get(f),))[0]
+                    if auffuellen and key in uebernommen and not (row.get(f) or "").strip():
+                        continue  # leer in der Folgezeile: gehört zur Rechnung darüber, kein Widerspruch
                     if row.get(f) != erster:
                         g[2].append(
                             Pruefen(
@@ -415,6 +441,12 @@ def _csv(text: str, profil: dict, pfad: Path):
             for f in gleich:
                 g[0].setdefault("_roh_" + f, (row.get(f), None))
             _zeile_je_position(g, feldsatz, row, felder, zeile, pfad, tz)
+    for key, zeilen_nr in uebernommen.items():
+        if key in gruppen:
+            gruppen[key][2].append(
+                Info(f"{len(zeilen_nr)} Zeile(n) ohne Rechnungsnummer der Rechnung darüber zugeordnet "
+                     f"(Zeile {', '.join(map(str, zeilen_nr[:10]))}{' …' if len(zeilen_nr) > 10 else ''})")
+            )
     from .csv_bloecke import Gruppen
 
     out = Gruppen()

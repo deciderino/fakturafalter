@@ -984,6 +984,10 @@ EN.update(
             "not convert. Only map it if the values are without VAT."
         ),
         "MM/TT/JJJJ (USA)": "MM/DD/YYYY (USA)",
+        "Übernommen aus der Zeile darüber.": "Taken from the row above.",
+        "Zeilen ohne Rechnungsnummer gehören zur Rechnung darüber (grau markiert). Beträge werden nie übernommen.": (
+            "Rows without an invoice number belong to the invoice above (marked grey). Amounts are never copied."
+        ),
         "Zeilen darüber (z. B. ein Titel) werden übersprungen.": "Rows above (e.g. a title) are skipped.",
         "UTF-16 (Unicode-Text)": "UTF-16 (Unicode text)",
         "UTF-16 ohne BOM": "UTF-16 without BOM",
