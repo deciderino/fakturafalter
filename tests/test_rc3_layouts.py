@@ -3,6 +3,7 @@
 """rc3 S3 (Paket B): Layouts aus Excel/Buchhaltung. Fiktive Daten."""
 
 import copy
+from decimal import Decimal
 
 import pytest
 
@@ -343,3 +344,67 @@ def test_s34_standardformat_hausnummer(tmp_path, konfig):
     assert rs[0].kaeufer.anschrift.strasse == "Beispielallee 99"
     assert "Hausnummer" in csv_standard.bekannte_spalten()
     assert not [t for r in rs for t in _texte(r) if "unbekannt" in t.lower() and "Hausnummer" in t]
+
+
+# ------------------------------------------------------------------ S3.5 Kopfvergleich ohne Groß/Klein
+def _profil35(tmp_path):
+    fmt, z, p = _assistent(_schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n", "vorlage.csv"))
+    p["datei"]["muster"] = "*.csv"
+    return p
+
+
+@pytest.mark.parametrize("kopf", [KOPF.upper(), KOPF.lower(), KOPF.replace("Rechnungsnummer", "RechnungsNummer")])
+def test_s35_kopf_ohne_gross_klein(tmp_path, konfig, kopf):
+    # vor rc3: „RECHNUNGSNUMMER“ (Excel-Export in Großbuchstaben) -> „Kein passendes CSV-Profil“
+    p = _profil35(tmp_path)
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + "\n")
+    assert adapter_csv.profil_passt(pfad, p)
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.nummer == "RE-2026-8001" and r.kaeufer.anschrift.strasse == "Beispielweg 5"
+    assert r.positionen[0].menge == 10
+    assert not _texte(r, "fehler") and not _texte(r, "pruefen"), _texte(r)
+
+
+def test_s35_exakter_name_geht_vor(tmp_path, konfig):
+    # Datei hat „Einzelpreis“ und „EINZELPREIS“: das Profil liest die exakt gleiche Spalte, nicht die andere
+    p = _profil35(tmp_path)
+    kopf = KOPF + ";EINZELPREIS"
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + ";9,99\n")
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.positionen[0].einzelpreis == Decimal("1.50")
+
+
+def test_s35_mehrdeutig_wird_nicht_geraten(tmp_path):
+    p = _profil35(tmp_path)
+    kopf = KOPF.replace("Einzelpreis", "EINZELPREIS") + ";einzelpreis"
+    pfad = _schreiben(tmp_path, kopf + "\n" + ZEILE + ";9,99\n")
+    assert not adapter_csv.profil_passt(pfad, p)
+
+
+def test_s35_kein_passendes_profil_nennt_naechstes(tmp_path):
+    p = _profil35(tmp_path)
+    p["profil"] = "Warenwirtschaft"
+    pfad = _schreiben(tmp_path, KOPF.replace("Einzelpreis", "Preis") + "\n" + ZEILE + "\n")
+    prof, grund = adapter_csv.profil_fuer_datei(pfad, [p])
+    assert prof is None
+    assert "Kein passendes CSV-Profil" in grund and "„Warenwirtschaft“" in grund and "„Einzelpreis“" in grund
+    ok, g = adapter_csv.profil_passt_grund(pfad, p)
+    assert not ok and "„Einzelpreis“" in g
+
+
+def test_s35_fremde_datei_nennt_kein_profil(tmp_path):
+    p = _profil35(tmp_path)
+    pfad = _schreiben(tmp_path, "Artikel;Lager;Bestand\nA1;Nord;5\n")
+    prof, grund = adapter_csv.profil_fuer_datei(pfad, [p])
+    assert prof is None and grund == "Kein passendes CSV-Profil gefunden."
+
+
+def test_s35_pipeline_meldung(tmp_path, konfig):
+    from fakturafalter import pipeline
+
+    p = _profil35(tmp_path)
+    p["profil"] = "Warenwirtschaft"
+    konfig.csv_profile = [p]
+    pfad = _schreiben(tmp_path, KOPF.replace("Menge", "Anzahl") + "\n" + ZEILE + "\n")
+    with pytest.raises(ValueError, match="Am nächsten: Profil „Warenwirtschaft“.*„Menge“"):
+        pipeline.einlesen(pfad, konfig)

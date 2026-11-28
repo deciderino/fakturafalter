@@ -145,19 +145,111 @@ def profil_passt(pfad: Path, profil: dict) -> bool:
         text, _ = datei_text(pfad, profil)
     except (UnicodeDecodeError, TabellenFehler):
         return False
-    trenn = profil.get("datei", {}).get("trennzeichen", "auto")
+    fehlt = pflichtspalten_fehlen(pfad, profil, text)
+    return fehlt is not None and not fehlt
+
+
+def _pflichtspalten(profil: dict) -> list[str]:
+    aus: list[str] = []
+    for teil in ("kopf", "position"):
+        for d in (profil.get("felder", {}).get(teil) or {}).values():
+            if isinstance(d, dict) and "spalte" in d and not d.get("optional") and d["spalte"] not in aus:
+                aus.append(d["spalte"])
+    return aus
+
+
+def _profilspalten(profil: dict) -> set[str]:
+    """Alle Spaltennamen, die das Profil nennt (Felder, Schlüssel, Satzart, Gleichheitsliste …)."""
+    aus: set[str] = set()
+
+    def lauf(x) -> None:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("spalte", "rechnung_schluessel", "satzart_spalte") and isinstance(v, str):
+                    aus.add(v.strip())
+                elif k in ("gleich", "spalten") and isinstance(v, list):
+                    aus.update(str(e).strip() for e in v if isinstance(e, str))
+                else:
+                    lauf(v)
+        elif isinstance(x, list):
+            for e in x:
+                lauf(e)
+
+    lauf({k: v for k, v in profil.items() if k in ("felder", "aufbau", "datei", "textzeilen")})
+    return {n for n in aus if n}
+
+
+def _kopfschluessel(n: str) -> str:
+    return n.lower().replace("ß", "ss")
+
+
+def kopf_angleichen(kopf: list[str], profil: dict) -> list[str]:
+    """Ab rc3 (S3.5): Kopfvergleich ohne Groß/Klein. „RECHNUNGSNUMMER“ in der Datei gilt als die Profilspalte
+    „Rechnungsnummer“ („STRASSE“ = „Straße“). Nur eindeutige Treffer; ein exakt gleicher Name geht immer vor."""
+    bekannt = _profilspalten(profil)
+    _k = _kopfschluessel
+    vorhanden = set(kopf)
+    je_klein: dict[str, list[str]] = {}
+    for n in bekannt:
+        je_klein.setdefault(_k(n), []).append(n)
+    datei_klein: dict[str, int] = {}
+    for n in kopf:
+        datei_klein[_k(n)] = datei_klein.get(_k(n), 0) + 1
+    aus = []
+    for n in kopf:
+        ziel = je_klein.get(_k(n), [])
+        if n and n not in bekannt and len(ziel) == 1 and ziel[0] not in vorhanden and datei_klein[_k(n)] == 1:
+            aus.append(ziel[0])
+        else:
+            aus.append(n)
+    return aus
+
+
+def _profilkopf(text: str, profil: dict) -> list[str]:
+    dat = profil.get("datei", {})
+    trenn = dat.get("trennzeichen", "auto")
     trenn = trennzeichen_erkennen(text) if trenn in (None, "auto") else trenn
     # ab rc3 (S3.1): Kopfzeile nach „sep=“ und übersprungenen Titelzeilen (vorher immer die erste Zeile)
-    rest = csv_lesen(text, trenn, profil.get("datei", {}).get("textbegrenzer", '"'))
-    rest = rest[int(profil.get("datei", {}).get("zeilen_ueberspringen", 0)) :]
-    kopf = eindeutige_namen(rest[0] if rest else [])
-    noetig = {
-        d["spalte"]
-        for teil in ("kopf", "position")
-        for d in profil.get("felder", {}).get(teil, {}).values()
-        if "spalte" in d and not d.get("optional")
-    }
-    return noetig.issubset(kopf)
+    rest = csv_lesen(text, trenn, dat.get("textbegrenzer", '"'))
+    rest = rest[int(dat.get("zeilen_ueberspringen", 0)) :]
+    return kopf_angleichen(eindeutige_namen(rest[0] if rest else []), profil)
+
+
+def pflichtspalten_fehlen(pfad: Path, profil: dict, text: str | None = None) -> list[str] | None:
+    """Pflichtspalten des Profils, die in der Kopfzeile fehlen (None: Datei nicht lesbar)."""
+    if text is None:
+        try:
+            text, _ = datei_text(pfad, profil)
+        except (OSError, UnicodeDecodeError, TabellenFehler):
+            return None
+    kopf = set(_profilkopf(text, profil))
+    return [s for s in _pflichtspalten(profil) if s not in kopf]
+
+
+def naechstes_profil(pfad: Path, profile: list) -> str:
+    """Ab rc3 (S3.5): Für „Kein passendes CSV-Profil“: das Profil, dem am wenigsten Spalten fehlen, und welche.
+    Nur Profile mit passendem Dateinamen, die wenigstens eine Pflichtspalte finden."""
+    best: tuple[int, int, str, list[str]] | None = None
+    for i, prof in enumerate(profile):
+        if not isinstance(prof, dict) or not profil_aktiv(prof):
+            continue
+        if (prof.get("aufbau") or {}).get("art") in ("feste_breite", "bloecke"):
+            continue
+        muster = prof.get("datei", {}).get("muster", "*.csv")
+        if not fnmatch.fnmatch(pfad.name.lower(), muster.lower()):
+            continue
+        fehlt = pflichtspalten_fehlen(pfad, prof)
+        pflicht = _pflichtspalten(prof)
+        if not fehlt or len(fehlt) == len(pflicht):
+            continue
+        if best is None or (len(fehlt), i) < (best[0], best[1]):
+            best = (len(fehlt), i, profil_name(prof), fehlt)
+    if best is None:
+        return ""
+    fehlt = best[3]
+    namen = ", ".join(f"„{s}“" for s in fehlt[:3]) + (f" und {len(fehlt) - 3} weitere" if len(fehlt) > 3 else "")
+    wort = "fehlt die Spalte" if len(fehlt) == 1 else "fehlen die Spalten"
+    return f"Am nächsten: Profil „{best[2]}“ – in der Datei {wort} {namen}."
 
 
 def _feste_breite_passt(pfad: Path, profil: dict) -> bool:
@@ -186,10 +278,7 @@ def _dateikopf(pfad: Path, profil: dict) -> list[str]:
         return []
     trenn = dat.get("trennzeichen", "auto")
     trenn = trennzeichen_erkennen(text) if trenn in (None, "auto") else trenn
-    zeilen = csv_lesen(text, trenn, dat.get("textbegrenzer", '"'))
-    if not zeilen:
-        return []
-    return eindeutige_namen(zeilen[0])
+    return _profilkopf(text, profil)
 
 
 def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
@@ -312,6 +401,7 @@ def _csv(text: str, profil: dict, pfad: Path):
     if not zeilen:
         raise ProfilFehler("Datei ist leer")
     kopfzeile = eindeutige_namen(zeilen[0])  # ab rc3 (A2): „Preis“, „Preis (2)“ – wie im Assistenten
+    kopfzeile = kopf_angleichen(kopfzeile, profil)  # ab rc3 (S3.5): ohne Groß/Klein
     doppelt_hinweis = _doppelte_spalten_hinweis(zeilen[0], profil)
     daten = zeilen[1:] if dat.get("kopfzeile", True) else zeilen
     start = 2 if dat.get("kopfzeile", True) else 1
@@ -699,6 +789,10 @@ def profil_passt_grund(pfad: Path, profil: dict) -> tuple[bool, str]:
     ok = profil_passt(pfad, profil)
     if ok:
         return True, f"Aufbau „{art}“, Pflichtspalten vorhanden"
+    if art != "feste_breite":
+        fehlt = pflichtspalten_fehlen(pfad, profil)
+        if fehlt:
+            return False, f"Aufbau „{art}“, es fehlt: " + ", ".join(f"„{x}“" for x in fehlt)
     return False, f"Aufbau „{art}“, Pflichtspalten fehlen oder Datei passt nicht"
 
 
@@ -759,7 +853,7 @@ def profil_fuer_datei(pfad: Path, profile: list) -> tuple[dict | None, str]:
     """
     treffer_l = passende_profile(pfad, profile)
     if not treffer_l:
-        return None, "Kein passendes CSV-Profil gefunden"
+        return None, " ".join(x for x in ("Kein passendes CSV-Profil gefunden.", naechstes_profil(pfad, profile)) if x)
     treffer, grund_t, _s = treffer_l[0]
     weitere = [profil_name(p) for p, _g, _s in treffer_l[1:]]
     name = profil_name(treffer)

@@ -252,7 +252,8 @@ def einlesen(datei: Path, k: Konfig) -> tuple[str, list[Rechnung]]:
                     + ", ".join(alt)
                     + ". Bitte im Assistenten neu einrichten (Profilformat 2) oder bei 0.9.11 bleiben."
                 )
-            raise ValueError("Kein passendes CSV-Profil gefunden")
+            naechst = adapter_csv.naechstes_profil(datei, k.csv_profile)  # ab rc3 (S3.5)
+            raise ValueError("Kein passendes CSV-Profil gefunden" + (f". {naechst}" if naechst else ""))
         return "csv", rs
     if suf == ".xml":
         return "xml", adapter_xml.lesen(datei, k)
