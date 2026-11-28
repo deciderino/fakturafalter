@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -701,7 +701,7 @@ _SYNONYME = {
     "kursdatum": "kursdatum kursvom wechselkursdatum",
     "BT-111": "usteur steuereur mwsteur vateur umsatzsteuereur",
 }
-DATUMSFORMATE = ("%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y", "%d/%m/%Y", "%Y%m%d")
+DATUMSFORMATE = ("%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y", "%d/%m/%Y", "%Y%m%d", "%m/%d/%Y")  # ab rc3: US-Datum (A3)
 SAETZE = (19, 7, 0, 16, 5)
 # Zuordnung je Steuerwert: Anzeige -> Mapping-Eintrag (None = „prüfen“)
 STEUER_WAHL: dict[str, dict | None] = {
@@ -812,6 +812,30 @@ def format_erkennen(
     treffer = {f: sum(_ist_datum(w, f) for w in werte) for f in DATUMSFORMATE}
     datum = max(DATUMSFORMATE, key=lambda f: treffer[f]) if any(treffer.values()) else "%d.%m.%Y"
     return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten)
+
+
+_SCHRAEG = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+
+
+def datum_mehrdeutig(fmt: Format) -> bool:
+    """Ab rc3 (A3): Daten mit „/“, bei denen Tag und Monat vertauschbar sind (10/02/2026 = 10. Februar oder
+    2. Oktober)? Nur wenn kein Wert in der Datei die Frage klärt (eine Zahl über 12)."""
+    if fmt.datum not in ("%d/%m/%Y", "%m/%d/%Y"):
+        return False
+    paare = [(int(m.group(1)), int(m.group(2))) for z in fmt.zeilen for w in z if (m := _SCHRAEG.fullmatch(w.strip()))]
+    if not paare or any(a > 12 or b > 12 for a, b in paare):
+        return False
+    return any(a != b for a, b in paare)
+
+
+def datum_beispiel(fmt: Format) -> tuple[str, date] | None:
+    """Erster Datumswert der Datei im gewählten Format -> (Text, Datum), für die Vorschau mit Monatsnamen."""
+    for z in fmt.zeilen:
+        for w in z:
+            w = w.strip()
+            if _ist_datum(w, fmt.datum):
+                return w, datetime.strptime(w, fmt.datum).date()
+    return None
 
 
 def _ist_datum(w: str, f: str) -> bool:

@@ -164,3 +164,34 @@ def test_standardformat_zuschlag_position_und_beleg_getrennt(tmp_path, konfig, p
     assert r.summen.netto == D(netto), r.hinweise
     assert r.status == "ok", r.hinweise
     assert not any("mehrfach" in t for t in _texte(r))
+
+
+# ------------------------------------------------------------------ A3 US-Datum
+def _datei_datum(tmp_path, *daten):
+    zeilen = [ZEILE.replace("02.10.2026;01.10.2026", f"{d};{d}").replace("8001", f"80{i:02d}")
+              for i, d in enumerate(daten)]
+    return _schreiben(tmp_path, KOPF + "\n" + "\n".join(zeilen) + "\n")
+
+
+def test_a3_schraegstrich_ohne_klaerenden_wert_ist_mehrdeutig(tmp_path):
+    # vor rc3: still 10.02.2026, obwohl 02.10.2026 gemeint sein kann; kein Hinweis
+    fmt = ce.format_erkennen(_datei_datum(tmp_path, "10/02/2026"))
+    assert fmt.datum == "%d/%m/%Y"
+    assert ce.datum_mehrdeutig(fmt)
+    roh, d = ce.datum_beispiel(fmt)
+    assert (roh, d.day, d.month) == ("10/02/2026", 10, 2)
+
+
+def test_a3_us_datum_erkannt_wenn_tag_ueber_12(tmp_path, konfig):
+    pfad = _datei_datum(tmp_path, "10/02/2026", "02/25/2026")
+    fmt, _z, p = _assistent(pfad)
+    assert fmt.datum == "%m/%d/%Y" and not ce.datum_mehrdeutig(fmt)
+    r1, r2 = _lesen(pfad, p, konfig)
+    assert (r1.datum.day, r1.datum.month, r2.datum.day, r2.datum.month) == (2, 10, 25, 2)
+
+
+def test_a3_europaeisch_eindeutig_kein_hinweis(tmp_path):
+    fmt = ce.format_erkennen(_datei_datum(tmp_path, "25/02/2026", "10/02/2026"))
+    assert fmt.datum == "%d/%m/%Y" and not ce.datum_mehrdeutig(fmt)
+    assert not ce.datum_mehrdeutig(ce.format_erkennen(_datei_datum(tmp_path, "05/05/2026")))  # Tag = Monat
+    assert not ce.datum_mehrdeutig(ce.format_erkennen(_datei_datum(tmp_path, "02.10.2026")))

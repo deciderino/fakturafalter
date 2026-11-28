@@ -75,9 +75,12 @@ DATUM = (
     ("%Y-%m-%d", "JJJJ-MM-TT"),
     ("%d.%m.%y", "TT.MM.JJ"),
     ("%d/%m/%Y", "TT/MM/JJJJ"),
+    ("%m/%d/%Y", "MM/TT/JJJJ (USA)"),  # ab rc3 (A3)
     ("%Y%m%d", "JJJJMMTT"),
 )
 VORSCHAU_ZEILEN = 8
+MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+          "November", "Dezember")
 NICHT = "– nicht verwenden –"
 
 
@@ -505,6 +508,10 @@ class CsvAssistent(_Assistent):
         sv.addWidget(self.t_satzarten)
         self.box_satzarten.setVisible(False)
         v.addWidget(self.box_satzarten)
+        # ab rc3 (A3): Datum mit Monatsnamen zeigen, damit vertauschte Tage und Monate auffallen
+        self.l_datum = lbl("", "hinweis", umbruch=True)
+        self.l_datum.setObjectName("datum_beispiel")
+        v.addWidget(self.l_datum)
         self.t_format = QTableWidget()
         self.t_format.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.t_format.setMinimumHeight(260)
@@ -577,6 +584,7 @@ class CsvAssistent(_Assistent):
             self._schritte_anpassen()
         if not fmt:
             return
+        self._datum_zeigen()
         t = self.t_format
         t.clear()
         from .. import csv_bloecke
@@ -599,6 +607,29 @@ class CsvAssistent(_Assistent):
                 for j, w in enumerate(z[: len(fmt.kopf)]):
                     t.setItem(i, j, QTableWidgetItem(w))
         t.resizeColumnsToContents()
+
+    def _datum_zeigen(self) -> None:
+        """Ab rc3 (A3): „10/02/2026 = 10. Februar 2026“; bei „/“ ohne klärenden Wert eine Warnung."""
+        bsp = ce.datum_beispiel(self.fmt) if self.fmt and not self.fmt.ist_tabelle else None
+        if not bsp:
+            self.l_datum.setVisible(False)
+            return
+        roh, d = bsp
+        monat = _(MONATE[d.month - 1])
+        text = _("Datum aus der Datei: „{roh}“ = {tag}. {monat} {jahr}").format(
+            roh=roh, tag=d.day, monat=monat, jahr=d.year
+        )
+        warn = ce.datum_mehrdeutig(self.fmt)
+        if warn:
+            text += " " + _(
+                "Achtung: Bei „/“ kann auch der Monat vorne stehen (USA). Stimmt der Monat nicht, "
+                "Datumsformat „MM/TT/JJJJ (USA)“ wählen."
+            )
+        self.l_datum.setText(text)
+        self.l_datum.setObjectName("warn" if warn else "hinweis")
+        self.l_datum.style().unpolish(self.l_datum)
+        self.l_datum.style().polish(self.l_datum)
+        self.l_datum.setVisible(True)
 
     def _art_erkannt(self) -> str:
         if not self.fmt:

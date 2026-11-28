@@ -40,3 +40,22 @@ def test_a1_warnung_wenn_bruttospalte_als_einzelpreis(fenster, qapp, tmp_path):
     assert d.l_warnung.isVisibleTo(d) and "„Preis brutto“" in d.l_warnung.text()
     assert "Umsatzsteuer" in d.l_warnung.text()
     d.reject()
+
+
+def test_a3_datum_mit_monatsnamen_und_warnung(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "us.csv"
+    datei.write_text(KOPF + "\n" + ZEILE.replace("02.10.2026;01.10.2026", "10/02/2026;10/01/2026") + "\n",
+                     encoding="utf-8")
+    d = CsvAssistent(fenster, fenster)
+    d.datei_setzen(datei)
+    d.name.setText("US")
+    d.b_weiter.click()
+    qapp.processEvents()
+    assert "„10/02/2026“ = 10. Februar 2026" in d.l_datum.text()
+    assert "Achtung" in d.l_datum.text() and d.l_datum.objectName() == "warn"
+    d.f_datum.setCurrentIndex(d.f_datum.findData("%m/%d/%Y"))
+    qapp.processEvents()
+    assert "= 2. Oktober 2026" in d.l_datum.text()
+    d.reject()

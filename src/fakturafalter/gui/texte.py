@@ -983,6 +983,16 @@ EN.update(
             "The column “{spalte}” sounds like a price including VAT. Fakturafalter expects net amounts here and does "
             "not convert. Only map it if the values are without VAT."
         ),
+        "MM/TT/JJJJ (USA)": "MM/DD/YYYY (USA)",
+        "Datum aus der Datei: „{roh}“ = {tag}. {monat} {jahr}": "Date from the file: “{roh}” = {monat} {tag}, {jahr}",
+        "Achtung: Bei „/“ kann auch der Monat vorne stehen (USA). Stimmt der Monat nicht, "
+        "Datumsformat „MM/TT/JJJJ (USA)“ wählen.": (
+            "Note: with “/” the month may come first (USA). If the month is wrong, choose the date format "
+            "“MM/DD/YYYY (USA)”."
+        ),
+        "Januar": "January", "Februar": "February", "März": "March", "April": "April", "Mai": "May",
+        "Juni": "June", "Juli": "July", "August": "August", "September": "September", "Oktober": "October",
+        "November": "November", "Dezember": "December",
         # Gruppen im Feldauswahl-Menü (csv_einrichtung.GRUPPE_TITEL), ab rc3 übersetzt
         "Kunde / Käufer": "Customer / buyer",
         "Summen und Steuer": "Totals and VAT",
