@@ -1,9 +1,10 @@
 # Fakturafalter – Handbuch
 
-Kurze Anleitung für den Alltag. Die Kernfunktion: Du legst **CSV-** oder **XML-Exporte**
-in einen Ordner, Fakturafalter erzeugt daraus **ZUGFeRD-Rechnungen** (Profil EN 16931,
-PDF/A-3 mit eingebettetem XML) und prüft sie lokal. Den sichtbaren Teil gestaltest du
-im Layout-Editor, wenn die Sichtseite neu gebaut wird.
+Kurze Anleitung für den Alltag. Die Kernfunktion: Du legst **CSV-**, **Excel-** oder
+**XML-Exporte** in einen Ordner oder wandelst Dateien von Hand um. Fakturafalter erzeugt
+daraus **ZUGFeRD-Rechnungen** (Profil EN 16931, PDF/A-3 mit eingebettetem XML) und prüft
+sie lokal. Den sichtbaren Teil gestaltest du im Layout-Editor, wenn die Sichtseite neu
+gebaut wird.
 
 Fakturafalter ist für den regelmäßigen Einsatz gedacht, typisch im vierstelligen Bereich
 pro Jahr oder mehr, als einfache Alternative, wenn die Warenwirtschaft (ERP) kein ZUGFeRD
@@ -55,6 +56,12 @@ Der Assistent hat vier Schritte: **Ordner** → **Absender** → **Woher kommen 
 Einstellungen lassen sich später unter **Einstellungen** ändern.
 
 ## 3. Schnellstart: CSV
+
+Der Assistent erkennt Format, Excel-Blätter und BT-Nummern als Spaltennamen. In der Feldliste
+steht der verständliche Name, grau daneben die BT-Nummer; „Feld suchen …“ findet auch Käufer
+oder BT-13.
+
+![CSV-Assistent: Spalten zuordnen, verständliche Namen und graue BT-Nummern](bilder/assistent-csv.gif)
 
 Trägt deine CSV die neun Pflichtnamen des [Standardformats](csv-standard.md)
 (`Rechnungsnummer`, `Rechnungsdatum`, `Leistungsdatum`, `Kundenname`,
@@ -206,6 +213,11 @@ die Datei kommt mit Begründung in den Fehlerordner.
 
 ## 5. Layout-Editor
 
+Briefpapier laden, festlegen was schon darauf steht, Pflichtangaben nach § 14 Abs. 4 UStG
+prüfen und in Textfelder Platzhalter wie `{BT-13}` einfügen.
+
+![Layout-Editor: Briefpapier, Pflichtprüfung und Platzhalter in einem Textfeld](bilder/layouteditor.gif)
+
 ![Layout-Editor mit Briefpapier und markiertem Rechnungskopf](bilder/layouteditor.png)
 
 Den **Layout-Editor** öffnest du unter Einstellungen → Absender →
@@ -308,6 +320,11 @@ Du kannst vorhandene Dateien auch gezielt prüfen:
 Die eingebaute Prüfung ersetzt nicht deine eigene Kontrolle vor dem Versand.
 
 ## 7. Ablauf: Eingang → Ausgabe
+
+Überwachung, **Jetzt einlesen** und **Umwandeln …**: Dateien legst du in den Eingang
+oder wählst sie von Hand bzw. ziehst sie ins Fenster.
+
+![Statusleiste: Überwachung, Umwandeln von Hand und Fortschritt](bilder/statusleiste.gif)
 
 ![Hauptfenster von Fakturafalter, Überwachung aktiv](bilder/hauptfenster.png)
 
@@ -473,6 +490,8 @@ Ergebnisse solltest du kontrollieren, bevor du sie verschickst.
 Unbekannte Druck-PDFs landen in einer Warteschlange. Das Hauptfenster zeigt
 dann zum Beispiel „8 Rechnungen warten aufs Anlernen“. Über **Anlernen**
 öffnest du den Assistenten.
+
+![Anlern-Assistent: Pflichtangaben an einer fiktiven Rechnung markieren](bilder/assistent-pdf.gif)
 
 ![Anlern-Assistent: Druck-PDF und vorgeschlagene Rechnungsdaten](bilder/anlernen.png)
 
@@ -744,7 +763,7 @@ Fakturafalter lehnt sie ab, lässt die Datei unverändert liegen und erklärt da
 in der Oberfläche (Du-Form):
 
 - Die Zuordnung im Assistenten **neu einrichten**. Eine Beispiel-CSV aus deiner
-  Warenwirtschaft (ERP) reicht.
+  Warenwirtschaft reicht.
 - Oder bei der Version **0.9.11** bleiben; dort funktionieren die bisherigen
   Profile weiter.
 
@@ -765,7 +784,7 @@ Stand der Funktionen in 1.0: *geplant* sind Anlagen aus der CSV sowie
 Abschlags-, Teil- und Schlussrechnungen; *nicht unterstützt* sind OCR, eine
 Layout-Erkennung ohne Vorlage, Word- und Textdateien (`.docx`, `.doc`, `.odt`,
 `.rtf`) und das alte Excel-Format `.xls`. Tipp für Word/ODT: als PDF speichern
-und unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft (ERP) als CSV
+und unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV
 exportieren.
 
 ## Rechtliches und Lizenz

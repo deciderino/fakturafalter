@@ -25,6 +25,9 @@ unterstützt, ist aber nicht der empfohlene Weg.
 
 Inhalt
 ------
+Einstieg: Tests 1–6 und 8–9. Sonderfälle: Tests 7 und 10–21.
+Sprung auf 1.0: Tests 22–29 (rc1: 22–24, rc2: 25–29).
+
 beispiele/industrie/       Normteile Brückner GmbH (Schrauben-Großhandel), 8 Rechnungen als PDF + CSV,
                            Preise teils „pro 100 Stk“ (Preiseinheit). Zwei fertige Konfigurationen:
                              konfiguration-pdf-csv.yaml   CSV plus Original-PDF (Haken an)
@@ -35,7 +38,8 @@ beispiele/xml-eingang/     XRechnungen (UBL/CII) mit Rabatt, Zuschlag, Gutschrif
 beispiele/layout/          Layouteditor: Beispiel-Vorlage (Layoutformat 2), Fantasie-Logo, Briefpapier für Seite 1
                            und Folgeseiten
 beispiele/rc2/             Neu in 1.0.0-rc2: Excel-Mappe und ODS-Tabelle mit Profilen, Layout mit Platzhaltern,
-                           altes Layout (Layoutformat 1) für den Ablehnungstest
+                           altes Layout (Layoutformat 1) für den Ablehnungstest,
+                           CSV mit BT-Nummern als Kopf (Test 29)
 beispiele/                 Weitere CSV-/Text-Varianten aus alten Warenwirtschaften (Variante D: Rabatt,
                            Gutschrift, Lastschrift; Variante K: Kundenbezeichnung 1–3, Zeichnungs-Nr./Index)
 
@@ -426,6 +430,10 @@ Datei: beispiele/beispiel-satzart-pos-kopf-und-restzeile.csv
    nur „Kundenname“.
 4. Weg „eine Zeile je Position“ mit variante-a_positionen_utf8.csv: rechts
    neben der Tabelle steht dieselbe Suche für die angeklickte Spalte.
+5. Neben dem Feldnamen steht grau die BT-Nummer (z. B. BT-13). Der Tooltip
+   nennt den amtlichen Namen, etwa „Im Standard: BT-13 Bestellreferenz
+   (Purchase order reference)“. „Feld suchen …“ findet auch „Käufer“,
+   „Verkäufer“ und „BT-13“.
 
 
 Test 24: XRechnung zusätzlich über die Liste (neu in 1.0.0-rc1)
@@ -506,3 +514,16 @@ Datei: beispiele/rc2/layout-alt-format1-fiktiv.yaml (Layout aus 1.0.0-rc1, Layou
    „Layoutformat 1“, der Editor startet auf dem Standard. Ohne Speichern bleibt die Datei unverändert.
 3. variante-a_positionen_utf8.csv verarbeiten (Sichtteil wird neu erzeugt): Erwartet „Zu prüfen“ mit
    dem Grund Layoutformat – kein stilles Standardlayout.
+
+
+Test 29: BT-Nummern als CSV-Kopf (neu in 1.0.0-rc2)
+---------------------------------------------------
+Datei: beispiele/rc2/rechnungen-bt-koepfe-fiktiv.csv
+(Köpfe nur BT-1, BT-2, BT-72, BT-44, BT-153, BT-129, BT-130, BT-146, BT-152).
+
+1. Einstellungen → Eingang & Vorlagen → „Neue CSV einrichten…“ und diese Datei
+   wählen (oder im Assistenten die Datei setzen).
+2. Erwartet: die Spalten sind ohne Handzuordnung den Feldern zugeordnet
+   (Rechnungsnummer, Datum, Leistungsdatum, Kundenname, Bezeichnung, Menge,
+   Einheit, Einzelpreis, Steuersatz). Kein Pflichtfeld bleibt leer.
+3. In der Zuordnung steht neben dem verständlichen Namen grau die BT-Nummer.

@@ -11,11 +11,12 @@ validiert nach EN 16931 und PDF/A-3</p>
   <img src="docs/bilder/ablauf.gif" width="800" alt="Schema: Eine Datei wandert aus dem Ordner Eingang zu Fakturafalter, wird geprüft, und eine ZUGFeRD-PDF wandert in den Ordner Ausgang">
 </p>
 
-Fakturafalter macht aus den Rechnungen deiner Warenwirtschaft (ERP) gültige E-Rechnungen. Typischerweise kommen die
-Exporte als CSV oder XML; bei Bedarf erzeugst du ZUGFeRD auch aus einem fertigen Rechnungs-PDF. Heraus kommt
-immer ZUGFeRD: PDF/A-3 mit eingebetteter XML nach EN 16931. Fakturafalter überwacht einen Eingangsordner,
-erzeugt und prüft jede Rechnung lokal und legt sie im Ausgang ab. Von dort übernimmt sie dein Archiv
-(z. B. ELO), ein anderes Programm oder du selbst.
+Fakturafalter macht aus den Rechnungen deiner Warenwirtschaft (ERP) gültige E-Rechnungen.
+Typischerweise kommen die Exporte als CSV, Excel oder XML; bei Bedarf erzeugst du ZUGFeRD
+auch aus einem fertigen Rechnungs-PDF. Heraus kommt immer ZUGFeRD: PDF/A-3 mit eingebetteter
+XML nach EN 16931. Du kannst einen Eingangsordner überwachen oder Dateien und Ordner von Hand
+umwandeln – auch per Ziehen ins Fenster. Jede Rechnung wird lokal geprüft und im Ausgang
+abgelegt. Von dort übernimmt sie dein Archiv (z. B. ELO), ein anderes Programm oder du selbst.
 
 ## Für wen ist Fakturafalter?
 
@@ -28,17 +29,19 @@ die bessere Wahl.
 ## Warum Fakturafalter?
 
 Fakturafalter ist entstanden, weil es keine passende Alternative gab: eine Anwendung mit grafischer Oberfläche,
-die einen Eingangsordner überwacht, verschiedene Eingaben verarbeitet (CSV, XML und PDF), die erzeugte
-E-Rechnung selbst prüft – und bei der die Rechnungsdaten nicht manuell in die App eingegeben, sondern automatisch
-verarbeitet werden.
+die einen Eingangsordner überwachen *oder* Dateien von Hand umwandeln kann, verschiedene Eingaben verarbeitet
+(CSV, Excel, XML und PDF), die erzeugte E-Rechnung selbst prüft – und bei der die Rechnungsdaten nicht manuell
+in die App eingegeben, sondern automatisch verarbeitet werden.
 
 - **Grafische Oberfläche.** Einrichtung, Profile und Prüffälle am Bildschirm. Ohne Oberfläche läuft
   Fakturafalter trotzdem (`--headless`), z. B. auf einer VM.
-- **Hotfolder.** Du legst Dateien in den Ordner `Eingang`. Die geprüfte ZUGFeRD-PDF liegt im `Ausgang`, die
-  Quelle wandert nach `Erledigt`. Das Protokoll liegt getrennt im Ordner `Protokoll`; Archiv oder andere
+- **Hotfolder oder von Hand.** Du legst Dateien in den Ordner `Eingang`, oder du wählst Dateien und Ordner
+  über **Umwandeln …** bzw. ziehst sie ins Fenster – auch bei ausgeschalteter Überwachung. Die geprüfte
+  ZUGFeRD-PDF liegt im `Ausgang`. Beim Hotfolder wandert die Quelle nach `Erledigt`; beim Umwandeln von Hand
+  bleiben die Originale unangetastet. Das Protokoll liegt getrennt im Ordner `Protokoll`; Archiv oder andere
   Programme dürfen den Ausgang jederzeit leeren.
-- **Verschiedene Eingaben.** CSV-Export aus der Warenwirtschaft, vorhandene ZUGFeRD- oder XRechnung-XML, oder
-  der fertige Rechnungsdruck als PDF.
+- **Verschiedene Eingaben.** CSV- oder Excel-Export aus der Warenwirtschaft, vorhandene ZUGFeRD- oder
+  XRechnung-XML, oder der fertige Rechnungsdruck als PDF.
 - **Selbstprüfung.** Jede Rechnung wird nach der Erstellung lokal geprüft: mit Mustang (mit veraPDF) für PDF/A-3
   und ZUGFeRD, mit dem KoSIT-Validator für die Rechnungsdaten nach EN 16931. Dazu kommen Pflichtangaben und
   Plausibilität (§ 14 Abs. 4 UStG, Summen, doppelte Nummern). Unklares landet in „Zu prüfen“, Ungültiges in
@@ -51,18 +54,14 @@ verarbeitet werden.
   und eigene Dateinamen.
 
 
-**1.0.0-rc2:** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per Ziehen ins
-Fenster (auch bei ausgeschalteter Überwachung), BT-Nummern als Spaltennamen und im Assistenten, und ein
-flexiblerer Layout-Editor (Layoutformat 2: Absender und Fußzeile frei wählbar, „Briefpapier enthält …“,
-Pflichtangaben-Prüfung nach § 14 Abs. 4 UStG, Platzhalter wie `{BT-13}`). Layouts aus älteren Versionen (bis 1.0.0-rc1)
-werden abgelehnt und im Editor neu eingerichtet; CSV-Profile bleiben gültig. Siehe
-[Release-Notes](docs/release-notes-1.0.0-rc2.md).
-
-**1.0.0-rc1:** CSV-Profile aus 0.9.11 passen nicht mehr automatisch (Profilformat 2).
-Fakturafalter lehnt sie ab und lässt die Datei unverändert. Die Zuordnung im
-Assistenten neu einrichten oder bei 0.9.11 bleiben. Der Kundenstamm entfällt;
-der Kundenname steht in der Quelle. Einzelheiten im [Handbuch](docs/handbuch.md#profile-von-0911-und-der-sprung-auf-10)
-und in den [Release-Notes](docs/release-notes-1.0.0-rc1.md).
+**Neu in 1.0 (rc1 und rc2):** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per
+Ziehen ins Fenster, BT-Nummern als Spaltennamen und im Assistenten (verständlicher Name, graue BT-Nummer,
+Suche nach Käufer oder BT-13). Der Kundenstamm entfällt; der Kundenname steht in der Quelle. Optional eine
+einfache XRechnung-Liste. Der Layout-Editor ist flexibler (Layoutformat 2: Absender und Fußzeile frei wählbar,
+„Briefpapier enthält …“, Pflichtangaben-Prüfung nach § 14 Abs. 4 UStG, Platzhalter wie `{BT-13}`).
+CSV-Profile aus 0.9.11 und Layouts bis 1.0.0-rc1 werden abgelehnt, die Datei bleibt unverändert;
+Profile aus rc1 bleiben gültig. Einzelheiten im [Handbuch](docs/handbuch.md#profile-von-0911-und-der-sprung-auf-10)
+und in den Release-Notes zu [rc1](docs/release-notes-1.0.0-rc1.md) und [rc2](docs/release-notes-1.0.0-rc2.md).
 
 ## In drei Schritten
 
@@ -72,37 +71,93 @@ und in den [Release-Notes](docs/release-notes-1.0.0-rc1.md).
 
    Ein kurzer Assistent fragt nach Arbeitsordner und Absender.
 2. **Eingang einrichten.** Einstellungen → Eingang & Vorlagen:
-   - **CSV**: „Neue CSV einrichten…“ mit einer echten Export-Datei. Der Assistent erkennt, ob jede Zeile eine
+   - **CSV oder Excel/ODS**: „Neue CSV einrichten…“ mit einer echten Export-Datei. Der Assistent erkennt, ob jede Zeile eine
      Position ist, ob die Datei Blöcke mit eigener Kopfzeile hat, oder ob eine Satzart-Spalte Kopf und Positionen
-     trennt. Spalten prüfen, Probe und optional die Sichtseite ansehen, speichern. Unter Einstellungen siehst du
-     je Profil, was es erkennt; mit „Profil testen…“ prüfst du, welches Profil eine Datei lesen würde.
+     trennt. Heißen die Spalten schon `BT-1`, `BT-44` und so weiter, sind sie gleich zugeordnet. Spalten prüfen,
+     Probe und optional die Sichtseite ansehen, speichern.
    - **XML** (ZUGFeRD / XRechnung, CII oder UBL): Eine Zuordnung ist nicht nötig.
    - **Nur PDF**: Wenn du fertige Rechnungs-PDFs verarbeiten willst, lernst du das Layout einmal als Vorlage an.
-3. **Überwachung einschalten.** Exporte oder PDFs in den Ordner `Eingang` legen. Die geprüfte ZUGFeRD-PDF liegt im
-   `Ausgang`, die Quelle wandert nach `Erledigt`.
+3. **Umwandeln.** Überwachung einschalten und Exporte in den Ordner `Eingang` legen – oder Dateien und Ordner
+   über **Umwandeln …** wählen bzw. ins Fenster ziehen (auch bei „Überwachung aus“). Die geprüfte ZUGFeRD-PDF
+   liegt im `Ausgang`.
 
 Ausführlich: [Handbuch](docs/handbuch.md) · Schnellstart [CSV](docs/handbuch.md#3-schnellstart-csv),
 [XML](docs/handbuch.md#4-schnellstart-xml) und [Nur PDF](docs/handbuch.md#nur-pdf).
 
 ## So sieht es aus
 
-Die Screenshots zeigen ausschließlich erfundene Beispieldaten.
+Die Screenshots und GIFs zeigen ausschließlich erfundene Beispieldaten. Die Aufnahmen sind im hellen Theme;
+ein Bild weiter unten zeigt dasselbe Hauptfenster im dunklen Theme.
 
-**Im Alltag:** Hauptfenster mit aktiver Überwachung und Fortschritt während der Verarbeitung.
+### Statusleiste
+
+Überwachung, **Jetzt einlesen**, **Umwandeln …** und Dateien ins Fenster ziehen. Die Originale bleiben
+beim Umwandeln von Hand an ihrem Platz, das Ergebnis landet im Ausgang. Die Leiste zeigt die Schritte
+Lesen, Erkennen, XML, PDF/A, Prüfen und Ablegen.
+
+![Statusleiste: Überwachung, Umwandeln von Hand und Fortschritt an drei fiktiven Rechnungen](docs/bilder/statusleiste.gif)
+
+<details>
+<summary>Standbilder: Hauptfenster und Fortschritt</summary>
 
 ![Hauptfenster von Fakturafalter, Überwachung aktiv, heute 3 Rechnungen erstellt](docs/bilder/hauptfenster.png)
 
 ![Fortschrittsanzeige: Rechnung 3 von 12, Schritt Prüfen mit KoSIT](docs/bilder/fortschritt.png)
 
-**Wenn etwas unklar ist:** Die Prüfansicht zeigt, was fehlt oder abweicht.
+</details>
 
-![Prüfdialog: Abweichung oder Hinweis zur Rechnung](docs/bilder/pruefen.png)
+Dasselbe Hauptfenster im dunklen Theme (Einstellungen → Allgemein → Farbschema → Dunkel), so wie unter Bazzite:
 
-**Einrichten und gestalten:** Einrichtungsassistent und Layout-Editor für die Sichtseite.
+![Hauptfenster im dunklen Theme, Überwachung aktiv](docs/bilder/hauptfenster-dunkel.png)
+
+### CSV-Assistent
+
+Einmal eine Export-Datei zuordnen. Der Assistent erkennt Format, Excel-Blatt und BT-Nummern als Spaltennamen.
+In der Feldliste steht der verständliche Name, grau daneben die BT-Nummer; „Feld suchen …“ findet auch
+Käufer, Verkäufer oder BT-13.
+
+![CSV-Assistent: Spalten zuordnen, verständliche Namen und graue BT-Nummern](docs/bilder/assistent-csv.gif)
+
+### PDF-Anlernen
+
+Aus einem fertigen Rechnungsdruck eine Vorlage anlernen: Bereiche festlegen, Werte in der PDF anklicken,
+Pflichtangaben ergänzen, speichern. Danach derselbe Ablauf wie bei CSV und XML.
+
+![Anlern-Assistent: Pflichtangaben an einer fiktiven Rechnung markieren](docs/bilder/assistent-pdf.gif)
+
+<details>
+<summary>Standbild: Anlern-Assistent</summary>
+
+![Anlern-Assistent: Druck-PDF und vorgeschlagene Rechnungsdaten](docs/bilder/anlernen.png)
+
+</details>
+
+### Layout-Editor
+
+Die Sichtseite gestaltest du im Layoutformat 2: Briefpapier laden, festlegen was schon darauf steht,
+Pflichtangaben nach § 14 Abs. 4 UStG prüfen, in Textfelder Platzhalter wie `{BT-13}` einfügen.
+
+![Layout-Editor: Briefpapier, Pflichtprüfung und Platzhalter in einem Textfeld](docs/bilder/layouteditor.gif)
+
+<details>
+<summary>Standbild: Layout-Editor</summary>
+
+![Layout-Editor mit Briefpapier und markiertem Rechnungskopf](docs/bilder/layouteditor.png)
+
+</details>
+
+### Wenn etwas unklar ist
+
+Abweichungen oder fehlende Angaben landen in „Zu prüfen“. Nichts geht still raus.
+
+![Prüfdialog: Abweichung zwischen CSV und Druck-PDF an einer fiktiven Rechnung](docs/bilder/pruefen.png)
+
+<details>
+<summary>Standbild: Einrichtungsassistent</summary>
 
 ![Einrichtungsassistent: Arbeitsordner festlegen](docs/bilder/einrichtung.png)
 
-![Layout-Editor mit Briefpapier und markiertem Rechnungskopf](docs/bilder/layouteditor.png)
+</details>
 
 ## Eingangsformate
 
@@ -129,8 +184,8 @@ XRechnung (CII), wenn in den Einstellungen „XRechnung zusätzlich erzeugen“ 
 - CSV-Blöcke (eine Datei = eine Rechnung): im Assistenten frei anlegen und farbig festlegen, Spalten je Block zuordnen; Satzart (auch in der Datenzeile), Marker oder Kopfzeile als Anfangsregel; Blockart manuell (normal oder sich wiederholend); Textzeilen wie im Standardaufbau (ab 0.9.11, Satzart-Assistent ab 0.9.10, Marker und freie Felder ab 0.9.9). Ab 0.9.11.1 liest der Eingang die Spalten jedes Blocks gegen dessen eigene Kopfzeile, wie die Vorschau. Ab 0.9.11.2 werden EURO/Euro/€/EUR zu EUR, und Text- oder Restzeilen im Positionsblock lösen kein falsches „Spalte fehlt“ aus.
 
 **Nur PDF.** Du kannst aus einem fertigen Rechnungsdruck eine gültige ZUGFeRD-Rechnung erzeugen: das Layout einmal
-anlernen, danach derselbe Ablauf über den Eingangsordner und dieselben Pflicht- und Validierungsprüfungen wie bei
-CSV und XML. Bei Unsicherheit landet die Rechnung in „Zu prüfen“.
+anlernen, danach derselbe Ablauf über den Eingangsordner oder **Umwandeln …** und dieselben Pflicht- und
+Validierungsprüfungen wie bei CSV und XML. Bei Unsicherheit landet die Rechnung in „Zu prüfen“.
 
 CSV- oder XML-Export ist zuverlässiger und der bessere Weg. Die Erkennung aus dem Druck kann fehlgehen, die
 Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. Details im
@@ -180,3 +235,4 @@ QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q
 ```
 
 Das Schema-GIF oben entsteht mit `python tools/readme_gif.py` (Pillow, Schrift Liberation Sans aus dem Paket).
+Die Oberflächen-GIFs und Screenshots entstehen mit `python tools/doku_bilder.py`.
