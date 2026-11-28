@@ -984,6 +984,9 @@ class SpaltenJeBlock(QWidget):
         self.tabelle.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.tabelle.verticalHeader().setVisible(False)
         self.tabelle.cellClicked.connect(self._zelle)
+        # ab rc3: Klick auf den Spaltenkopf wählt die Spalte wie ein Klick in eine Zelle
+        self.tabelle.horizontalHeader().setSectionsClickable(True)
+        self.tabelle.horizontalHeader().sectionClicked.connect(lambda col: self._zelle(-1, col))
         self.tabelle.setMinimumHeight(280)
         self.tabelle.horizontalHeader().setStretchLastSection(True)
         v.addWidget(self.tabelle, 3)
