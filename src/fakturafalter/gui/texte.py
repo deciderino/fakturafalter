@@ -978,6 +978,12 @@ EN.update(
         "USt-Betrag je Steuersatz": "VAT amount per rate",
         "Steuer je Satz": "VAT per rate",
         "Steuer je Steuersatz (eine Zeile je Satz)": "VAT per rate (one row per rate)",
+        # Gruppen im Feldauswahl-Menü (csv_einrichtung.GRUPPE_TITEL), ab rc3 übersetzt
+        "Kunde / Käufer": "Customer / buyer",
+        "Summen und Steuer": "Totals and VAT",
+        "Nachlässe und Zuschläge der Rechnung": "Invoice allowances and charges",
+        "Zahlung und Skonto": "Payment and cash discount",
+        "Weitere Referenzen": "Further references",
         "Skontofrist (Tage)": "Cash discount period (days)",
         "Skontofrist 2 (Tage)": "Cash discount period 2 (days)",
         "Summe USt der Rechnung": "Invoice VAT total",

@@ -98,3 +98,24 @@ def test_block_assistent_ohne_steuerbetrag_hinweis(qapp):
     assert "○  Steuerbetrag – fehlt noch" in s.l_pflicht.text()
     assert "eins davon genügt" in s.l_pflicht_status.text()
     s.close()
+
+
+def test_englische_texte_fuer_steuerquellen_und_gruppen():
+    """S1.8: Feldnamen, Gruppen, Pflichthinweis „Steuerbetrag“ und die Preis-Stellen-Einstellung haben eine
+    englische Fassung (Feld-Tooltips bleiben wie bisher deutsch)."""
+    from fakturafalter import csv_einrichtung as ce
+    from fakturafalter.gui import datenassistent, texte
+
+    namen = [f[1] for f in ce.FELDER] + list(ce.GRUPPE_TITEL.values())
+    namen += [ce.STEUER_FEHLT, datenassistent.PREIS_STELLEN_TIPP]
+    namen += [t for _c, t in datenassistent.PREIS_STELLEN]
+    fehlt = [n for n in namen if n not in texte.EN and not n.isdigit()]
+    assert not fehlt, fehlt
+    texte.sprache_setzen("en")
+    try:
+        assert texte._(ce.FELD["ust_position"][1]) == "VAT amount per line"
+        assert texte._(ce.FELD["BT-115"][1]) == "Amount due"
+        assert texte._(ce.GRUPPE_TITEL["summen"]) == "Totals and VAT"
+        assert "one of them is enough" in texte._(ce.STEUER_FEHLT)
+    finally:
+        texte.sprache_setzen("de")
