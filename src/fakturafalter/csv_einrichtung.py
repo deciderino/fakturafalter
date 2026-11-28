@@ -37,9 +37,10 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-49", "E-Rechnungsadresse des Kunden", "kopf", "text", False),
     ("BT-10", "Leitweg-ID / Käuferreferenz", "kopf", "text", False),
     ("BT-13", "Bestellnummer", "kopf", "text", False),
-    ("BT-112", "Rechnungsbetrag brutto (nur Kontrolle)", "kopf", "zahl", False),
-    ("BT-109", "Rechnungsbetrag netto (nur Kontrolle)", "kopf", "zahl", False),
-    ("BT-110", "Summe USt der Rechnung (nur Kontrolle)", "kopf", "zahl", False),
+    ("BT-112", "Rechnungsbetrag brutto", "kopf", "zahl", False),
+    ("BT-109", "Rechnungsbetrag netto", "kopf", "zahl", False),
+    ("BT-110", "Summe USt der Rechnung", "kopf", "zahl", False),
+    ("BT-115", "Zahlbetrag", "kopf", "zahl", False),  # ab rc3
     ("skonto_satz", "Skonto", "kopf", "prozent", False),
     ("skonto_tage", "Skontofrist (Tage)", "kopf", "tage", False),
     ("skonto_basisbetrag", "Skonto-Basisbetrag", "kopf", "zahl", False),
@@ -54,7 +55,8 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-130", "Einheit", "position", "text", False),
     ("BT-146", "Einzelpreis (netto)", "position", "zahl", True),
     ("BT-149", "Preiseinheit / Preisbasis", "position", "zahl", False),
-    ("gesamtpreis_position", "Gesamtpreis der Position (nur Kontrolle)", "position", "zahl", False),
+    ("gesamtpreis_position", "Gesamtpreis der Position (netto)", "position", "zahl", False),
+    ("ust_position", "USt-Betrag je Zeile", "position", "zahl", False),  # ab rc3 (Rechenweg C)
     ("steuer", "Steuersatz oder Steuerschlüssel", "position", "text", True),
     # freiwillig (EN 16931 vollständig, ab 0.6.0)
     ("belegart", "Belegart (Rechnung/Gutschrift/Korrektur)", "kopf", "text", False),
@@ -140,7 +142,7 @@ GRUPPE_TITEL = {
     "position": "Position",
     "beleg": "Beleg",
     "kunde": "Kunde / Käufer",
-    "summen": "Summen (nur Kontrolle)",
+    "summen": "Summen und Steuer",
     "nachlass": "Nachlässe und Zuschläge der Rechnung",
     "zahlung": "Zahlung und Skonto",
     "lieferung": "Lieferung",
@@ -149,7 +151,7 @@ GRUPPE_TITEL = {
 _FELD_GRUPPE_IDS = {
     "position": (
         "BT-153", "BT-129", "BT-146", "steuer", "BT-126", "BT-155", "BT-130", "BT-149",
-        "gesamtpreis_position", "BT-148", "BT-147", "BT-138", "BT-136", "BT-139",
+        "gesamtpreis_position", "ust_position", "BT-148", "BT-147", "BT-138", "BT-136", "BT-139",
         "BT-141", "BT-143", "BT-144", "zeilenart", "BT-154", "BT-127", "BT-156",
         "BT-157", "BT-158", "BT-159", "BT-160", "BT-161", "zeichnungsnummer", "index",
         "BT-132", "BT-133", "BT-128", "BT-134", "BT-135",
@@ -162,7 +164,7 @@ _FELD_GRUPPE_IDS = {
         "kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "BT-51",
         "BT-53", "BT-52", "BT-55", "BT-48", "BT-49", "BT-47",
     ),
-    "summen": ("BT-109", "BT-110", "BT-112", "BT-113", "BT-111"),
+    "summen": ("BT-109", "BT-110", "BT-112", "BT-115", "BT-113", "BT-111"),
     "nachlass": ("BT-94", "BT-92", "BT-97", "BT-99", "BT-101", "BT-104"),
     "zahlung": (
         "zahlungsart", "zahlungsziel_tage", "skonto_satz", "skonto_tage",
@@ -176,21 +178,29 @@ FELD_GRUPPE = {fid: g for g, ids in _FELD_GRUPPE_IDS.items() for fid in ids}
 
 FELD_TOOLTIP = {
     "gesamtpreis_position": (
-        "Wird nicht in die Rechnung übernommen. Fakturafalter rechnet selbst, z. B. "
-        "10 Stück × 1,00 € ÷ Preiseinheit 1 = 10,00 €. Weicht die Spalte ab, erscheint "
-        "ein Prüffall. In Exporten oft „Gesamtpreis“."
+        "Nettobetrag der Zeile laut Warenwirtschaft (ERP). Fakturafalter übernimmt ihn und rechnet nach, z. B. "
+        "10 Stück × 1,00 € ÷ Preiseinheit 1 = 10,00 €. Weicht er ab, landet die Rechnung unter „Zu prüfen“. "
+        "In Exporten oft „Gesamtpreis“."
     ),
+    "ust_position": (
+        "Umsatzsteuer dieser Zeile in Euro. Fakturafalter übernimmt sie, addiert sie je Steuersatz und prüft jede "
+        "Zeile auf den Cent genau."
+    ),
+    "BT-115": "Betrag, den der Kunde überweisen soll, nach Abzug von Anzahlungen. Nur zum Abgleich.",
     "BT-146": "Nettopreis je Preiseinheit, nicht die Zeilensumme. Beispiel: 1,00 € je Stück.",
     "BT-149": (
         "Auf wie viele Einheiten sich der Einzelpreis bezieht, oft 1. Beispiel: "
         "500 Stück zu 4,80 € je 100 Stück = 24,00 €. Leer zählt als 1. In Exporten oft „Preisbasis“."
     ),
     "BT-112": (
-        "Summe der ganzen Rechnung laut Warenwirtschaft, nur zum Abgleich – nicht der "
-        "Gesamtpreis einer Position."
+        "Summe der ganzen Rechnung mit Umsatzsteuer laut Warenwirtschaft. Fakturafalter prüft sie auf den Cent "
+        "genau. Nicht der Gesamtpreis einer Position."
     ),
-    "BT-109": "Nettosumme der ganzen Rechnung, nur zum Abgleich.",
-    "BT-110": "Umsatzsteuer der ganzen Rechnung, nur zum Abgleich.",
+    "BT-109": "Nettosumme der ganzen Rechnung. Fakturafalter prüft sie auf den Cent genau.",
+    "BT-110": (
+        "Umsatzsteuer der ganzen Rechnung. Fakturafalter übernimmt sie und prüft sie auf den Cent genau. "
+        "Bei mehreren Steuersätzen ergibt sich daraus die Aufteilung."
+    ),
     "steuer": (
         "Zum Beispiel 19, 19 %, 7 oder ein Schlüssel aus der Warenwirtschaft "
         "(wird später zugeordnet). Nicht die Summe USt. In Exporten oft „USt-Satz“."
@@ -377,6 +387,7 @@ STANDARD_NAME: dict[str, tuple[str, str]] = {
     ),
     "BT-112": ("Gesamtbetrag einschließlich Umsatzsteuer", "Invoice total amount with VAT"),
     "BT-113": ("Vorauszahlungsbetrag", "Paid amount"),
+    "BT-115": ("Fälliger Zahlungsbetrag", "Amount due for payment"),
     "BT-120": ("Grund der Steuerbefreiung", "VAT exemption reason text"),
     "BT-124": ("Externe Unterlage (Speicherort)", "External document location"),
     "BT-126": ("Kennung der Rechnungsposition", "Invoice line identifier"),
@@ -418,6 +429,7 @@ FELD_STANDARD: dict[str, tuple[str, ...]] = {
     "kunden_name_2": ("BT-44",),
     "kunden_name_3": ("BT-44",),
     "gesamtpreis_position": ("BT-131",),
+    "ust_position": (),  # USt je Zeile: im Standard kein eigenes Feld (BT-117 gilt je Steuersatz)
     "steuer": ("BT-151", "BT-152"),
     "belegart": ("BT-3",),
     "zahlungsart": ("BT-81",),
@@ -459,6 +471,10 @@ _KEIN_FELD = {
         "no field of its own; used for the conversion of BT-111",
     ),
     "kursdatum": ("kein eigenes Feld; Angabe zum Umrechnungskurs", "no field of its own; exchange rate date"),
+    "ust_position": (
+        "kein eigenes Feld; die Summe je Steuersatz ergibt BT-117",
+        "no field of its own; the sum per VAT rate gives BT-117",
+    ),
 }
 
 
@@ -589,6 +605,9 @@ _SYNONYME = {
     "BT-112": "summebrutto bruttosumme gesamtbrutto brutto gesamtbetrag total",
     "BT-109": "summenetto nettosumme gesamtnetto nettototal",
     "BT-110": "summeust ustsumme gesamtust mwstsumme",
+    "BT-115": "zahlbetrag zahlungsbetrag zuzahlen offenerbetrag faelligerbetrag fälligerbetrag amountdue duepayable",
+    "ust_position": "ustbetrag ustbetragjezeile mwstbetrag steuerbetrag ustzeile zeilenust positionsust "
+    "vatamount taxamount",
     "skonto_satz": "skonto skontosatz skonto% skontobetrag",
     "skonto_tage": "zahlungszielmitskonto skontofrist skontotage",
     "skonto_basisbetrag": "skontobasisbetrag basisbetragskonto skontobasis",
@@ -909,6 +928,28 @@ def _spalten_nach_namen(kopf: list[str], ausser: set[str] | None = None) -> dict
 
 def fehlende_pflicht(zuordnung: dict[str, str]) -> list[str]:
     return [FELD[f][1] for f, *_r, pflicht in FELDER if pflicht and not zuordnung.get(f)]
+
+
+# ab rc3: Die Quelle muss die Umsatzsteuer liefern – eine dieser Spalten genügt (oder ein Steuerblock je Satz)
+STEUERQUELLEN = ("BT-110", "ust_position", "BT-112", "BT-115")
+STEUER_FEHLT = (
+    "Steuerbetrag: „Summe USt der Rechnung“, „USt-Betrag je Zeile“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ "
+    "(eins davon genügt)"
+)
+
+
+def fehlende_steuer(zuordnung: dict[str, str], ohne_steuer: bool = False) -> list[str]:
+    """[STEUER_FEHLT], wenn keine Spalte die Umsatzsteuer liefert. ``ohne_steuer``: Kleinunternehmer oder nur 0 %
+    in der Steuerspalte – dann gibt es keinen Steuerbetrag."""
+    if ohne_steuer or any(zuordnung.get(f) for f in STEUERQUELLEN) or zuordnung.get("_steuerblock"):
+        return []
+    return [STEUER_FEHLT]
+
+
+def nur_ohne_steuer(werte: list[str]) -> bool:
+    """Steuerspalte nennt nur 0 % (z. B. „0“, „0 %“): Rechnung ohne Umsatzsteuer, kein Steuerbetrag nötig."""
+    werte = [w for w in werte if str(w or "").strip()]
+    return bool(werte) and all(_zahl(str(w)) == 0 for w in werte)
 
 
 def _zahl(w: str) -> Decimal | None:

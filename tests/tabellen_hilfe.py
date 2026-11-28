@@ -9,11 +9,12 @@ from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-KOPF = ["Rechnungsnummer", "Rechnungsdatum", "Kunde", "Artikel", "Menge", "Einheit", "Einzelpreis", "USt", "Straße", "PLZ", "Ort", "Lieferdatum"]
+KOPF = ["Rechnungsnummer", "Rechnungsdatum", "Kunde", "Artikel", "Menge", "Einheit", "Einzelpreis", "USt", "Straße", "PLZ", "Ort", "Lieferdatum",
+        "Summe USt"]  # ab rc3: Umsatzsteuer aus der Quelle (fiktiv: 79,98 × 19 % = 15,20; 24,90 × 7 % = 1,74)
 ZEILEN = [
-    ["RE-2026-9001", date(2026, 11, 3), "Beispiel Handel GmbH", "Schraube M8", 100, "Stück", 0.1 + 0.2, 0.19, "Beispielweg 1", 10115, "Berlin", date(2026, 10, 30)],
-    ["RE-2026-9001", date(2026, 11, 3), "Beispiel Handel GmbH", "Montage", 2.5, "Stunde", 19.99, 0.19, "Beispielweg 1", 10115, "Berlin", date(2026, 10, 30)],
-    ["RE-2026-9002", date(2026, 11, 4), "Muster Bau KG", "Fachbuch", 1, "Stück", 24.9, 0.07, "Musterstraße 5", "01067", "Dresden", date(2026, 11, 2)],
+    ["RE-2026-9001", date(2026, 11, 3), "Beispiel Handel GmbH", "Schraube M8", 100, "Stück", 0.1 + 0.2, 0.19, "Beispielweg 1", 10115, "Berlin", date(2026, 10, 30), 15.2],
+    ["RE-2026-9001", date(2026, 11, 3), "Beispiel Handel GmbH", "Montage", 2.5, "Stunde", 19.99, 0.19, "Beispielweg 1", 10115, "Berlin", date(2026, 10, 30), 15.2],
+    ["RE-2026-9002", date(2026, 11, 4), "Muster Bau KG", "Fachbuch", 1, "Stück", 24.9, 0.07, "Musterstraße 5", "01067", "Dresden", date(2026, 11, 2), 1.74],
 ]
 
 

@@ -53,7 +53,7 @@ KUNDEN = [
     {"name": "Anlagenbau Riedel GmbH & Co. KG", "strasse": "Am Walzwerk 21", "plz": "44147", "ort": "Dortmund"},
 ]
 SPALTEN = ["Rechnungsnr", "Datum", "Lieferdatum", "Kunde", "Strasse", "PLZ", "Ort",
-           "Artikel", "Menge", "Einheit", "Einzelpreis", "Preiseinheit", "USt-Satz"]
+           "Artikel", "Menge", "Einheit", "Einzelpreis", "Preiseinheit", "USt-Satz", "USt-Summe"]
 
 
 @dataclass
@@ -164,7 +164,8 @@ def csv_schreiben(r: Rechnung, pfad: Path) -> None:
     k = r.kunde
     for p in r.pos:
         w.writerow([r.nr, f"{r.datum:%d.%m.%Y}", f"{r.lieferung:%d.%m.%Y}", k["name"], k["strasse"], k["plz"],
-                    k["ort"], p.text, menge_de(p.menge), p.einheit, de(p.preis).replace(".", ""), str(p.pe), "19"])
+                    k["ort"], p.text, menge_de(p.menge), p.einheit, de(p.preis).replace(".", ""), str(p.pe), "19",
+                    de(r.ust)])  # ab rc3: die Warenwirtschaft liefert die Umsatzsteuer der Rechnung
     pfad.write_bytes(puffer.getvalue().encode("utf-8"))
 
 

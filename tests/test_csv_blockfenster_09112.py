@@ -164,6 +164,19 @@ def _profil(
                 ],
                 "felder": pos_felder,
                 "anfang": anfang("#Pos", kopf_zuerst=not anfang_satzart_zuerst),
+            },            {
+                # ab rc3: Summenblock liefert die Umsatzsteuer (Quelle führt)
+                "id": "summen",
+                "typ": "summen",
+                "name": "summen",
+                "wiederholend": False,
+                "kopfzeile": ["Satzart", "Summe netto", "Summe USt", "Summe brutto", ""],
+                "felder": {
+                    "BT-109": {"spalte": "Summe netto", "position": 2, "typ": "zahl", "optional": True},
+                    "BT-110": {"spalte": "Summe USt", "position": 3, "typ": "zahl", "optional": True},
+                    "BT-112": {"spalte": "Summe brutto", "position": 4, "typ": "zahl", "optional": True},
+                },
+                "anfang": anfang("#Summe", kopf_zuerst=not anfang_satzart_zuerst),
             },
         ],
     }

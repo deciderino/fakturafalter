@@ -5,6 +5,7 @@
 - rechnungen-export-fiktiv.xlsx: Excel-Mappe, Blatt „Export“ mit zwei Titelzeilen, Blatt „Notizen“;
   Spalte „Bestellnummer (BT-13)“ (BT-Nummer im Spaltennamen) und „Bauleiter“ (keinem Feld zugeordnet,
   im Layout als Platzhalter {Bauleiter} nutzbar)
+- ab rc3 mit Spalte „USt-Betrag“ (USt je Zeile): Fakturafalter übernimmt die Steuer aus der Quelle
 - rechnungen-export-fiktiv.ods: dieselbe Tabelle, von LibreOffice Calc (soffice --headless) gespeichert
 - profil-rc2-excel.yaml / profil-rc2-ods.yaml: Profile wie aus dem Assistenten
 - layout-platzhalter-fiktiv.yaml: Layoutformat 2 mit Textfeld „Bestellung {BT-13} · Bauleiter {Bauleiter}“
@@ -31,14 +32,14 @@ ROOT = Path(__file__).resolve().parents[1]
 ZIEL = ROOT / "beispiele" / "rc2"
 
 KOPF = ["Rechnungsnummer", "Rechnungsdatum", "Lieferdatum", "Kunde", "Straße", "PLZ", "Ort",
-        "Bestellnummer (BT-13)", "Bauleiter", "Artikel", "Menge", "Einheit", "Einzelpreis", "USt"]
+        "Bestellnummer (BT-13)", "Bauleiter", "Artikel", "Menge", "Einheit", "Einzelpreis", "USt", "USt-Betrag"]
 ZEILEN = [
     ["RE-2026-9101", date(2026, 11, 3), date(2026, 10, 30), "Beispiel Handel GmbH", "Beispielweg 5", "12345",
-     "Musterstadt", "PO-77801", "Hans Beispiel", "Schraube M8 verzinkt", 500, "Stück", 0.12, 0.19],
+     "Musterstadt", "PO-77801", "Hans Beispiel", "Schraube M8 verzinkt", 500, "Stück", 0.12, 0.19, 11.40],
     ["RE-2026-9101", date(2026, 11, 3), date(2026, 10, 30), "Beispiel Handel GmbH", "Beispielweg 5", "12345",
-     "Musterstadt", "PO-77801", "Hans Beispiel", "Montage vor Ort", 2.5, "Stunde", 65.0, 0.19],
+     "Musterstadt", "PO-77801", "Hans Beispiel", "Montage vor Ort", 2.5, "Stunde", 65.0, 0.19, 30.88],
     ["RE-2026-9102", date(2026, 11, 4), date(2026, 11, 2), "Muster Bau KG", "Musterstraße 7", "01067",
-     "Dresden", "", "", "Fachbuch Montage", 1, "Stück", 39.9, 0.07],
+     "Dresden", "", "", "Fachbuch Montage", 1, "Stück", 39.9, 0.07, 2.79],
 ]
 
 
@@ -58,6 +59,7 @@ def xlsx(ziel: Path) -> None:
             ws.cell(r, sp).number_format = "DD.MM.YYYY"
         ws.cell(r, 13).number_format = "#,##0.00 €"
         ws.cell(r, 14).number_format = "0%"
+        ws.cell(r, 15).number_format = "#,##0.00 €"  # ab rc3: USt-Betrag je Zeile aus der Warenwirtschaft
     wb.create_sheet("Notizen").append(["Nur Notizen, kein Export"])
     wb.active = 0
     wb.properties.creator = "Fakturafalter-Mitwirkende"

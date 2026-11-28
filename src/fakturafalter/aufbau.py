@@ -264,6 +264,9 @@ def rechnung_bauen(
     kopf: Roh, positionen: list[Roh], definition: dict, konfig: Konfig, quelle: str
 ) -> Rechnung:
     r = Rechnung(quelle=quelle)
+    # ab rc3: CSV/Excel und PDF (alle Wege laufen hier durch) müssen die Umsatzsteuer liefern – Summe USt, USt je
+    # Zeile, Steuerblock oder Brutto/Zahlbetrag; nur 0-%-Rechnungen brauchen keine (rechnen._steuer_ermitteln)
+    r.steuer_pflicht = True
     r.sicht = sicht_konfig(definition)
     mappings = definition.get("mappings", {})
     stamm = stammdaten_aus_definition(definition, konfig)
@@ -355,7 +358,7 @@ def rechnung_bauen(
                     grund_code="" if zu else "95",
                 )
             )
-    for k in ("BT-109", "BT-110", "BT-112"):
+    for k in KONTROLL_FELDER:
         if k in kopf and kopf[k][0] not in (None, ""):
             r.kontrolle[k] = kopf[k][0]
 
@@ -406,6 +409,7 @@ def rechnung_bauen(
             except ArithmeticError:
                 r.hinweis("pruefen", f"Preiseinheit „{pe}“ ist keine Zahl", f"Pos {pos.nr} BT-149")
         pos.kontrolle_gesamt = g("gesamtpreis_position")
+        pos.ust_quelle = _dez(g("ust_position"))  # ab rc3: USt-Betrag je Zeile laut Quelle (Weg C)
         eh = g("BT-130", "")
         if eh and str(eh).strip():
             code, ok = _map(
@@ -770,6 +774,7 @@ def _zeile_als_zu_abschlag(r: Rechnung, g, art: str, mappings: dict, nr: int) ->
         return
     zu = art == "zuschlag"
     code = ("FC" if any(w in text.lower() for w in FRACHT) else "ABL") if zu else "95"
+    ust = _dez(g("ust_position"))  # ab rc3: USt-Betrag der Zeile laut Quelle; Vorzeichen wie beim Betrag egal
     r.zu_abschlaege.append(
         ZuAbschlag(
             zuschlag=zu,
@@ -778,8 +783,13 @@ def _zeile_als_zu_abschlag(r: Rechnung, g, art: str, mappings: dict, nr: int) ->
             grund=text or ("Zuschlag" if zu else "Rabatt"),
             grund_code=code,
             steuer=steuer,
+            ust_quelle=abs(ust) if ust is not None else None,
         )
     )
+
+
+# Summen der Quelle (Kopf), die exakt gegengeprüft werden; BT-115 Zahlbetrag ab rc3
+KONTROLL_FELDER = ("BT-109", "BT-110", "BT-112", "BT-115")
 
 
 def _vorzeichen(r: Rechnung) -> None:
@@ -799,7 +809,9 @@ def _vorzeichen(r: Rechnung) -> None:
                 p.menge = -Decimal(str(p.menge))
             if p.kontrolle_gesamt is not None:
                 p.kontrolle_gesamt = -Decimal(str(p.kontrolle_gesamt))
-        for k in ("BT-109", "BT-110", "BT-112"):
+            if p.ust_quelle is not None:
+                p.ust_quelle = -Decimal(str(p.ust_quelle))
+        for k in KONTROLL_FELDER:
             if k in r.kontrolle:
                 r.kontrolle[k] = abs(Decimal(str(r.kontrolle[k])))
         r.hinweis(

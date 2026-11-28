@@ -132,8 +132,8 @@ def test_neue_schluessel_gesamtpreis_position_und_kunden_name():
     assert "gesamt_kontrolle" not in ce.FELD
     assert "kunden_name_2" in ce.FELD and "kunden_name_3" in ce.FELD
     assert "kaeufer_name_2" not in ce.FELD
-    # Label behält den Kontrollhinweis
-    assert "Kontrolle" in ce.FELD["gesamtpreis_position"][1]
+    # ab rc3 ohne „(nur Kontrolle)“: der Wert der Quelle wird exakt geprüft
+    assert ce.FELD["gesamtpreis_position"][1] == "Gesamtpreis der Position (netto)"
     assert ce.FELD["BT-44"][4] is True  # Pflicht
     assert ce.FELD["kundennummer"][4] is False
 

@@ -50,6 +50,7 @@ felder:
     BT-146:           {spalte: Einzelpreis, typ: zahl}
     BT-149:           {spalte: Preisbasis, typ: zahl, optional: true}
     gesamtpreis_position: {spalte: Gesamtpreis, typ: zahl, optional: true, zweck: pruefung}
+    ust_position:     {spalte: Ust-Betrag, typ: zahl, optional: true}   # ab rc3: USt je Zeile (Rechenweg C)
     steuer:           {spalte: Ust-Satz, mapping: steuer}
 
 mappings:

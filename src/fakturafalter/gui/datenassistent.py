@@ -963,6 +963,27 @@ class CsvAssistent(_Assistent):
             if b.currentData() and j < len(kopf)
         }
 
+    def _ohne_steuer(self, zu: dict[str, str]) -> bool:
+        """Kein Steuerbetrag nötig (ab rc3): Absender ist Kleinunternehmer oder die Steuerspalte nennt nur 0 %."""
+        k = getattr(self.haupt, "k", None)
+        if k is not None and getattr(getattr(k, "absender", None), "kleinunternehmer", False):
+            return True
+        sp = zu.get("steuer")
+        if sp and self.fmt is not None and self.art != "bloecke":
+            try:
+                return ce.nur_ohne_steuer(ce.spalte_in_datei(self.fmt, sp))
+            except ValueError:
+                return False
+        return False
+
+    def _fehlt_pflicht(self) -> list[str]:
+        """Fehlende Pflichtangaben inkl. Steuerbetrag (ab rc3: eine Steuerquelle genügt)."""
+        zu = self._alle_zuordnungen()
+        ohne = self._ohne_steuer(zu)
+        if getattr(self, "spalten_seite", None):
+            self.spalten_seite.ohne_steuer = ohne
+        return ce.fehlende_pflicht(zu) + ce.fehlende_steuer(zu, ohne)
+
     def _alle_zuordnungen(self) -> dict[str, str]:
         """Bei Blöcken Pflichtfelder über alle Blöcke zusammen prüfen, nicht nur den sichtbaren."""
         if self.art == "bloecke" and getattr(self, "spalten_seite", None):
@@ -980,7 +1001,7 @@ class CsvAssistent(_Assistent):
                     b.setCurrentIndex(0)
                     b.blockSignals(False)
         z = self.zuordnung()
-        fehlt = ce.fehlende_pflicht(self._alle_zuordnungen())
+        fehlt = self._fehlt_pflicht()
         if self.art == "bloecke":
             self.l_fehlt.setText(
                 _(
@@ -1384,14 +1405,16 @@ class CsvAssistent(_Assistent):
                             sp_zu[kopf.index(s)] = f
                     felder[i] = sp_zu
             self.spalten_seite.set_hell(self._thema_hell())
+            self.spalten_seite.ohne_steuer = self._ohne_steuer(self.zuordnung())
             self.spalten_seite.setzen(zeilen, bloecke, felder)
         else:
             self.spalten_seite.set_hell(self._thema_hell())
+            self.spalten_seite.ohne_steuer = self._ohne_steuer(self.zuordnung())
             self.spalten_seite.setzen(zeilen, bloecke)
         self._spalten_je_block_weiter()
 
     def _spalten_je_block_weiter(self) -> None:
-        fehlt = ce.fehlende_pflicht(self._alle_zuordnungen())
+        fehlt = self._fehlt_pflicht()
         if getattr(self, "b_weiter", None) and self.stapel.currentIndex() == 8:
             self.b_weiter.setEnabled(not fehlt)
 
@@ -2296,7 +2319,7 @@ class CsvAssistent(_Assistent):
         elif i == 1:
             self.b_weiter.setEnabled(bool(self.fmt))
         elif i == 2:
-            self.b_weiter.setEnabled(not ce.fehlende_pflicht(self._alle_zuordnungen()))
+            self.b_weiter.setEnabled(not self._fehlt_pflicht())
         elif i == 7:
             self._bloecke_laden()
         elif i == 8:

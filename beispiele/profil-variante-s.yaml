@@ -38,6 +38,7 @@ felder:
     kursdatum:     {spalte: Kursdatum, typ: datum, optional: true}
     steuerhinweis: {spalte: Steuerhinweis, optional: true}         # Pflichthinweis -> BT-120
     BT-3:          {fest: "380"}
+    BT-110:        {spalte: "USt-Summe", typ: zahl, optional: true}   # ab rc3: Umsatzsteuer aus der Quelle
   position:
     BT-126:        {spalte: Pos}
     BT-153:        {spalte: Bezeichnung}

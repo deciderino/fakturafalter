@@ -37,6 +37,7 @@ felder:
     BT-52:           {spalte: Ort}
     BT-3:            {fest: "380"}
     BT-5:            {fest: EUR}
+    BT-110:        {spalte: "Summe USt", typ: zahl, optional: true}   # ab rc3: Umsatzsteuer aus der Quelle
   position:
     BT-126:          {spalte: Pos}
     BT-155:          {spalte: Artikelnummer, optional: true}

@@ -17,7 +17,7 @@ def test_bt1_schreibweisen(kopf):
 
 @pytest.mark.parametrize(
     ("kopf", "feld"),
-    [("BT-10", "BT-10"), ("BT-115", None), ("BT-11", "BT-11"), ("BT 100", None), ("BT-1000", None), ("Abt1", None),
+    [("BT-10", "BT-10"), ("BT-115", "BT-115"), ("BT-116", None), ("BT-11", "BT-11"), ("BT 100", None), ("BT-1000", None), ("Abt1", None),
      ("Debt 1", None), ("BT-1/BT-2", None), ("BT-2", "BT-2"), ("BT-46", "kundennummer"), ("BT-131", "gesamtpreis_position"),
      ("BT-152", "steuer"), ("Text", None), ("", None), ("BT", None), ("BT-999", None)],
 )
@@ -26,11 +26,12 @@ def test_keine_verwechslung(kopf, feld):
 
 
 def test_spalten_vorschlagen_reine_bt_kopfzeile():
-    kopf = ["BT-1", "BT-2", "BT-44", "BT-153", "BT-129", "BT-146", "BT-152", "BT-130", "BT-10", "BT-115"]
+    # ab rc3 ist BT-115 (Zahlbetrag) ein Feld; BT-116 (Basis je Satz) bleibt unzugeordnet
+    kopf = ["BT-1", "BT-2", "BT-44", "BT-153", "BT-129", "BT-146", "BT-152", "BT-130", "BT-10", "BT-115", "BT-116"]
     z = ce.spalten_vorschlagen(kopf)
     assert z == {
         "BT-1": "BT-1", "BT-2": "BT-2", "BT-44": "BT-44", "BT-153": "BT-153", "BT-129": "BT-129",
-        "BT-146": "BT-146", "steuer": "BT-152", "BT-130": "BT-130", "BT-10": "BT-10",
+        "BT-146": "BT-146", "steuer": "BT-152", "BT-130": "BT-130", "BT-10": "BT-10", "BT-115": "BT-115",
     }
     assert not ce.fehlende_pflicht(z)
 

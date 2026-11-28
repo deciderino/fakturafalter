@@ -44,6 +44,8 @@ felder:
     BT-48:         {spalte: kunde_ustid, optional: true}
     BT-49:         {spalte: kunde_email, optional: true}           # elektronische Adresse des Käufers
     BT-10:         {spalte: leitweg_id, optional: true}            # nur Behörden; leer = kein BT-10
+    # --- Summen (ab rc3: die Umsatzsteuer kommt aus der Quelle, Fakturafalter prüft sie exakt) ---
+    BT-110:        {spalte: ust_summe, typ: zahl}                  # Summe USt der Rechnung
   position:
     BT-126:        {spalte: pos}
     BT-155:        {spalte: artikelnummer, optional: true}

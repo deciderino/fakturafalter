@@ -167,10 +167,16 @@ def test_e2e_mehr_als_vier_stellen_zu_pruefen(konfig):
 @pytest.mark.validierung
 @pytest.mark.skipif(not all(validierung.verfuegbar().values()), reason="Mustang/KoSIT nicht vorhanden")
 def test_e2e_vier_stellen_kosit_und_mustang(konfig):
-    """Die Grenze von 4 Nachkommastellen beim Preis: KoSIT und Mustang nehmen sie an (offline)."""
-    lauf = _lauf(konfig, _zeile("RE-2026-5002", "Kraftstoff", "37,5", "1,549")
-                 + _zeile("RE-2026-5002", "Schrauben", "3", "0,1234")
-                 + _zeile("RE-2026-5002", "Montage", "1", "65"))
+    """Die Grenze von 4 Nachkommastellen beim Preis: KoSIT und Mustang nehmen sie an (offline). Ab rc3 liefert die
+    Quelle die Umsatzsteuer: 58,09 + 0,37 + 65,00 = 123,46 × 19 % = 23,46 (je Zeile gerundet ebenfalls 23,46)."""
+    ziel = konfig.eingang / "genau.csv"
+    kopf = KOPF.replace("\n", ";Summe USt\n")
+    zeilen = (_zeile("RE-2026-5002", "Kraftstoff", "37,5", "1,549")
+              + _zeile("RE-2026-5002", "Schrauben", "3", "0,1234")
+              + _zeile("RE-2026-5002", "Montage", "1", "65"))
+    ziel.write_text(kopf + zeilen.replace("\n", ";23,46\n"), encoding="utf-8")
+    lauf = pipeline.verarbeiten([ziel], konfig)
+    assert not lauf.datei_fehler, lauf.datei_fehler
     assert [e.status for e in lauf.ergebnisse] == ["ok"], [e.hinweise for e in lauf.ergebnisse]
     pdf = next(konfig.ausgang.glob("*_zugferd.pdf"))
     x = _xml_aus_pdf(pdf)

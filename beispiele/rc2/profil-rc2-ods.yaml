@@ -26,6 +26,7 @@ datei:
   - Einheit
   - Einzelpreis
   - USt
+  - USt-Betrag
 zahlen:
   dezimal: ','
   tausender: .
@@ -67,6 +68,10 @@ felder:
     BT-5:
       fest: EUR
   position:
+    ust_position:
+      spalte: USt-Betrag
+      typ: zahl
+      optional: true
     BT-129:
       spalte: Menge
       typ: zahl

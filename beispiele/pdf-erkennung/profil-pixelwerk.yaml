@@ -16,6 +16,7 @@ felder:
     BT-50: {spalte: strasse}
     BT-53: {spalte: plz}
     BT-52: {spalte: ort}
+    BT-110: {spalte: ust_betrag, typ: zahl}   # ab rc3: Umsatzsteuer kommt aus der Quelle
   position:
     BT-153: {spalte: text}
     BT-129: {spalte: menge, typ: zahl}

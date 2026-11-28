@@ -200,13 +200,16 @@ class Verkaeufer:
     spalten: list[str] = []
     trenn = ";"
     kodierung = "utf-8"
+    # ab rc3: Die Warenwirtschaft liefert die Umsatzsteuer der Rechnung (je Satz gerechnet, wie im Druck)
+    ust_spalte = "USt gesamt"
+    ust_format = staticmethod(lambda d: de(d))
 
     def csv_schreiben(self, r: Rechnung, pfad: Path) -> None:
         puffer = io.StringIO()
         w = csv.writer(puffer, delimiter=self.trenn, lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
-        w.writerow(self.spalten)
+        w.writerow(self.spalten + [self.ust_spalte])
         for z in self.csv_zeilen(r):
-            w.writerow(z)
+            w.writerow(z + [self.ust_format(r.ust)])
         pfad.write_bytes(puffer.getvalue().encode(self.kodierung))
 
 
@@ -298,6 +301,8 @@ class Baeckerei(Verkaeufer):
 class Elektro(Verkaeufer):
     kurz = "elektro"
     name = "Elektro Funke e.K."
+    ust_spalte = "ust_summe"
+    ust_format = staticmethod(lambda d: f"{d:.2f}")
     ust = ust_id("31415926")
     iban = iban("0002718281")
     trenn = ","
@@ -414,6 +419,7 @@ class Elektro(Verkaeufer):
 class Gartenbau(Verkaeufer):
     kurz = "gartenbau"
     name = "Gartenbau Lindgrün GmbH"
+    ust_spalte = "Umsatzsteuer"
     ust = ust_id("44556677")
     iban = iban("0001230456")
     trenn = "\t"
@@ -492,6 +498,7 @@ class Gartenbau(Verkaeufer):
 class Musikschule(Verkaeufer):
     kurz = "musikschule"
     name = "Musikschule Klangraum e.V."
+    ust_spalte = "USt-Summe"
     stnr = "21/815/08150"
     iban = iban("0008150815")
     spalten = ["Rechnungsnummer", "Rechnungsdatum", "Leistung von", "Leistung bis", "Name", "Strasse", "PLZ",
@@ -569,6 +576,7 @@ class Musikschule(Verkaeufer):
 class Pixelwerk(Verkaeufer):
     kurz = "pixelwerk"
     name = "Pixelwerk Software GmbH"
+    ust_spalte = "ust_betrag"
     ust = ust_id("60708090")
     iban = iban("0004040404")
     trenn = "|"
@@ -642,6 +650,7 @@ class Pixelwerk(Verkaeufer):
 class Metallbau(Verkaeufer):
     kurz = "metallbau"
     name = "Metallbau Kessler GmbH"
+    ust_spalte = "MwSt-Summe"
     ust = ust_id("80080080")
     stnr = "321/5710/4321"
     iban = iban("0000580970")

@@ -28,7 +28,7 @@ def _roh(**werte):
 
 def _bauen(konfig, kopf: dict, definition: dict | None = None):
     kopf = {"BT-1": "RE-1", "BT-2": date(2026, 11, 20), "BT-50": "Weg 1", "BT-53": "12345", "BT-52": "Ort",
-            **kopf}
+            "BT-110": D("1.90"), **kopf}  # ab rc3: die Quelle liefert die Umsatzsteuer (10,00 × 19 %)
     pos = [_roh(**{"BT-153": "Ware", "BT-129": D("1"), "BT-146": D("10"), "steuer": "19"})]
     d = {"mappings": {"steuer": {"unbekannt": "satz"}}, **(definition or {})}
     r = aufbau.rechnung_bauen(_roh(**{k: v for k, v in kopf.items() if v is not None}), pos, d, konfig, "t")

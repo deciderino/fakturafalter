@@ -28,6 +28,10 @@ def volle_rechnung(konfig, art: str = "380", lastschrift: bool = False):
     r = rs[0]
     r.art = art
     p0, p1 = r.positionen[0], r.positionen[1]
+    # ab rc3: das Testobjekt wird unten umgebaut – die Summen der Quelle (u. a. Summe USt) passen dann nicht mehr
+    # und werden verworfen; geprüft wird das fertige Objekt (wie beim XML-Eingang ohne Steuerpflicht)
+    r.kontrolle.clear()
+    r.steuer_pflicht = False
     p0.bruttopreis, p0.preisrabatt, p0.einzelpreis = p0.einzelpreis + D("2.00"), D("2.00"), None
     p0.zu_abschlaege = [ZuAbschlag(prozent=D("10"), grund="Mengenrabatt", grund_code="95")]
     p0.notiz, p0.beschreibung = "Lieferung in zwei Kartons", "Ausführliche Beschreibung der Position"

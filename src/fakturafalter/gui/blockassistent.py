@@ -980,6 +980,7 @@ class SpaltenJeBlock(QWidget):
         self.spalte_i = 0  # 0-basiert in den Daten
         self.felder: dict[int, dict[int, str]] = {}  # block_i -> {col_i: feld}
         self._hell = True
+        self.ohne_steuer = False  # ab rc3: Kleinunternehmer – dann ist kein Steuerbetrag nötig (vom Assistenten)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         self.l_titel = QLabel(_("Spalten je Block zuordnen"))
@@ -1430,8 +1431,14 @@ class SpaltenJeBlock(QWidget):
                 zeilen.append("✓  " + lab + " – " + wo.get(f, zu[f]))
             else:
                 zeilen.append("○  " + lab + " – " + _("fehlt noch"))
+        # ab rc3: die Umsatzsteuer kommt aus der Quelle – eine der Spalten genügt
+        steuer = next((f for f in ce.STEUERQUELLEN if zu.get(f)), None)
+        if steuer:
+            zeilen.append("✓  " + _("Steuerbetrag") + " – " + wo.get(steuer, zu[steuer]))
+        elif not self.ohne_steuer:
+            zeilen.append("○  " + _("Steuerbetrag") + " – " + _("fehlt noch"))
         self.l_pflicht.setText("\n".join(zeilen))
-        fehlt = ce.fehlende_pflicht(zu)
+        fehlt = ce.fehlende_pflicht(zu) + ce.fehlende_steuer(zu, self.ohne_steuer)
         if fehlt:
             self.l_pflicht_status.setText(
                 _("Noch nicht zugeordnet: {l}.").format(l=", ".join(_(x) for x in fehlt))

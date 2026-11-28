@@ -24,7 +24,8 @@
       "BT-10": { "spalte": "leitweg_id", "optional": true },
       "zahlungsziel_tage": { "spalte": "zahlungsziel", "typ": "tage", "optional": true },
       "BT-3": { "fest": "380" },
-      "BT-5": { "fest": "EUR" }
+      "BT-5": { "fest": "EUR" },
+      "BT-110": { "spalte": "ust_summe", "typ": "zahl", "optional": true }
     },
     "position": {
       "BT-126": { "spalte": "pos" },

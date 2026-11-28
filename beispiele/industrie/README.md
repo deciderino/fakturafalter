@@ -13,7 +13,7 @@ Acht Rechnungen NB-26-1001 … NB-26-1008 (Oktober 2026) an vier erfundene Indus
 Dateien:
 
 - `eingang/` – je Rechnung das Druck-PDF und der schlanke CSV-Export `normteile_<Nr>.csv`
-  (nur Mindestspalten aus [csv-format.md](../../docs/csv-format.md) plus `Preiseinheit`)
+  (nur Mindestspalten aus [csv-format.md](../../docs/csv-format.md) plus `Preiseinheit` und ab rc3 `USt-Summe`)
 - `profil-normteile.yaml` – Zuordnungsprofil für PDF + CSV
 - `konfiguration-pdf-csv.yaml`, `konfiguration-nur-pdf.yaml` – fertige Konfigurationen, Arbeitsordner unter `laufzeit/`
 - `absender-normteile.csv` – Absenderdaten zum Importieren

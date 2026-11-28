@@ -1,5 +1,5 @@
 # Normteile Brückner GmbH (erfunden) – schlanker CSV-Export: UTF-8, Semikolon, Dezimalkomma, TT.MM.JJJJ.
-# Nur die Mindestspalten aus docs/csv-format.md plus „Preiseinheit“ (Preis pro 100 Stk).
+# Nur die Mindestspalten aus docs/csv-format.md plus „Preiseinheit“ (Preis pro 100 Stk) und ab rc3 „USt-Summe“.
 profil: normteile
 version: 2
 datei: {muster: "normteile_*.csv", trennzeichen: ";"}
@@ -16,6 +16,7 @@ felder:
     BT-50: {spalte: Strasse}
     BT-53: {spalte: PLZ}
     BT-52: {spalte: Ort}
+    BT-110: {spalte: USt-Summe, typ: zahl}   # ab rc3: Umsatzsteuer kommt aus der Quelle
   position:
     BT-153: {spalte: Artikel}
     BT-129: {spalte: Menge, typ: zahl}

@@ -40,6 +40,7 @@ KOPF_GLEICH = (
     "Summe netto",
     "Summe USt",
     "Summe brutto",
+    "Zahlbetrag",
 )
 
 # (Feld, exakter Spaltenname, typ oder None, Pflichtspalte)
@@ -62,6 +63,7 @@ _SPALTEN: list[tuple[str, str, str | None, bool]] = [
     ("BT-109", "Summe netto", "zahl", False),
     ("BT-110", "Summe USt", "zahl", False),
     ("BT-112", "Summe brutto", "zahl", False),
+    ("BT-115", "Zahlbetrag", "zahl", False),  # ab rc3, nur Abgleich
     ("BT-44", "Kundenname", None, True),
     ("kunden_name_2", "Kundenbezeichnung 2", None, False),
     ("kunden_name_3", "Kundenbezeichnung 3", None, False),
@@ -82,6 +84,7 @@ _SPALTEN: list[tuple[str, str, str | None, bool]] = [
     ("BT-155", "Artikelnummer", None, False),
     ("BT-149", "Preiseinheit", "zahl", False),
     ("gesamtpreis_position", "Positionsbetrag", "zahl", False),
+    ("ust_position", "USt-Betrag", "zahl", False),  # ab rc3: USt je Zeile (Rechenweg C)
     ("BT-127", "Positionstext", None, False),
     ("BT-154", "Artikelbeschreibung", None, False),
     ("BT-156", "Kundenartikelnummer", None, False),
@@ -336,8 +339,9 @@ def _csv_zeile(zellen: list[str]) -> str:
 
 
 def vorlage_minimal() -> bytes:
-    """UTF-8 mit BOM, die Pflichtspalten plus Anschrift (Straße, PLZ, Ort – § 14 UStG), zwei fiktive Rechnungen."""
-    kopf = list(PFLICHTNAMEN) + ["Straße", "PLZ", "Ort"]
+    """UTF-8 mit BOM, die Pflichtspalten plus Anschrift (Straße, PLZ, Ort – § 14 UStG), zwei fiktive Rechnungen.
+    Ab rc3 mit „Summe USt“: Fakturafalter übernimmt die Umsatzsteuer aus der Quelle und prüft sie exakt."""
+    kopf = list(PFLICHTNAMEN) + ["Summe USt", "Straße", "PLZ", "Ort"]
     zeilen = [
         kopf,
         [
@@ -386,7 +390,8 @@ def vorlage_minimal() -> bytes:
         ],
     ]
     anschrift = ["Beispielweg 5", "12345", "Musterstadt"]
-    zeilen = [zeilen[0]] + [z + anschrift for z in zeilen[1:]]
+    ust = {"RE-2026-1001": "68,97", "RE-2026-1002": "51,30"}  # 363,00 bzw. 270,00 × 19 %
+    zeilen = [zeilen[0]] + [z + [ust[z[0]]] + anschrift for z in zeilen[1:]]
     text = "\n".join(_csv_zeile(z) for z in zeilen) + "\n"
     return text.encode("utf-8-sig")
 
@@ -413,7 +418,7 @@ def vorlage_voll() -> bytes:
         Land="DE",
         **{"E-Rechnungsadresse": "rechnung@beispiel-handel.example"},
         Belegart="Rechnung",
-        **{"Summe netto": "363,00", "Summe USt": "68,97", "Summe brutto": "431,97"},
+        **{"Summe netto": "363,00", "Summe USt": "68,97", "Summe brutto": "431,97", "Zahlbetrag": "431,97"},
         Währung="EUR",
         Bestellnummer="AB-44019",
         Zahlungsziel="30",
@@ -434,6 +439,7 @@ def vorlage_voll() -> bytes:
             Positionsnummer="1",
             Artikelnummer="ART-1040",
             Positionsbetrag="298,00",
+            **{"USt-Betrag": "56,62"},
             Zeilenart="Position",
         ),
         z(**gemein, Bezeichnung="Lieferung frei Haus"),
@@ -447,6 +453,7 @@ def vorlage_voll() -> bytes:
             Positionsnummer="2",
             Artikelnummer="ART-2001",
             Positionsbetrag="65,00",
+            **{"USt-Betrag": "12,35"},
             Zeilenart="Position",
         ),
         z(
@@ -466,6 +473,7 @@ def vorlage_voll() -> bytes:
             Land="DE",
             **{"Kunde-USt-IdNr.": "DE000000003", "E-Rechnungsadresse": "rechnung@beispiel-handel.example"},
             Positionsnummer="1",
+            **{"USt-Betrag": "51,30"},  # nur USt je Zeile, keine Summen (eine Steuerquelle genügt)
         ),
     ]
     text = "\n".join(_csv_zeile(z) for z in zeilen) + "\n"

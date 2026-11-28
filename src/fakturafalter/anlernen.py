@@ -65,7 +65,7 @@ FELDER: dict[str, tuple[str, str, bool]] = {
     "BT-52": ("Käufer: Ort", "text", True),
     "BT-109": ("Nettobetrag", "betrag", True),
     "BT-119": ("Steuersatz", "satz", True),
-    "BT-110": ("Umsatzsteuer", "betrag", False),
+    "BT-110": ("Umsatzsteuer", "betrag", True),  # ab rc3 Pflicht: die Umsatzsteuer kommt aus dem Druck
     "BT-112": ("Bruttobetrag", "betrag", True),
     "BT-20": ("Fälligkeit oder Zahlungsbedingung", "text", False),
     "BT-13": ("Bestellnummer (freiwillig)", "text", False),
@@ -1451,8 +1451,9 @@ class Sitzung:
 
     def fehlende(self) -> list[str]:
         """Pflichtfelder, die noch nicht bestätigt sind (Status ≠ erkannt). Ab 0.9.7: ohne Umsatzsteuer
-        (Reverse Charge, igL, Ausfuhr, nicht steuerbar, § 19 UStG) ist der Steuersatz keine Pflicht (0 %)."""
-        frei = ("BT-119",) if self.steuerfall_wirksam() != "S" else ()
+        (Reverse Charge, igL, Ausfuhr, nicht steuerbar, § 19 UStG) ist der Steuersatz keine Pflicht (0 %), ab rc3
+        ebenso die Umsatzsteuer (BT-110)."""
+        frei = ("BT-119", "BT-110") if self.steuerfall_wirksam() != "S" else ()
         return [f for f in PFLICHT if f not in frei and self.werte[f].status != "erkannt"]
 
     def wert(self, feld: str):

@@ -69,7 +69,7 @@ def _roh(**w):
 
 def test_zeichnung_index_als_merkmal_im_xml(konfig):
     kopf = _roh(**{"BT-1": "RE-1", "BT-2": date(2026, 11, 20), "BT-44": "Firma Alpha", "BT-50": "Weg 1",
-                   "BT-53": "12345", "BT-52": "Ort"})
+                   "BT-53": "12345", "BT-52": "Ort", "BT-110": D("2.85")})  # ab rc3: USt aus der Quelle, 15,00 × 19 %
     pos = [
         _roh(**{"BT-153": "Teil", "BT-129": D("2"), "BT-146": D("5"), "steuer": "19", "zeichnungsnummer": "Z-4711",
                 "index": "C", "BT-155": LANG}),

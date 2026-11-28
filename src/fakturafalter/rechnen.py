@@ -210,16 +210,24 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
         for g, (st, _b, z) in gruppen.items():
             if st.satz == 0:  # steuerfrei: leere USt-Zelle zählt als 0
                 z = [(x, Decimal("0") if u is None else u) for x, u in z]
-            fehlt = [x for x, u in z if u is None]
-            if fehlt:
-                r.hinweis("pruefen", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}",
-                          "BT-117")
-                continue
-            for x, u in z:
+            for x, u in z:  # jede gelieferte Zeile exakt (fängt vertauschte Sätze)
+                if u is None:
+                    continue
                 soll = runden(x * st.satz / Decimal(100))
                 if _cent_genau(r, u, "USt-Betrag der Zeile", "BT-117") and u != soll:
                     r.hinweis("pruefen", f"USt-Betrag einer Zeile laut Quelle {u} ≠ Netto {x} × {_satz_text(st)} "
                               f"= {soll}", "BT-117")
+            fehlt = [x for x, u in z if u is None]
+            if fehlt:
+                # z. B. Belegrabatt aus dem Kopf ohne eigene Zeilensteuer: liefert die Quelle eine Summe (USt oder
+                # Brutto), entscheidet diese exakt (Weg A/B); sonst fehlt die Steuer -> „prüfen“
+                if _steuer_gesamt_quelle(r, s)[0] is not None:
+                    r.hinweis("info", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}: "
+                              "geprüft wird gegen die Summe der Quelle", "BT-117")
+                else:
+                    r.hinweis("pruefen", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit "
+                              f"{_satz_text(st)}", "BT-117")
+                continue
             c[g] = sum((u for _x, u in z), Decimal("0"))
     mit_steuer = [g for g, (st, _b, _z) in gruppen.items() if st.satz != 0]
     quelle: dict[tuple, Decimal] = {}
@@ -254,11 +262,23 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
     gesamt, woher = _steuer_gesamt_quelle(r, s)
     if gesamt is None:
         if r.steuer_pflicht:
-            r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle: Bitte „Summe USt“, „USt-Betrag je Zeile“ oder "
-                      "einen Steuerblock zuordnen – Fakturafalter legt die Umsatzsteuer nicht selbst fest", "BT-110")
+            r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle. Bitte im Profil „Summe USt“, „USt-Betrag je "
+                      "Zeile“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ zuordnen (eins davon genügt) – Fakturafalter "
+                      "legt die Umsatzsteuer nicht selbst fest", "BT-110")
         return a
     if not _cent_genau(r, gesamt, woher, "BT-110"):
         return a
+    wahl = _steuer_aus_summe(r, gesamt, woher, a, b_)
+    for g, wert in c.items():  # teilweise gelieferte USt je Zeile muss zur gewählten Aufteilung passen
+        if wert != wahl[g]:
+            st = gruppen[g][0]
+            r.hinweis("pruefen", f"USt {_satz_text(st)}: Summe der USt je Zeile {wert} ≠ {wahl[g]} aus der "
+                      f"Umsatzsteuer laut Quelle ({woher})", "BT-117")
+    return wahl
+
+
+def _steuer_aus_summe(r: Rechnung, gesamt: Decimal, woher: str, a: dict, b_: dict) -> dict:
+    """Eine Steuersumme der Quelle: der Weg (A oder B), dessen Summe exakt trifft, liefert die Aufteilung."""
     sa, sb = sum(a.values(), Decimal("0")), sum(b_.values(), Decimal("0"))
     if gesamt == sa and gesamt == sb:
         if a != b_:
