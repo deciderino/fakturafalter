@@ -978,6 +978,11 @@ EN.update(
         "USt-Betrag je Steuersatz": "VAT amount per rate",
         "Steuer je Satz": "VAT per rate",
         "Steuer je Steuersatz (eine Zeile je Satz)": "VAT per rate (one row per rate)",
+        "Die Spalte „{spalte}“ klingt nach einem Preis mit Umsatzsteuer. Fakturafalter erwartet hier Nettobeträge "
+        "und rechnet nicht um. Bitte nur zuordnen, wenn die Werte ohne Umsatzsteuer sind.": (
+            "The column “{spalte}” sounds like a price including VAT. Fakturafalter expects net amounts here and does "
+            "not convert. Only map it if the values are without VAT."
+        ),
         # Gruppen im Feldauswahl-Menü (csv_einrichtung.GRUPPE_TITEL), ab rc3 übersetzt
         "Kunde / Käufer": "Customer / buyer",
         "Summen und Steuer": "Totals and VAT",

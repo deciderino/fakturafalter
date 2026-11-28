@@ -1446,3 +1446,8 @@ class SpaltenJeBlock(QWidget):
             )
         else:
             self.l_pflicht_status.setText(_("Alle Pflichtangaben der Rechnung sind zugeordnet."))
+        brutto = ce.brutto_spalten(zu)  # ab rc3 (A1): Preis mit Umsatzsteuer wird nicht umgerechnet
+        if brutto:
+            self.l_pflicht_status.setText(
+                "\n".join([self.l_pflicht_status.text()] + [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto])
+            )

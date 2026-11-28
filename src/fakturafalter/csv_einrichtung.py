@@ -885,6 +885,27 @@ def spalten_vorschlagen(
     return {**fest, **aus}
 
 
+# ab rc3 (A1): Felder, die Nettobeträge erwarten. Fakturafalter rechnet Preise mit Umsatzsteuer nicht um.
+NETTOFELDER = ("BT-146", "gesamtpreis_position", "BT-109")
+BRUTTO_WARNUNG = (
+    "Die Spalte „{spalte}“ klingt nach einem Preis mit Umsatzsteuer. Fakturafalter erwartet hier Nettobeträge "
+    "und rechnet nicht um. Bitte nur zuordnen, wenn die Werte ohne Umsatzsteuer sind."
+)
+
+
+def klingt_brutto(spalte: str) -> bool:
+    """„Preis brutto“, „Einzelpreis inkl. MwSt“, „Price incl. VAT“ -> True."""
+    return bool(re.search(r"brutto|inkl|incl", _norm(str(spalte or ""))))
+
+
+def brutto_spalten(zuordnung: dict[str, str]) -> list[str]:
+    """Spalten mit „brutto“/„inkl.“ im Namen auf einem Nettofeld (Warnung BRUTTO_WARNUNG); „Bruttopreis“ als
+    Listenpreis (BT-148) nur, wenn er der einzige Preis ist."""
+    felder = list(NETTOFELDER) + ([] if zuordnung.get("BT-146") else ["BT-148"])
+    spalten = [zuordnung[f] for f in felder if zuordnung.get(f) and klingt_brutto(zuordnung[f])]
+    return list(dict.fromkeys(spalten))
+
+
 # BT-Nummern des Standards, die bei uns unter einem eigenen Schlüssel stehen (EN 16931)
 BT_ZU_FELD = {
     "BT-46": "kundennummer",  # Käuferkennung
@@ -940,6 +961,8 @@ def _spalten_nach_namen(kopf: list[str], ausser: set[str] | None = None) -> dict
                 w = _norm(w)
                 treffer = [
                     n for n in frei if (n == w if genau else len(w) >= 4 and n.startswith(w))
+                    # ab rc3 (A1): „Preis brutto“, „Einzelpreis inkl. MwSt“ nie still als Nettobetrag
+                    and not (f in NETTOFELDER and klingt_brutto(n))
                 ]
                 if treffer:
                     aus[f] = frei.pop(treffer[0])

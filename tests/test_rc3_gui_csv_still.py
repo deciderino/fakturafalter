@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Fakturafalter-Mitwirkende
+"""rc3 S2 (Paket A) im Assistenten: Warnungen und Auswahl bei stillen CSV-Fehlern. Fiktive Daten."""
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from .test_gui import BEISPIELE, fenster, konfig_datei, qapp, warten  # noqa: F401 – Fixtures
+from .test_rc3_csv_still import KOPF, ZEILE
+
+
+def _bis_zuordnung(d, qapp, datei):
+    d.datei_setzen(datei)
+    d.name.setText("Still")
+    d.b_weiter.click()
+    qapp.processEvents()
+    d.b_weiter.click()
+    qapp.processEvents()
+    assert d.i == 2
+
+
+def test_a1_warnung_wenn_bruttospalte_als_einzelpreis(fenster, qapp, tmp_path):
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    datei = tmp_path / "brutto.csv"
+    datei.write_text(KOPF.replace("Einzelpreis", "Preis brutto") + "\n" + ZEILE + "\n", encoding="utf-8")
+    d = CsvAssistent(fenster, fenster)
+    _bis_zuordnung(d, qapp, datei)
+    assert "BT-146" not in d.zuordnung()  # nicht still vorgeschlagen
+    assert not d.l_warnung.isVisibleTo(d)
+    i = d.fmt.kopf.index("Preis brutto")
+    d.spalten[i].setCurrentIndex(d.spalten[i].findData("BT-146"))
+    qapp.processEvents()
+    assert d.zuordnung()["BT-146"] == "Preis brutto"
+    assert d.l_warnung.isVisibleTo(d) and "„Preis brutto“" in d.l_warnung.text()
+    assert "Umsatzsteuer" in d.l_warnung.text()
+    d.reject()

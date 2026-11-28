@@ -729,6 +729,9 @@ class CsvAssistent(_Assistent):
         self._map_spalte = -1
         self.l_fehlt = lbl("", "warn", umbruch=True)
         v.addWidget(self.l_fehlt)
+        self.l_warnung = lbl("", "warn", umbruch=True)  # ab rc3: z. B. Preis mit Umsatzsteuer (A1)
+        self.l_warnung.setVisible(False)
+        v.addWidget(self.l_warnung)
         self.k_steuer, kv = karte()
         kv.addWidget(lbl(_("Steuer"), "titel"))
         self.l_steuer = lbl("", "hinweis", umbruch=True)
@@ -1031,6 +1034,9 @@ class CsvAssistent(_Assistent):
                 else ""
             )
             self.l_fehlt.setVisible(bool(fehlt))
+        brutto = ce.brutto_spalten(self._alle_zuordnungen())
+        self.l_warnung.setText("\n".join(_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto))
+        self.l_warnung.setVisible(bool(brutto))
         self._steuer_bauen(z.get("steuer"))
         einheit_werte = (
             ce.spalte_in_datei(self.fmt, z["BT-130"]) if z.get("BT-130") and self.fmt else []
