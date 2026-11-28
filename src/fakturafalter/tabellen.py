@@ -26,6 +26,8 @@ from datetime import date, datetime, time
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from pathlib import Path
 
+from .werte import ohne_uhrzeit
+
 ENDUNGEN = {".xlsx", ".ods"}
 TRENNZEICHEN = ";"
 MAX_ZEILEN = 200_000  # Schutz vor „1 048 576 leere Zeilen“ in ODS
@@ -365,7 +367,7 @@ def erkennen(t: Tabelle, startzeile: int = 1) -> tuple[str, str]:
                 punkt += 1
             for f in datum_treffer:
                 try:
-                    datetime.strptime(w, f)
+                    datetime.strptime(ohne_uhrzeit(w), f)  # ab rc3 (A8): auch mit Uhrzeit
                     datum_treffer[f] += 1
                 except ValueError:
                     pass

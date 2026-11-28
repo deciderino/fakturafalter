@@ -17,7 +17,7 @@ import yaml
 
 from . import codelisten, steuerfaelle, tabellen
 from .pdferkennung import einheit_code
-from .werte import csv_lesen, dekodieren, eindeutige_namen, trennzeichen_erkennen
+from .werte import csv_lesen, dekodieren, eindeutige_namen, ohne_uhrzeit, trennzeichen_erkennen
 
 # (Feld, Anzeige, Teil, Typ, Pflicht)
 FELDER: list[tuple[str, str, str, str, bool]] = [
@@ -838,11 +838,12 @@ def datum_beispiel(fmt: Format) -> tuple[str, date] | None:
         for w in z:
             w = w.strip()
             if _ist_datum(w, fmt.datum):
-                return w, datetime.strptime(w, fmt.datum).date()
+                return w, datetime.strptime(ohne_uhrzeit(w), fmt.datum).date()
     return None
 
 
 def _ist_datum(w: str, f: str) -> bool:
+    w = ohne_uhrzeit(w)  # ab rc3 (A8)
     if not re.fullmatch(r"[\d./-]{6,10}", w):
         return False
     try:

@@ -416,3 +416,48 @@ def test_a7_dekodieren_bom_und_umlaute():
     assert werte.dekodieren("Straße".encode("cp1252"), "auto") == ("Straße", "cp1252")
     assert werte.dekodieren(b"\xef\xbb\xbfA;B", "utf-8") == ("A;B", "utf-8-sig")
     assert werte.dekodieren("Straße".encode("utf-8"), "cp1252") == ("Straße", "utf-8")
+
+
+# ------------------------------------------------------------------ A8 Datum mit Uhrzeit
+@pytest.mark.parametrize("roh, fmt", [
+    ("02.10.2026 14:30", "%d.%m.%Y"), ("02.10.2026 14:30:15", "%d.%m.%Y"), ("02.10.2026 14:30 Uhr", "%d.%m.%Y"),
+    ("2026-10-02T14:30:00", "%Y-%m-%d"), ("2026-10-02T14:30:00.123", "%Y-%m-%d"), ("2026-10-02T23:30:00Z", "%Y-%m-%d"),
+    ("2026-10-02T14:30:00+02:00", "%Y-%m-%d"), ("2026-10-02 00:00:00", "%Y-%m-%d"),
+])
+def test_a8_datum_mit_uhrzeit(tmp_path, konfig, roh, fmt):
+    # vor rc3: „kein Datum“, Rechnung abgelehnt
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE.replace("02.10.2026;01.10.2026", f"{roh};{roh}") + "\n")
+    f, z, p = _assistent(pfad)
+    assert f.datum == fmt
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.datum.isoformat() == "2026-10-02"  # Datum wie in der Quelle, keine Zeitzonen-Umrechnung
+    assert not _texte(r, "fehler"), _texte(r)
+
+
+@pytest.mark.parametrize("roh", ["02.10.2026 25:00", "02.10.2026 abends", "2026-10-02X14:30", "14:30"])
+def test_a8_kein_datum_bleibt_fehler(roh):
+    with pytest.raises(werte.WertFehler):
+        werte.datum(roh, "%d.%m.%Y")
+
+
+def test_a8_eigenes_format_mit_uhrzeit_bleibt():
+    assert werte.datum("02.10.2026 14:30", "%d.%m.%Y %H:%M").isoformat() == "2026-10-02"
+
+
+def test_a8_xlsx_datum_mit_uhrzeit(tmp_path, konfig):
+    from datetime import datetime
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(KOPF.split(";"))
+    werte_ = ZEILE.split(";")
+    werte_[1] = datetime(2026, 10, 2, 14, 30)
+    werte_[2] = datetime(2026, 10, 1, 9, 0)
+    ws.append(werte_)
+    p = tmp_path / "zeit.xlsx"
+    wb.save(p)
+    fmt, z, pr = _assistent(p)
+    (r,) = _lesen(p, pr, konfig)
+    assert r.datum.isoformat() == "2026-10-02" and not _texte(r, "fehler"), _texte(r)

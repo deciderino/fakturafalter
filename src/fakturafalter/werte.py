@@ -83,12 +83,30 @@ def zahl(text: str, dezimal: str = ",", tausender: str = ".", implizit: int = 0)
     return -d if neg else d
 
 
+# ab rc3 (A8): Datum mit Uhrzeit („02.10.2026 14:30“, „2026-10-02T14:30:00Z“, Excel „… 00:00:00“)
+_MIT_UHRZEIT = re.compile(
+    r"(\d[\d./-]{4,9}\d)(?:T|\s+)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?(?:\s*Uhr)?\s*(?:Z|[+-]\d{2}:?\d{2})?",
+    re.IGNORECASE,
+)
+
+
+def ohne_uhrzeit(text: str) -> str:
+    """Uhrzeit und Zeitzone hinter einem Datum abschneiden; das Datum bleibt, wie es in der Quelle steht
+    (keine Umrechnung der Zeitzone). Anderes bleibt unverändert."""
+    t = (text or "").strip()
+    m = _MIT_UHRZEIT.fullmatch(t)
+    return m.group(1) if m else t
+
+
 def datum(text: str, fmt: str = "%d.%m.%Y") -> date:
     t = (text or "").strip()
     try:
         return datetime.strptime(t, fmt).date()
     except ValueError as e:
-        raise WertFehler(f"kein Datum ({fmt}): {text!r}") from e
+        try:
+            return datetime.strptime(ohne_uhrzeit(t), fmt).date()
+        except ValueError:
+            raise WertFehler(f"kein Datum ({fmt}): {text!r}") from e
 
 
 def dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
