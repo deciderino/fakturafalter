@@ -837,8 +837,12 @@ def auffuellen_zeilen(fmt: Format, spalte: str | None) -> dict[int, str]:
     i = fmt.kopf.index(spalte)
     aus: dict[int, str] = {}
     letzte = ""
+    from .werte import ist_summenzeile
+
     for n, z in enumerate(fmt.zeilen):
         w = z[i].strip() if i < len(z) else ""
+        if ist_summenzeile(z, w):  # ab rc3 (S3.3): „Summe“/„Seite 1 von 1“ ist keine Folgezeile
+            continue
         if w:
             letzte = w
         elif letzte:

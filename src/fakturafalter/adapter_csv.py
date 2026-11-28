@@ -22,6 +22,7 @@ from .werte import (
     dekodieren,
     doppelte_namen,
     eindeutige_namen,
+    ist_summenzeile,
     trennzeichen_erkennen,
     zahl,
 )
@@ -384,12 +385,47 @@ def _csv(text: str, profil: dict, pfad: Path):
                 art_sa = "zuschlag"
         return sa, art_sa
 
+    # ab rc3 (S3.3): Fußzeilen = Textzeilen ohne Rechnungsnummer nach der letzten Zeile mit Nummer.
+    # „pruefen“ (Standard): wie bisher an die letzte Position, dazu „prüfen“; „vorzeile“: ohne Hinweis;
+    # „ignorieren“: weglassen (Info). Reine Summen-/Seitenzeilen werden immer übersprungen (Info).
+    fussmodus = str(aufbau.get("fusszeilen") or "pruefen").strip().lower()
+    letzte_mit_nummer = -1
+    if not satzart and schl:
+        for i, werte in enumerate(daten):
+            r0 = dict(zip(kopfzeile, werte))
+            if (r0.get(schl) or "").strip() and not ist_summenzeile(werte, r0.get(schl) or ""):
+                letzte_mit_nummer = i
+    vorab: list = []  # Hinweise vor der ersten Rechnung
+
+    def _hinweis_an_letzte(h) -> None:
+        if letzter is not None and letzter in gruppen:
+            gruppen[letzter][2].append(h)
+        else:
+            vorab.append(h)
+
     for i, werte in enumerate(daten):
         zeile = start + i
         if csv_bloecke.zeile_ohne_inhalt(werte):
             continue
         row = dict(zip(kopfzeile, werte))
         sa, art_sa = _satzart(row) if satzart else ("", None)
+        if (not satzart or art_sa is None) and ist_summenzeile(werte, "" if fortlaufend else row.get(schl) or ""):
+            text = " ".join(w.strip() for w in werte if w.strip())
+            _hinweis_an_letzte(Info(f"Zeile {zeile}: Summen- oder Seitenzeile übersprungen („{text[:60]}“)"))
+            continue
+        if not satzart and i > letzte_mit_nummer >= 0 and not (row.get(schl) or "").strip():
+            from . import csv_zeilen
+
+            art_z = csv_zeilen.erkennen(row, felder.get("position", {}), felder.get("kopf", {}), tz)
+            if art_z is not None and art_z[0] == "text":
+                if fussmodus == "ignorieren":
+                    _hinweis_an_letzte(Info(f"Zeile {zeile}: Fußzeile weggelassen („{art_z[1][:60]}“)"))
+                    continue
+                if fussmodus != "vorzeile":
+                    _hinweis_an_letzte(
+                        Pruefen(f"Zeile {zeile}: Text nach der letzten Rechnungszeile an die letzte Position "
+                                f"gehängt („{art_z[1][:60]}“) – Fußzeile? Bitte prüfen")
+                    )
         key = "" if fortlaufend else (row.get(schl) or "").strip()
         if fortlaufend and art_sa == "kopf":
             key = f"\x00{zeile}"  # neue Rechnung je K-Zeile; die Nummer kommt aus dem Kopffeld BT-1
@@ -441,6 +477,8 @@ def _csv(text: str, profil: dict, pfad: Path):
             for f in gleich:
                 g[0].setdefault("_roh_" + f, (row.get(f), None))
             _zeile_je_position(g, feldsatz, row, felder, zeile, pfad, tz)
+    if vorab and gruppen:
+        next(iter(gruppen.values()))[2].extend(vorab)
     for key, zeilen_nr in uebernommen.items():
         if key in gruppen:
             gruppen[key][2].append(

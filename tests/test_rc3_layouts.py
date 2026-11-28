@@ -196,3 +196,75 @@ def test_s32_fortlaufend_nur_mit_satzart(tmp_path, konfig):
     pfad = _schreiben(tmp_path, _KP_KOPF + "\nK;RE-1;02.10.2026;A;B;1;C;0;;;;\n", "kp.csv")
     with pytest.raises(adapter_csv.ProfilFehler):
         adapter_csv.lesen(pfad, p, konfig)
+
+
+# ------------------------------------------------------------------ S3.3 Fuß- und Summenzeilen
+@pytest.mark.parametrize("fuss", [
+    "Summe;;;;;;;;;;;;2,85", ";;;;;;;Gesamt;;;;;2,85", ";;;;;;;Gesamt:;10;;15,00;;2,85", "Seite 1 von 1",
+    "Total;;;;;;;;;;;;2,85", ";;;;;;;Summe netto;;;;;15,00",
+])
+def test_s33_summenzeile_am_ende_wird_uebersprungen(tmp_path, konfig, fuss):
+    # vor rc3: „Summe“ wurde eine Rechnung „Summe“ ohne Käufer; mit Auffüllen hing „Gesamt“ still an der Position
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + fuss + "\n")
+    fmt, z, p = _assistent(pfad)
+    assert "auffuellen" not in p["aufbau"]
+    (r,) = _lesen(pfad, p, konfig)
+    assert r.nummer == "RE-2026-8001" and len(r.positionen) == 1
+    assert r.positionen[0].bezeichnung == "Schraube M6" and not getattr(r.positionen[0], "beschreibung", None)
+    assert not _texte(r, "fehler") and not _texte(r, "pruefen"), _texte(r)
+    assert any("übersprungen" in t for t in _texte(r, "info"))
+
+
+def test_s33_summenzeile_in_der_mitte(tmp_path, konfig):
+    z2 = ZEILE.replace("RE-2026-8001", "RE-2026-8002")
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\nZwischensumme;;;;;;;;;;;;2,85\n" + z2 + "\n")
+    fmt, z, p = _assistent(pfad)
+    rs = _lesen(pfad, p, konfig)
+    assert [(r.nummer, len(r.positionen)) for r in rs] == [("RE-2026-8001", 1), ("RE-2026-8002", 1)]
+
+
+def test_s33_position_namens_gesamt_bleibt(tmp_path, konfig):
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE.replace("Schraube M6", "Gesamt") + "\n")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert len(r.positionen) == 1 and r.positionen[0].bezeichnung == "Gesamt"
+
+
+def _fuss(tmp_path, konfig, modus=None):
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n;;;;;;;Erstellt mit Beispiel-WaWi;;;;;\n")
+    fmt, z, p = _assistent(pfad)
+    if modus:
+        p["aufbau"]["fusszeilen"] = modus
+    (r,) = _lesen(pfad, p, konfig)
+    return r
+
+
+def test_s33_fusszeile_standard_pruefen(tmp_path, konfig):
+    r = _fuss(tmp_path, konfig)
+    assert any("Fußzeile" in t for t in _texte(r, "pruefen")), _texte(r)
+
+
+def test_s33_fusszeile_ignorieren(tmp_path, konfig):
+    r = _fuss(tmp_path, konfig, "ignorieren")
+    assert not _texte(r, "pruefen") and any("weggelassen" in t for t in _texte(r, "info"))
+    assert "Erstellt" not in str(getattr(r.positionen[0], "beschreibung", "") or "")
+
+
+def test_s33_fusszeile_zur_vorzeile(tmp_path, konfig):
+    r = _fuss(tmp_path, konfig, "vorzeile")
+    assert not [t for t in _texte(r, "pruefen") if "Fußzeile" in t]
+    assert "Erstellt mit Beispiel-WaWi" in str(vars(r.positionen[0]))
+
+
+def test_s33_textzeile_zwischen_positionen_unveraendert(tmp_path, konfig):
+    z2 = ZEILE.replace("Schraube M6", "Mutter M6")
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n;;;;;;;verzinkt, DIN 933;;;;;\n" + z2 + "\n")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert not [t for t in _texte(r, "pruefen") if "Fußzeile" in t]
+
+
+def test_s33_summenzeile_erkennung():
+    assert werte.ist_summenzeile(["Summe", "", "2,85"]) and werte.ist_summenzeile(["Seite 2 von 3"])
+    assert not werte.ist_summenzeile(["RE-1", "Gesamt", "2,85"], "RE-1")
+    assert not werte.ist_summenzeile(["", "Gesamtpaket", "1"]) and not werte.ist_summenzeile(["", "Seite 1 von 2", "x"])

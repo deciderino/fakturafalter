@@ -309,3 +309,26 @@ def ohne_sep_zeile(text: str) -> str:
 def csv_lesen(text: str, trenn: str, quote: str = '"') -> list[list[str]]:
     """CSV-Zeilen; eine erste Zeile „sep=x“ zählt nicht mit (ab rc3)."""
     return list(csv.reader(io.StringIO(ohne_sep_zeile(text)), delimiter=trenn, quotechar=quote or '"'))
+
+
+# ab rc3 (S3.3): reine Summen- und Seitenzeilen aus Excel/Buchhaltung („Summe“, „Gesamt:“, „Seite 1 von 2“)
+_SUMMENWORT = re.compile(
+    r"(?:gesamt|gesamtsumme|summe|summen|endsumme|zwischensumme|total|totals?|grand ?total|sum|übertrag|uebertrag"
+    r"|summe (?:netto|brutto|ust|mwst|gesamt)|gesamt(?:betrag)? (?:netto|brutto))\s*:?",
+    re.IGNORECASE,
+)
+_SEITE = re.compile(r"(?:seite|page)\s*\d+\s*(?:von|/|of)\s*\d+", re.IGNORECASE)
+
+
+def ist_summenzeile(werte: list[str], schluessel: str = "") -> bool:
+    """Zeile nur aus Summenwort (+ Beträgen) oder „Seite x von y“. ``schluessel``: Wert der Rechnungsnummer-Spalte –
+    steht dort eine echte Nummer, ist es nie eine Summenzeile (eine Position „Gesamt“ bleibt Position)."""
+    zellen = [str(w or "").strip() for w in werte if str(w or "").strip()]
+    if not zellen:
+        return False
+    s = str(schluessel or "").strip()
+    if s and not (_SUMMENWORT.fullmatch(s) or _SEITE.fullmatch(s)):
+        return False
+    if len(zellen) == 1 and _SEITE.fullmatch(zellen[0]):
+        return True
+    return any(_SUMMENWORT.fullmatch(z) for z in zellen)
