@@ -2879,6 +2879,22 @@ class Sitzung:
         return fortschritt(self.vorlage, self.profil)
 
 
+RAHMEN_MIN = 6.0  # pt: kleinster Feldrahmen beim Verschieben/Größe ändern
+
+
+def rahmen_an(
+    rahmen: list[tuple[str, tuple[float, float, float, float]]], x: float, y: float
+) -> list[str]:
+    """Feldrahmen, die den Punkt (pt) enthalten -> Felder, der kleinste zuerst; gleich große: der oberste (zuletzt
+    gezeichnete) zuerst (ab rc3, S6)."""
+    t = [
+        ((x1 - x0) * (bottom - top), -i, f)
+        for i, (f, (x0, top, x1, bottom)) in enumerate(rahmen)
+        if x0 <= x <= x1 and top <= y <= bottom
+    ]
+    return [f for *_k, f in sorted(t)]
+
+
 def _spalte_fuer(text: str) -> str | None:
     t = norm(text).replace("€", "").replace("eur", "").strip(" ()")
     if not t:

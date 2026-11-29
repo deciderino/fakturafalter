@@ -155,6 +155,10 @@ class PdfSeite(QWidget):
         int, float, float
     )  # Spaltenrahmen i verschoben/in der Breite geändert
     einpassen_gewuenscht = Signal()  # Doppelklick auf eine leere Stelle
+    # ab rc3 (S6): Feldrahmen gewählt ("" = keiner), verschoben/in der Größe geändert (pt), gelöscht (Entf)
+    rahmen_gewaehlt = Signal(str)
+    rahmen_geaendert = Signal(str, float, float, float, float)
+    rahmen_loeschen = Signal(str)
     rad_zoom = Signal(float, QPointF)  # Strg+Mausrad: Faktor, Mausposition (global)
 
     def __init__(self, c: dict):
@@ -185,8 +189,11 @@ class PdfSeite(QWidget):
         self._bereiche: dict[int, tuple[float, float]] = {}
         self._wortflaechen: tuple[int, list[QRectF]] | None = None
         # ab rc3 (S6): Feldrahmen auf dieser Seite [(Feld, Etikett, (x0, top, x1, bottom), Zustand)], gewählter Rahmen
-        self.feldrahmen: list[tuple[str, str, tuple, str]] = []
+        self.feldrahmen: list[tuple[str, str, int, tuple, str]] = []  # (Feld, Etikett, Seite, Rahmen, Zustand)
         self.gewaehlt: str | None = None
+        self._rz: dict | None = None  # Maus auf einem Feldrahmen gedrückt (Start, Treffer, Griff, Ziehen?)
+        self._rz_neu: tuple[str, tuple] | None = None  # Lage während des Ziehens
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # Entf löscht den gewählten Rahmen
         self.setMouseTracking(True)
 
     def laden(self, s: anlernen.Sitzung) -> None:
@@ -242,6 +249,7 @@ class PdfSeite(QWidget):
         x, y = self._in_pt(e.position())
         leer = self.s is None or (
             not self.s.wort_an(self.seite, x, y)
+            and not self.rahmen_treffer(e.position())
             and self._grenze_an(e.position()) is None
             and self._spaltenrahmen_an(e.position()) is None
         )
@@ -359,8 +367,203 @@ class PdfSeite(QWidget):
             self._wortflaechen = ((self.seite, self.zoom, id(self.s)), fl)
         return self._wortflaechen[1]
 
+    # -- Feldrahmen (ab rc3, S6) -------------------------------------------------------------------
+    GRIFF = 6  # px: so nah am Rand des gewählten Rahmens ändert Ziehen die Größe
+
+    def _rahmen_hier(self) -> list[tuple[str, tuple]]:
+        return [(f, r) for f, _et, s, r, _z in self.feldrahmen if s == self.seite]
+
+    def _feldrahmen_aktiv(self) -> bool:
+        return self.modus in ("", "wort") and self.s is not None and bool(self._rahmen_hier())
+
+    def _griff_an(self, pos) -> str:
+        """Rand/Ecke des gewählten Rahmens unter dem Mauszeiger: Kombination aus l, r, o, u – sonst ""."""
+        r = dict(self._rahmen_hier()).get(self.gewaehlt or "")
+        if r is None:
+            return ""
+        z, g = self.zoom, self.GRIFF
+        px, py = pos.x() - 1, pos.y() - 1
+        x0, top, x1, bottom = (v * z for v in r)
+        if not (x0 - g <= px <= x1 + g and top - g <= py <= bottom + g):
+            return ""
+        # außen voller Griffrand, innen höchstens ein Viertel des Rahmens – kleine Rahmen bleiben verschiebbar
+        gx, gy = min(g, (x1 - x0) / 4), min(g, (bottom - top) / 4)
+        griff = ""
+        if x0 - g <= px <= x0 + gx:
+            griff += "l"
+        elif x1 - gx <= px <= x1 + g:
+            griff += "r"
+        if top - g <= py <= top + gy:
+            griff += "o"
+        elif bottom - gy <= py <= bottom + g:
+            griff += "u"
+        return griff
+
+    def rahmen_treffer(self, pos) -> list[str]:
+        """Feldrahmen unter dem Mauszeiger, der kleinste zuerst (``anlernen.rahmen_an``)."""
+        return anlernen.rahmen_an(self._rahmen_hier(), *self._in_pt(pos))
+
+    def _rahmen_waehlen(self, feld: str | None) -> None:
+        if feld != self.gewaehlt:
+            self.gewaehlt = feld
+            self.rahmen_gewaehlt.emit(feld or "")
+        self.update()
+
+    def _rahmen_druck(self, e) -> bool:
+        """Maus gedrückt: auf einem Feldrahmen (oder am Rand des gewählten)? Dann gehört der Zug dem Rahmen."""
+        if not self._feldrahmen_aktiv():
+            return False
+        griff = self._griff_an(e.position())
+        treffer = self.rahmen_treffer(e.position())
+        if not griff and not treffer:
+            if self.modus == "" and self.gewaehlt:
+                self._rahmen_waehlen(None)
+            return False
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        self._rz = {"start": e.position(), "treffer": treffer, "griff": griff, "zieht": False}
+        return True
+
+    def _rahmen_zug(self, e) -> None:
+        rz = self._rz
+        if not rz["zieht"]:
+            d = e.position() - rz["start"]
+            if abs(d.x()) + abs(d.y()) <= 3:
+                return
+            rz["zieht"] = True
+            if not rz["griff"] and self.gewaehlt not in rz["treffer"]:
+                self._rahmen_waehlen(rz["treffer"][0])
+            rz["feld"] = self.gewaehlt
+            rz["alt"] = dict(self._rahmen_hier())[self.gewaehlt]
+        x0, top, x1, bottom = rz["alt"]
+        z, m = self.zoom, anlernen.RAHMEN_MIN
+        dx = (e.position().x() - rz["start"].x()) / z
+        dy = (e.position().y() - rz["start"].y()) / z
+        g = rz["griff"]
+        if not g:
+            x0, x1, top, bottom = x0 + dx, x1 + dx, top + dy, bottom + dy
+        else:
+            if "l" in g:
+                x0 = min(x0 + dx, x1 - m)
+            if "r" in g:
+                x1 = max(x1 + dx, x0 + m)
+            if "o" in g:
+                top = min(top + dy, bottom - m)
+            if "u" in g:
+                bottom = max(bottom + dy, top + m)
+        b, h = self.pt()
+        if not g:  # verschieben: auf der Seite bleiben
+            sx = max(-x0, 0.0) - max(x1 - b, 0.0)
+            sy = max(-top, 0.0) - max(bottom - h, 0.0)
+            x0, x1, top, bottom = x0 + sx, x1 + sx, top + sy, bottom + sy
+        self._rz_neu = (rz["feld"], (round(x0, 1), round(top, 1), round(x1, 1), round(bottom, 1)))
+        self.update()
+
+    def _rahmen_los(self, e) -> None:
+        rz, self._rz = self._rz, None
+        neu, self._rz_neu = self._rz_neu, None
+        if rz["zieht"]:
+            if neu and neu[1] != tuple(rz["alt"]):
+                self.rahmen_geaendert.emit(neu[0], *neu[1])
+            self.update()
+            return
+        if self.modus == "wort":  # Feld wartet auf einen Klick: der Wert unter dem Mauszeiger geht vor
+            x, y = self._in_pt(e.position())
+            t = self.s.wort_an(self.seite, x, y)
+            if t:
+                self.wort_geklickt.emit(t[0], t[1])
+                return
+        if rz["treffer"]:
+            self._rahmen_waehlen(rz["treffer"][0])
+
+    _GRIFF_ZEIGER = {
+        "l": Qt.CursorShape.SizeHorCursor,
+        "r": Qt.CursorShape.SizeHorCursor,
+        "o": Qt.CursorShape.SizeVerCursor,
+        "u": Qt.CursorShape.SizeVerCursor,
+        "lo": Qt.CursorShape.SizeFDiagCursor,
+        "ru": Qt.CursorShape.SizeFDiagCursor,
+        "ro": Qt.CursorShape.SizeBDiagCursor,
+        "lu": Qt.CursorShape.SizeBDiagCursor,
+    }
+
+    def _rahmen_zeiger(self, pos) -> None:
+        """Mauszeiger und kurzer Tipp über Feldrahmen."""
+        g = self._griff_an(pos)
+        tr = self.rahmen_treffer(pos)
+        if tr:
+            et = next(et for f, et, *_r in self.feldrahmen if f == tr[0])
+            tip = _("{name}: Klicken wählt, Ziehen verschiebt, am Rand ziehen ändert die Größe, Entf löscht.")
+            self.setToolTip(tip.format(name=et))
+        else:
+            self.setToolTip("")
+        if g:
+            self.setCursor(self._GRIFF_ZEIGER[g])
+        elif self.modus == "":
+            self.setCursor(Qt.CursorShape.SizeAllCursor if tr else Qt.CursorShape.ArrowCursor)
+
+    def _feldrahmen_malen(self, p: QPainter, f: QFont, belegt: list, woerter: list, blass: float) -> None:
+        """Feldrahmen mit Feldname; der gewählte kräftig in der Auswahlfarbe mit Griffen an Ecken und Kanten.
+        Etiketten weichen Text und einander aus (``_etikett_platz``)."""
+        from .thema import AUSWAHL_PAPIER
+
+        z, c = self.zoom, self.c
+        farbe = {"erkannt": c["ok"], "pruefen": c["busy"]}
+        klein = QFont(f)
+        klein.setPixelSize(10)
+        neu = dict([self._rz_neu]) if self._rz_neu else {}
+        reihe = [x for x in self.feldrahmen if x[2] == self.seite]
+        reihe.sort(key=lambda x: x[0] == self.gewaehlt)  # gewählter zuletzt = obenauf
+        rects = {}
+        for feld, _et, _s, r, _z in reihe:
+            x0, top, x1, bottom = neu.get(feld, r)
+            rects[feld] = QRectF(x0 * z, top * z, (x1 - x0) * z, (bottom - top) * z)
+        belegt += list(rects.values())
+        for feld, et, _s, _r, zust in reihe:
+            r = rects[feld]
+            gew = feld == self.gewaehlt
+            q = QColor(AUSWAHL_PAPIER if gew else farbe.get(zust, c["acc"]))
+            p.setOpacity(1.0 if gew else blass)
+            fuell = QColor(q)
+            fuell.setAlpha(40 if gew else 22)
+            p.setBrush(fuell)
+            p.setPen(QPen(q, 3 if gew else 2))
+            p.drawRect(r)
+            if gew:
+                p.setPen(QPen(q, 1.5))
+                p.setBrush(QColor("#ffffff"))
+                for gx in (r.left(), r.center().x(), r.right()):
+                    for gy in (r.top(), r.center().y(), r.bottom()):
+                        if gx == r.center().x() and gy == r.center().y():
+                            continue
+                        p.drawRect(QRectF(gx - 3, gy - 3, 6, 6))
+            p.setFont(klein)
+            tag = self._etikett_platz(r, p.fontMetrics().horizontalAdvance(et) + 8, belegt, woerter)
+            if tag is not None:
+                belegt.append(tag)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(q)
+                p.drawRoundedRect(tag, 3, 3)
+                p.setPen(QColor("#3e2723") if zust == "pruefen" and not gew else QColor("#ffffff"))
+                p.drawText(tag, Qt.AlignmentFlag.AlignCenter, et)
+            p.setFont(f)
+        p.setOpacity(1.0)
+
+    def keyPressEvent(self, e):  # noqa: N802 – Qt
+        if self.gewaehlt and e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            feld = self.gewaehlt
+            self._rahmen_waehlen(None)
+            self.rahmen_loeschen.emit(feld)
+            e.accept()
+        elif self.gewaehlt and e.key() == Qt.Key.Key_Escape:
+            self._rahmen_waehlen(None)
+            e.accept()
+        else:
+            super().keyPressEvent(e)
+
     def mousePressEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton or self.s is None:
+            return
+        if self._rahmen_druck(e):
             return
         zeichnen = self.modus in ("rahmen", "spalte", "block")
         sp = self._spaltenrahmen_an(e.position())
@@ -389,6 +592,11 @@ class PdfSeite(QWidget):
                 self.wort_geklickt.emit(treffer[0], treffer[1])
 
     def mouseMoveEvent(self, e):
+        if self._rz is not None:
+            self._rahmen_zug(e)
+            return
+        if self._feldrahmen_aktiv() and not self._zug:
+            self._rahmen_zeiger(e.position())
         if self._sp_zug and self._zug:
             self._zug = (self._zug[0], e.position())
             if abs(e.position().y() - self._zug[0].y()) > 10:  # Rechteck statt Kante: neuer Rahmen
@@ -445,6 +653,9 @@ class PdfSeite(QWidget):
                 self.update()
 
     def mouseReleaseEvent(self, e):
+        if self._rz is not None:
+            self._rahmen_los(e)
+            return
         if self._sp_zug:
             i, a, b = self._sp_neu
             alt = self._sp_zug
@@ -563,6 +774,8 @@ class PdfSeite(QWidget):
                 p.drawText(tag, Qt.AlignmentFlag.AlignCenter, et)
                 p.setFont(f)
         p.setOpacity(1.0)
+        if self.feldrahmen:
+            self._feldrahmen_malen(p, f, belegt, woerter, 0.22 if zieht else 1.0)
         for et, (x0, y0, x1, y1), aktiv, seiten in self.zonen:
             if self.seite not in seiten:
                 continue
@@ -1071,6 +1284,9 @@ class AnlernAssistent(QDialog):
         self.pdf.seite.rahmen_gezogen.connect(self._rahmen_gezogen)
         self.pdf.seite.grenze_gezogen.connect(self._grenze_gezogen)
         self.pdf.seite.spalte_geaendert.connect(self._spalte_geaendert)
+        self.pdf.seite.rahmen_gewaehlt.connect(self._feldrahmen_gewaehlt)
+        self.pdf.seite.rahmen_geaendert.connect(self._feldrahmen_geaendert)
+        self.pdf.seite.rahmen_loeschen.connect(self._feldrahmen_loeschen)
         m.addWidget(self.pdf, 11)
         self.stapel = QStackedWidget()
         m.addWidget(self.stapel, 10)
@@ -1832,6 +2048,34 @@ class AnlernAssistent(QDialog):
         self._markieren()
         self._fuss()
 
+    # -- Feldrahmen auf der Seite (ab rc3, S6) --------------------------------------------------------
+    def _feldrahmen_gewaehlt(self, f: str) -> None:
+        """Rahmen in der PDF gewählt: die Feldzeile rechts hervorheben und zeigen."""
+        alt = getattr(self, "_rahmen_feld", None)
+        if alt and alt in self.zeilen and self.ziel not in (("feld", alt), ("bereich", alt)):
+            self.zeilen[alt].aktiv(False)
+        self._rahmen_feld = f or None
+        if f and f in self.zeilen:
+            self.zeilen[f].aktiv(True)
+            self.daten_scroll.ensureWidgetVisible(self.zeilen[f])
+
+    def _feldrahmen_geaendert(self, f: str, x0: float, top: float, x1: float, bottom: float) -> None:
+        """Rahmen verschoben oder in der Größe geändert: neu lesen."""
+        vs = self.s.bereich_setzen(f, self.pdf.seite.seite, x0, top, x1, bottom)
+        self._feld_anzeigen(f)
+        self._markieren()
+        self._fuss()
+        if vs.bereich and tuple(vs.bereich[1]) != (x0, top, x1, bottom):
+            self.toast("info", _("Im Rahmen steht kein Text."), _feldname(f))
+
+    def _feldrahmen_loeschen(self, f: str) -> None:
+        self._feldrahmen_gewaehlt("")
+        self.s.rahmen_entfernen(f)
+        self._feld_anzeigen(f)
+        self._markieren()
+        self._fuss()
+        self.toast("ok", _("Rahmen gelöscht: {name}").format(name=_feldname(f)), "")
+
     def _block_uebernehmen(self) -> None:
         ws = [w for z in self._block_ws for w in z]
         if ws:
@@ -1986,6 +2230,7 @@ class AnlernAssistent(QDialog):
     def _markieren(self) -> None:
         marken = []
         zonen = []
+        rahmen = []
         if self.schritt == S_BEREICHE:
             for name, b in self.s.zonen.items():
                 zonen.append(
@@ -2005,13 +2250,18 @@ class AnlernAssistent(QDialog):
                         marken.append((ws, "erkannt", _(ABSENDER[schl][0]).split(" (")[0]))
         elif self.schritt == S_DATEN:
             for f, vs in self.s.werte.items():
-                if vs.woerter and vs.status != "fehlt":
-                    et = _feldname(f).split(" (")[0].replace(_("Käufer: "), "")
+                et = _feldname(f).split(" (")[0].replace(_("Käufer: "), "")
+                if vs.bereich:  # ab rc3 (S6): als anfassbaren Rahmen zeichnen
+                    rahmen.append((f, et, vs.bereich[0], tuple(vs.bereich[1]), vs.status))
+                elif vs.woerter and vs.status != "fehlt":
                     marken.append((vs.woerter, vs.status, et))
             for ws in getattr(self, "_block_ws", []):
                 marken.append((ws, "warten", ""))
         self.pdf.seite.marken = marken
         self.pdf.seite.zonen = zonen
+        self.pdf.seite.feldrahmen = rahmen
+        if self.pdf.seite.gewaehlt not in {r[0] for r in rahmen}:
+            self.pdf.seite.gewaehlt = None
         self.pdf.seite.rahmen_zeigen = self.schritt == S_POSITIONEN
         self.pdf.seite.update()
 

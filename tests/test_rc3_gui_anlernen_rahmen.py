@@ -68,3 +68,148 @@ def test_s61_weiteres_feld_hinzufuegen_und_entfernen(qapp, fenster, sprache):
         d.reject()
     finally:
         texte.sprache_setzen("de")
+
+
+# ---------------------------------------------------------------- S6.2 Feldrahmen sichtbar und anfassbar
+def _px(seite, x, y):
+    from PySide6.QtCore import QPoint
+
+    return QPoint(round(x * seite.zoom + 1), round(y * seite.zoom + 1))
+
+
+def _klick(seite, x, y):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    QTest.mouseClick(seite, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _px(seite, x, y))
+
+
+def _doppelklick(seite, x, y):
+    """Wie echtes Qt: Klick, dann Doppelklick-Ereignis und Loslassen (QTest.mouseDClick schickt offscreen nur das Doppelklick-Ereignis)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    _klick(seite, x, y)
+    QTest.mouseDClick(seite, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _px(seite, x, y))
+    QTest.mouseRelease(seite, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _px(seite, x, y))
+
+
+def _zug(seite, a, b):
+    """Echter Zug mit Qt-Testereignissen: drücken, in Schritten bewegen, loslassen (Punkte in pt)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    QTest.mousePress(seite, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _px(seite, *a))
+    for i in range(1, 5):
+        QTest.mouseMove(seite, _px(seite, a[0] + (b[0] - a[0]) * i / 4, a[1] + (b[1] - a[1]) * i / 4))
+    QTest.mouseRelease(seite, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _px(seite, *b))
+
+
+def _farbe(seite, x, y):
+    """Kräftigste Farbe (am weitesten von Weiß) rund um den Punkt – Kanten sind geglättet."""
+    img, p = seite.grab().toImage(), _px(seite, x, y)
+    kand = [img.pixelColor(p.x() + dx, p.y() + dy) for dx in (-1, 0, 1) for dy in (-2, -1, 0, 1, 2)]
+    return min(kand, key=lambda q: q.red() + q.green() + q.blue()).name()
+
+
+def test_s62_rahmen_sichtbar_waehlen_verschieben_groesse_loeschen(qapp, fenster):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from fakturafalter.gui.thema import AUSWAHL_PAPIER
+
+    d = _assistent(qapp, fenster)
+    s, seite = d.s, d.pdf.seite
+    _waehlen(d, "BT-22")
+    seite.rahmen_gezogen.emit(*R_BEMERKUNG)
+    qapp.processEvents()
+    # sichtbar: als Rahmen mit Feldname (nicht mehr nur als Wortmarke)
+    assert [(f, et, r) for f, et, _s, r, _z in seite.feldrahmen] == [
+        ("BT-22", "Bemerkung zur Rechnung", R_BEMERKUNG)
+    ]
+    assert seite.modus == "" and seite.gewaehlt is None
+    assert _nah(_farbe(seite, 100, R_BEMERKUNG[1]), d.c["ok"], 60)  # erkannt: grün
+    # anklicken wählt ihn; die Feldzeile rechts wird hervorgehoben
+    _klick(seite, 150, 246)
+    qapp.processEvents()
+    assert seite.gewaehlt == "BT-22" and d._rahmen_feld == "BT-22"
+    assert _nah(_farbe(seite, 100, R_BEMERKUNG[1]), AUSWAHL_PAPIER)  # obere Kante in der Auswahlfarbe
+    # verschieben (Mitte ziehen): neu gelesen, Text bleibt im Rahmen
+    _zug(seite, (150, 246), (130, 247))
+    qapp.processEvents()
+    assert s.werte["BT-22"].bereich == (0, (28.0, 241.0, 260.0, 253.0))
+    assert d.zeilen["BT-22"].e.text() == "Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen"
+    # Größe ändern am rechten Rand: nur noch „Wir liefern Ihnen“
+    ihnen, zu = (next(w for w in s.woerter(0) if w.t == t and 240 < w.top < 252) for t in ("Ihnen", "zu"))
+    rand = (ihnen.x1 + (zu.x0 + zu.x1) / 2) / 2  # zwischen „Ihnen“ und der Mitte von „zu“
+    _zug(seite, (260, 247), (rand, 247))
+    qapp.processEvents()
+    x0, top, x1, bottom = s.werte["BT-22"].bereich[1]
+    assert (x0, top, bottom) == (28.0, 241.0, 253.0) and abs(x1 - rand) < 1.5
+    assert d.zeilen["BT-22"].e.text() == "Wir liefern Ihnen"
+    # zu weit weg (kein Text darin): Rahmen bleibt, Hinweis
+    _zug(seite, (60, 247), (60, 600))
+    qapp.processEvents()
+    assert s.werte["BT-22"].bereich[1][1] == 241.0
+    # Entf löscht ihn: Wert leer, kein Rahmen mehr
+    _klick(seite, 60, 247)
+    QTest.keyClick(seite, Qt.Key.Key_Delete)
+    qapp.processEvents()
+    assert not seite.feldrahmen and seite.gewaehlt is None
+    assert s.werte["BT-22"].status == "fehlt" and d.zeilen["BT-22"].e.text() == ""
+    # Klick daneben wählt ab; Doppelklick auf einen Rahmen passt die Seite nicht ein
+    d.zeilen["BT-22"].b_bereich.click()  # Rahmen über „Bereich ziehen“ neu
+    seite.rahmen_gezogen.emit(*R_BEMERKUNG)
+    qapp.processEvents()
+    _klick(seite, 150, 246)
+    assert seite.gewaehlt == "BT-22"
+    _klick(seite, 150, 600)
+    assert seite.gewaehlt is None
+    eingepasst = []
+    seite.einpassen_gewuenscht.connect(lambda: eingepasst.append(1))
+    _doppelklick(seite, 150, 246)
+    assert not eingepasst and seite.gewaehlt == "BT-22"
+    _doppelklick(seite, 300, 650)
+    assert eingepasst
+    d.reject()
+
+
+def _nah(a, b, tol=24):
+    from PySide6.QtGui import QColor
+
+    qa, qb = QColor(a), QColor(b)
+    return all(abs(x - y) <= tol for x, y in zip(qa.getRgb()[:3], qb.getRgb()[:3]))
+
+
+def test_s62_wartendes_feld_klick_geht_an_den_wert(qapp, fenster):
+    """Wartet ein Feld auf einen Klick, nimmt ein Klick in einen Rahmen den Wert darunter (wie bisher); ziehen
+    verschiebt trotzdem den Rahmen."""
+    d = _assistent(qapp, fenster)
+    s, seite = d.s, d.pdf.seite
+    d.zeilen["BT-13"].b_bereich.click()
+    seite.rahmen_gezogen.emit(*R_BESTELLNR)
+    qapp.processEvents()
+    d._ziel_setzen("feld", "kundennummer")
+    assert seite.modus == "wort"
+    _klick(seite, 530, 178)  # „B-4500“ im Rahmen von BT-13
+    qapp.processEvents()
+    assert s.werte["kundennummer"].wert == "B-4500" and seite.gewaehlt is None
+    d._ziel_setzen("feld", "kundennummer")
+    _zug(seite, (530, 178), (524, 178))
+    qapp.processEvents()
+    assert s.werte["BT-13"].bereich[1] == (499.0, 170.0, 544.0, 186.0)
+    d.reject()
+
+
+def test_s62_rahmen_aus_der_vorlage_sichtbar(qapp, fenster):
+    from .test_rc3_anlernen_rahmen import _mit_zusatz
+
+    s = _mit_zusatz(anlernen.Sitzung(anlernen.in_warteschlange(fenster.k, [IND / "eingang" / "NB-26-1001.pdf"])[0],
+                                     fenster.k))
+    erg, _v = s.speichern(fenster.konfig_pfad)
+    assert erg.status == "ok", erg.hinweise
+    d = _assistent(qapp, fenster, "NB-26-1003")
+    felder = {f for f, *_r in d.pdf.seite.feldrahmen}
+    assert {"BT-22", "BT-14", "BT-115"} <= felder
+    assert d.zeilen["BT-14"].e.text() == "Ihre Bestellung: B-4534"
+    d.reject()

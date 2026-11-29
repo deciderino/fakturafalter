@@ -1908,6 +1908,10 @@ EN.update(
             "Choose a field, then draw a frame around the value in the PDF."
         ),
         "Feld entfernt: {name}": "Field removed: {name}",
+        "{name}: Klicken wählt, Ziehen verschiebt, am Rand ziehen ändert die Größe, Entf löscht.": (
+            "{name}: click to select, drag to move, drag the edge to resize, Del deletes."
+        ),
+        "Rahmen gelöscht: {name}": "Frame deleted: {name}",
     }
 )
 DYNAMISCH += (
