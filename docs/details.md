@@ -141,13 +141,19 @@ Zwei Arbeitsweisen (Einstellungen → Vorlagen & Anlernen):
   Positionstabelle falsch, ziehst du sie im PDF an die richtige Stelle. Klappt die automatische Spaltenerkennung
   nicht, legst du die Spalten mit **„Spalte hinzufügen“** einzeln fest: Rahmen über eine Spalte ziehen
   (Überschrift bis letzte Position) und die Bedeutung wählen (Menge, Einheit, Bezeichnung, Einzelpreis,
-  Preiseinheit, Betrag, Artikelnr. oder ignorieren). Die Rahmen bleiben farbig sichtbar, lassen sich verschieben,
+  Preiseinheit, Betrag, Artikelnr. oder ignorieren; ab 1.0.0-rc4 auch Rabatt Betrag, Rabatt in %, Rabattgrund,
+  Zuschlag Betrag, Zuschlag in %, Zuschlaggrund, Bestellposition (BT-132), Artikelnummer des Kunden (BT-156),
+  GTIN / EAN (BT-157) und Herkunftsland (BT-159), alle freiwillig). Die Rahmen bleiben farbig sichtbar, lassen sich verschieben,
   in der Breite ändern und entfernen und werden mit der Vorlage gespeichert. Werden trotzdem keine Positionen
   erkannt, kopiert **„Diagnose kopieren“** eine Beschreibung der Tabelle ohne Rechnungstext (nur Lage der
   Wörter und Zeichenmuster wie `9.999,99`) in die Zwischenablage – zum Weitergeben an den Support.
 - **PDF + CSV** – die CSV ist die Quelle, das PDF dient zur Gegenprüfung und trainiert die Vorlage mit. Ein
   Assistent (Datei → Format → Vorschau → Probe → Fertig) erkennt Trennzeichen, Zeichensatz und Dezimalzeichen und
   schlägt je Spalte vor, wofür sie steht; das Ergebnis ist ein normales CSV-Profil ([csv-format.md](csv-format.md)).
+  Ab 1.0.0-rc4 stehen 28 weitere Felder der EN 16931 in der eingeklappten Gruppe „Weitere Felder“ (z. B.
+  Fälligkeitsdatum BT-9, Rundungsbetrag BT-114); elf davon gibt es im PDF-Anlernen unter „Weiteres Feld
+  hinzufügen …“. Feste Verkäuferangaben (Handelsname, Kennung, weitere rechtliche Angaben, Schema der
+  elektronischen Adresse, Region, Adresszeile 3) stehen in der YAML-Datei (Block `absender` oder `verkaeufer`).
 - **PDF + XML** – die Software legt zu jeder PDF eine ZUGFeRD/Factur-X- oder XRechnung-XML (CII oder UBL) mit
   gleichem Namen ab; feste Zuordnung nach EN 16931, nichts einzurichten. Andere XML-Formate (z. B. DATEV,
   Lexware) werden nicht gelesen.
@@ -245,6 +251,14 @@ in der Oberfläche unter Einstellungen → Vorlagen & Anlernen):
   deterministisch, mit pdfplumber.
 - **Nur PDF** (aus, in der Oberfläche „Automatisch, ohne Nachfrage“): Erst wenn eine Vorlage `nur_pdf_ab`
   Rechnungen in Folge (Standard 5) vollständig getroffen hat, darf ein PDF ohne CSV verarbeitet werden. Auch dann laufen Pflichtangaben- und Summenprüfung.
+  Ab 1.0.0-rc4 gilt im Nur-PDF: Ein im Druck gelesener Betrag wird nie durch einen zu den Positionen passenden
+  Wert ersetzt; passt er nicht, geht die Rechnung nach `Prüfen`. Fehlt die Umsatzsteuer im Druck, rechnet die App
+  sie nicht (anders als bei CSV und Excel), sondern die Rechnung geht nach `Prüfen`.
+- **Layout-Kontrolle** (ab 1.0.0-rc4, keine Einstellung): Beim Anlernen merkt sich die Vorlage den Belegtitel und
+  die Zahlungswörter ohne Rahmen (Block `layout_kontrolle` in der Vorlage). Trägt ein Druck im Nur-PDF einen
+  anderen Titel (Korrektur, Storno, Berichtigung, Gutschrift, Abschlag, Teil- oder Schlussrechnung, Proforma),
+  einen Abzug ohne Rahmen („Anzahlung“, „bereits gezahlt“, „Zuschlag“, „Rundung“) oder einen gedruckten Betrag,
+  der nicht zur Rechnung passt, geht er nach `Prüfen`. Die Belegart wird dabei nicht geraten.
 
 ```yaml
 pdf_erkennung:
