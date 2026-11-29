@@ -1036,15 +1036,14 @@ eine Summe zum Gegenrechnen, kommt die Rechnung nach **Zu prüfen**. Im Profil h
 - **Titelzeilen und `sep=;`:** „Kopfzeile steht in Zeile“ gilt auch für CSV, mit Vorschlag. Eine erste Zeile
   `sep=;` setzt das Trennzeichen.
 - **Kopfwerte nur in der ersten Zeile:** Folgezeilen ohne Rechnungsnummer gehören zur Rechnung darüber
-  (Profil `auffuellen`); bei Satzart K/P ohne Nummer in den P-Zeilen `rechnung_schluessel: fortlaufend`.
+  (Profil `aufbau.auffuellen: true`); bei Satzart K/P ohne Nummer in den P-Zeilen `aufbau.rechnung_schluessel: fortlaufend`.
   Beträge werden nie aufgefüllt. Der Assistent markiert übernommene Zellen.
 - **Fuß- und Summenzeilen:** reine Summen- und Seitenzeilen („Summe“, „Gesamt“, „Seite 1 von 1“) werden
   übersprungen. Textzeilen nach der letzten Rechnungszeile: Standard **Zu prüfen**; per Profil
-  `fusszeilen: vorzeile` oder `ignorieren` (nur in der YAML-Datei).
+  `aufbau.fusszeilen: vorzeile` oder `ignorieren` (nur in der YAML-Datei).
 - **Hausnummer** als eigene Spalte (optional, auch Lieferanschrift): wird an die Straße gehängt, nie doppelt.
   Steht schon eine andere Nummer in der Straße, kommt die Rechnung nach **Zu prüfen**. Spalten wie
-  „Straße und Hausnummer“, „Straße + Nr.“ oder „Anschrift“ werden der Straße zugeordnet; die Spalte
-  Hausnummer bleibt dann leer.
+  „Straße und Hausnummer“, „Straße + Nr.“ oder „Anschrift“ werden der Straße zugeordnet.
 - **Profilwahl ohne Groß- und Kleinschreibung.** „Kein passendes Profil“ nennt das nächste Profil und bis zu
   drei fehlende Spalten.
 
