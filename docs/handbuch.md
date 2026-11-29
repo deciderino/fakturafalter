@@ -31,8 +31,16 @@ Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
 13. [Kommandozeile](#13-kommandozeile)
 14. [Häufige Probleme](#14-haufige-probleme)
+- [Neu in 1.0.0-rc3](#neu-in-100-rc3)
 - [Profile von 0.9.11 und der Sprung auf 1.0](#profile-von-0911-und-der-sprung-auf-10)
+- [Wie die App entstanden ist](#wie-die-app-entstanden-ist)
 - [Rechtliches und Lizenz](#rechtliches-und-lizenz)
+
+**Grundsatz.** Fakturafalter wandelt nur um. Positionen, Netto, Umsatzsteuer, Brutto und Zahlbetrag kommen
+aus der Quelle. Die App rechnet nur gegen, auf den Cent genau, ohne Toleranz. Sie ergänzt weder Summen noch
+Steuer. Geht die Gegenprüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach
+**Zu prüfen**, nie still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf
+durch. Was in 1.0.0-rc3 dazukam, steht im Abschnitt [Neu in 1.0.0-rc3](#neu-in-100-rc3).
 
 ## 1. Installation
 
@@ -88,7 +96,9 @@ Trägt deine CSV die neun Pflichtnamen des [Standardformats](csv-standard.md)
 `Bezeichnung`, `Menge`, `Einheit`, `Einzelpreis`, `Steuersatz`), brauchst du
 keinen Assistenten: das **eingebaute Standardprofil** (ab 0.9.9, ab 1.0 mit
 Kundenname statt Kundennummer als Pflicht) greift mit letzter Priorität,
-sobald kein eigenes aktives Profil passt. Unter Einstellungen → Eingang &
+sobald kein eigenes aktives Profil passt. Ab 1.0.0-rc3 braucht jede Rechnung
+außerdem einen Steuerbetrag aus der Quelle, zum Beispiel `Summe USt` oder
+`USt-Betrag` je Zeile (siehe [Neu in 1.0.0-rc3](#steuerbetrag-und-neue-felder)). Unter Einstellungen → Eingang &
 Vorlagen → **CSV-Vorlage speichern…** kannst du eine Minimal- oder Vollvorlage
 (UTF-8 mit BOM, Semikolon) ablegen; der Absender steht in den Einstellungen,
 der Kundenname in der CSV.
@@ -210,8 +220,8 @@ Auf der Profilkarte (CSV) kannst du zwei Schalter setzen, wenn neben der CSV
 ein Druck-PDF mit gleichem Namen liegt:
 
 - **Gegenprüfung: CSV mit dem Druck vergleichen.** Fakturafalter sucht Nummer,
-  Datum, Steuer, IBAN und Summen im Druck. Weicht ein Wert ab (Toleranz 0,01 €),
-  geht die Rechnung nach **Zu prüfen**.
+  Datum, Steuer, IBAN und Summen im Druck. Weicht ein Wert ab (ab 1.0.0-rc3
+  ohne Toleranz, auf den Cent genau), geht die Rechnung nach **Zu prüfen**.
 - **Anlernen: Layout aus Paaren CSV + PDF lernen.** Aus jedem Paar ohne
   Abweichung lernt Fakturafalter das Druck-Layout als Vorlage (ohne KI).
   „Nur PDF“ ohne CSV bleibt ein eigener Weg (Abschnitt 9).
@@ -335,8 +345,10 @@ nichts nachgeladen.
 Erzeugt und geprüft wird in einem eigenen Ordner im System-Temp, der danach
 gleich wieder gelöscht wird. **Gültig** kommt in den Ausgang. **Ungültig** geht
 mit Begründung direkt nach `Fehler` und erscheint nie im Ausgang.
-Kann die Prüfung technisch nicht laufen (Werkzeuge nicht gefunden), wird die
-Rechnung trotzdem erzeugt, der Status ist dann „nicht geprüft“.
+Kann die Prüfung technisch nicht laufen (zum Beispiel Werkzeuge nicht gefunden),
+kommt die Rechnung ab 1.0.0-rc3 nach **Zu prüfen**, nie ungeprüft in den Ausgang
+(bis rc2: Ausgang mit „nicht geprüft“). Wer bewusst ohne Prüfung arbeiten will,
+schaltet „Nach Erstellung prüfen“ aus.
 
 Zusätzlich laufen vor der Ausgabe **Pflicht- und Plausibilitätsprüfungen**
 (unter anderem Summen, fehlende Pflichtfelder, Gutschrift oder Korrektur ohne
@@ -587,6 +599,12 @@ Typischer Ablauf:
    zum Netto passen.
 5. **Speichern & nächste PDF.** Ab der zweiten Rechnung desselben Layouts ist
    fast alles erkannt.
+
+Weitere Felder (Bemerkung, Auftrags- oder Projektnummer, Zahlbetrag,
+Lieferanschrift …) fügst du unter **Weiteres Feld hinzufügen …** hinzu und legst
+sie mit einem Rahmen fest. Rahmen lassen sich auf der Seite wählen, verschieben,
+in der Größe ändern und löschen (ab 1.0.0-rc3, siehe
+[PDF-Anlernen: weitere Felder und Rahmen](#pdf-anlernen-weitere-felder-und-rahmen)).
 
 Nach mehreren Rechnungen in Folge ohne Korrektur (Standard: 5) kannst du unter
 Einstellungen → Eingang & Vorlagen **„Automatisch, ohne Nachfrage“**
@@ -929,6 +947,152 @@ Den Kurs oder die Umsatzsteuer in EUR in den Export aufnehmen (Abschnitt 11).
 Fakturafalter rechnet nie mit einem selbst geholten Kurs.
 
 
+## Neu in 1.0.0-rc3
+
+### Rechenweg und exakte Gegenprüfung
+
+Fakturafalter übernimmt die Beträge aus der Quelle und prüft sie exakt. Eine Toleranz gibt es nicht mehr,
+auch nicht beim Vergleich mit einem Druck-PDF.
+
+- **Zeilen:** Steht der Positionsbetrag in der Quelle, wird er übernommen und gegengerechnet
+  (Menge × Preis ÷ Preiseinheit ± Zu- und Abschläge). Fehlt er, entsteht er aus diesen Teilen.
+- **Steuer je Steuersatz:** Die Warenwirtschaften rechnen verschieden. Fakturafalter erkennt den Weg:
+  Steuer auf die Summe der Zeilen (EN 16931), Summe der gerundeten Zeilensteuern oder die gelieferten
+  Zeilensteuern. Der Weg, der den gelieferten Betrag exakt trifft, gilt; das Protokoll nennt ihn.
+- **Mehrere Steuersätze, nur eine Steuersumme:** Der Weg, der die Summe exakt trifft, liefert auch die
+  Aufteilung. Treffen zwei Wege die Summe, teilen aber verschieden auf, oder trifft keiner, kommt die
+  Rechnung nach **Zu prüfen**.
+- **Summen:** Netto, Umsatzsteuer, Brutto und Zahlbetrag werden exakt verglichen. Eine Anzahlung erlaubt
+  einen Zahlbetrag unter dem Brutto.
+- **XML-Eingang:** Die Umsatzsteuer-Aufschlüsselung der Quelle gilt und wird exakt geprüft. Bis rc2 hat
+  die App sie neu gerechnet.
+- **Genauigkeit:** Preise und Mengen behalten ihre Stellen (1,549 bleibt 1,549); Nullen am Ende fallen weg,
+  mindestens zwei Stellen bleiben (12,2300 wird 12,23). XML und Sichtseite zeigen dieselben Stellen. Ein
+  Preis mit mehr als vier Nachkommastellen oder ein Betrag mit mehr als zwei kommt nach **Zu prüfen**.
+- Rechnungen, die rc2 mit einem Cent Abweichung als „ok“ erzeugt hat, gehen jetzt nach **Zu prüfen**. Das
+  ist gewollt.
+
+### Steuerbetrag und neue Felder
+
+Jede Rechnung braucht einen Steuerbetrag aus der Quelle. Es genügt eine dieser Angaben: **Summe USt**,
+**USt-Betrag je Zeile**, ein **Steuerblock je Steuersatz**, oder Brutto bzw. Zahlbetrag (die Umsatzsteuer
+ergibt sich dann aus Brutto − Netto und muss exakt passen). Fehlt alles, kommt die Rechnung mit dem Grund
+„Steuerbetrag fehlt in der Quelle“ nach **Zu prüfen**. Ausnahmen: Kleinunternehmer und Rechnungen nur mit
+0 %. Der CSV-Assistent bietet **Fertig** erst an, wenn ein Steuerbetrag zugeordnet ist, und sagt sonst
+warum. Bestehende Profile laufen weiter; ihre Rechnungen gehen bis zur Zuordnung mit klarem Grund nach
+**Zu prüfen**.
+
+Neue Felder in Standardformat, CSV- und Block-Assistent:
+
+- **Zahlbetrag** (BT-115): Betrag, den der Kunde überweisen soll, nach Abzug von Anzahlungen. Nur zum
+  Abgleich.
+- **USt-Betrag je Zeile:** Umsatzsteuer dieser Zeile in Euro. Fakturafalter übernimmt sie, addiert sie je
+  Steuersatz und prüft jede Zeile auf den Cent genau.
+- **Steuerblock je Steuersatz** (im Block-Assistenten, Gruppe „Steuer je Steuersatz“): eine Zeile je Satz mit
+  Steuersatz, USt-Betrag und optional Netto. Er steht in einem nicht wiederholenden Block und wird nicht
+  automatisch zugeordnet.
+- **Positionsbetrag:** wird jetzt übernommen und nachgerechnet, nicht mehr nur verglichen.
+
+Im **PDF-Anlernen** ist „Umsatzsteuer“ Pflicht, solange der Steuerfall normal ist (bei Reverse Charge,
+innergemeinschaftlicher Lieferung, Ausfuhr, § 19 UStG usw. nicht). Alte PDF-Vorlagen laufen weiter.
+
+### Nachkommastellen bei Preisen
+
+Auf der Seite **Stimmt das Format?** im CSV- und Block-Assistenten wählst du **Nachkommastellen bei
+Preisen**: Wie in der Quelle (Standard), 2, 3 oder 4. Die Einstellung gilt nur für Einzelpreise; Beträge,
+Steuer und Summen bleiben unverändert. Der Tooltip:
+
+> „Wie in der Quelle“ übernimmt jeden Preis so, wie er in der Datei steht. Nullen am Ende fallen weg: aus
+> 12,230000 wird 12,23. Wählen Sie eine feste Zahl, wenn Ihr System zu viele Stellen ausgibt, zum Beispiel
+> 12,2299999. Der Preis wird dann auf diese Stellen gerundet. Passen die Summen danach nicht mehr, landet die
+> Rechnung unter „Zu prüfen“. Beträge und Summen bleiben, wie sie sind.
+
+Eine feste Zahl rundet kaufmännisch und vermerkt jeden gerundeten Preis. Gibt es weder Positionsbetrag noch
+eine Summe zum Gegenrechnen, kommt die Rechnung nach **Zu prüfen**. Im Profil heißt der Schlüssel
+`zahlen.preis_stellen`.
+
+### Leere und kaputte Dateien, Prüfausfall
+
+- Eine leere (0 Byte) oder dauerhaft unlesbare Datei hält die übrigen Dateien im Eingang nur kurz auf.
+  Danach geht eine leere Datei mit Grund nach `Fehler`, eine unlesbare bekommt einen Fehlerbericht.
+- Kaputte Excel- oder Calc-Dateien gehen mit Grund nach `Fehler`.
+- Fällt die Prüfung technisch aus, kommt die Rechnung nach **Zu prüfen** (Abschnitt 6).
+
+### CSV und Excel: was neu erkannt wird
+
+- **Bruttopreis:** Heißt die Preisspalte „brutto“ oder „inkl.“, warnt der Assistent. Fakturafalter erwartet
+  Nettopreise.
+- **Doppelte Spaltennamen** werden eindeutig („Preis“, „Preis (2)“), im Assistenten und beim Lesen gleich.
+- **Datum:** `10/02/2026` gilt als mehrdeutig; das Format MM/TT/JJJJ ist wählbar, die Vorschau zeigt den
+  Monatsnamen. Datum mit Uhrzeit oder ISO-`T` wird gelesen, die Uhrzeit fällt weg.
+- **PLZ ohne führende Null** (Zahl aus Excel, vier Stellen, Land DE) wird ergänzt, mit Hinweis.
+- **Vorschläge:** schärfere Spaltennamen; unsichere Treffer sind gelb markiert.
+- **Kopfwerte je Rechnung gleich:** Weichen wiederholte Kopfwerte (auch die Währung) innerhalb einer
+  Rechnung ab, kommt sie nach **Zu prüfen**. Ein Leistungsdatum je Position wird als Positionsdatum gelesen.
+- **Beträge** mit €, EUR, $, CHF oder £, in Klammern `(1,50)` oder mit „−“ werden gelesen. Eine andere
+  Währung am Betrag als in der Rechnung führt nach **Zu prüfen**.
+- **Zeichensatz und Trennzeichen:** siehe [csv-format.md](csv-format.md#was-das-profil-sonst-zulasst)
+  (Byte-Order-Mark, UTF-16, DOS-Zeichensatz, Mac-Zeilenenden, Trennzeichen nach Häufigkeit).
+- **Titelzeilen und `sep=;`:** „Kopfzeile steht in Zeile“ gilt auch für CSV, mit Vorschlag. Eine erste Zeile
+  `sep=;` setzt das Trennzeichen.
+- **Kopfwerte nur in der ersten Zeile:** Folgezeilen ohne Rechnungsnummer gehören zur Rechnung darüber
+  (Profil `auffuellen`); bei Satzart K/P ohne Nummer in den P-Zeilen `rechnung_schluessel: fortlaufend`.
+  Beträge werden nie aufgefüllt. Der Assistent markiert übernommene Zellen.
+- **Fuß- und Summenzeilen:** reine Summen- und Seitenzeilen („Summe“, „Gesamt“, „Seite 1 von 1“) werden
+  übersprungen. Textzeilen nach der letzten Rechnungszeile: Standard **Zu prüfen**; per Profil
+  `fusszeilen: vorzeile` oder `ignorieren` (nur in der YAML-Datei).
+- **Hausnummer** als eigene Spalte (optional, auch Lieferanschrift): wird an die Straße gehängt, nie doppelt.
+  Steht schon eine andere Nummer in der Straße, kommt die Rechnung nach **Zu prüfen**. Spalten wie
+  „Straße und Hausnummer“, „Straße + Nr.“ oder „Anschrift“ werden der Straße zugeordnet; die Spalte
+  Hausnummer bleibt dann leer.
+- **Profilwahl ohne Groß- und Kleinschreibung.** „Kein passendes Profil“ nennt das nächste Profil und bis zu
+  drei fehlende Spalten.
+
+### Schriften
+
+Im Layout-Editor wählst du die Schrift für das ganze Layout und je Textfeld („wie Layout“ oder eine andere).
+Mitgeliefert sind **Liberation Sans** (Standard), **Source Sans 3** und **Noto Serif**, jeweils normal und fett
+(SIL OFL 1.1). Ein Layout ohne Schriftangabe bleibt unverändert.
+
+**Eigene Schrift hinzufügen …** in der Schriftauswahl nimmt eine TTF- oder OTF-Datei, optional eine zweite für
+Fett. Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet. Beim Hinzufügen prüft Fakturafalter:
+
+- Darf die Schrift laut Hersteller nicht eingebettet werden, wird sie abgelehnt: Eine E-Rechnung (PDF/A-3) muss
+  alle Schriften enthalten.
+- OTF mit CFF-Konturen wird automatisch in TTF umgewandelt (ohne Hinting). Aus einer variablen Schrift
+  entstehen Normal und Fett. Schriftsammlungen (`.ttc`) und Web-Schriften (`.woff`) werden abgelehnt.
+- Fehlen Zeichen, die eine Rechnung braucht (€, Umlaute, ß, Ziffern, übliche Satzzeichen), wird die Schrift
+  abgelehnt und die fehlenden Zeichen werden genannt.
+- Eine Probeseite als PDF/A-3 muss die Prüfung bestehen (wenn die Prüfwerkzeuge da sind).
+
+Seltene Zeichen, die eine eigene Schrift nicht enthält (zum Beispiel ², ×, →): Wie Fakturafalter damit
+umgeht, wird vor 1.0 noch festgelegt. Prüfe die Sichtseite, wenn deine Texte solche Zeichen enthalten.
+
+Eigene Schriften liegen im Konfigurationsordner unter `schriften/` (bei der portablen App in `daten/`) und
+lassen sich unter Einstellungen → Absender → **Eigene Schriften** verwalten (benutzt von …, Entfernen nur,
+wenn unbenutzt). Fehlt eine Schrift auf einem anderen Rechner, nimmt Fakturafalter Liberation Sans, schreibt
+eine Warnung in Rechnung und Log und zeigt im Layout-Editor einen gelben Hinweis mit **Schrift hinzufügen …**.
+
+### PDF-Anlernen: weitere Felder und Rahmen
+
+- Die vorgegebenen Felder bleiben der Start. Unter **Weiteres Feld hinzufügen …** wählst du weitere BT-Felder,
+  gruppiert nach Bezüge (Auftrag, Projekt, Vertrag, Lieferschein …), Zahlung (Zahlbetrag, Anzahlung,
+  Verwendungszweck), Lieferanschrift und Sonstiges (Bemerkung, E-Rechnungsadresse). Ein solches Feld lernt die
+  Vorlage über einen Rahmen; mit ✕ entfernst du es wieder.
+- **Rahmen auf der Seite:** Jeder Feldrahmen ist mit dem Feldnamen beschriftet. Klicken wählt ihn (die
+  Feldzeile rechts wird hervorgehoben), Ziehen verschiebt ihn, Ziehen am Rand ändert die Größe, **Entf**
+  löscht ihn, **Esc** hebt die Auswahl auf. Danach wird neu gelesen.
+- **Was ein Rahmen liest:** die Wörter im Rahmen. Bei Wertfeldern (Nummern, Datum, Beträge, Kennungen wie
+  IBAN) fällt eine mitgerahmte Beschriftung weg: aus „Ihre Bestellung: B-4500“ wird „B-4500“. Freitext wie
+  die Bemerkung oder die Zahlungsbedingung bleibt ganz.
+- **Überlappende Rahmen** sind erlaubt; jeder liest für sich. Die Feldzeile zeigt dann „Liest denselben Text
+  wie: …“, das ist ein Hinweis, kein Fehler. Ein Klick wählt den kleinsten Rahmen, ein erneuter Klick an
+  derselben Stelle den darunter.
+- **Ältere Vorlagen** laufen weiter. Ist eine gespeicherte Stelle beschädigt, stürzt nichts ab: Der Assistent
+  zeigt das Feld mit „Die gespeicherte Stelle in der Vorlage war beschädigt. Bitte neu setzen.“, im Modus
+  „Automatisch, ohne Nachfrage“ kommt die Rechnung mit diesem Hinweis nach **Zu prüfen**. Die Vorlagendatei
+  bleibt unverändert, bis du das Feld neu setzt.
+
 ## Profile von 0.9.11 und der Sprung auf 1.0
 
 Ab 1.0.0-rc1 gelten CSV-Profile im **Profilformat 2**. Eine Zuordnung aus 0.9.11
@@ -955,12 +1119,34 @@ Ab 1.0.0-rc2 gilt für **Layouts** das Layoutformat 2 (Abschnitt 5). Ein Layout
 aus älteren Versionen (bis 1.0.0-rc1) wird abgelehnt und im Editor neu eingerichtet; das
 Profilformat 2 der CSV-Profile ist davon nicht betroffen.
 
-Stand der Funktionen in 1.0: *geplant* sind Anlagen aus der CSV sowie
-Abschlags-, Teil- und Schlussrechnungen; *nicht unterstützt* sind OCR, eine
-Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`,
-`.rtf`) und das alte Excel-Format `.xls`. Tipp für Textdokumente: als PDF speichern
-und unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV
-exportieren.
+Stand der Funktionen in 1.0:
+
+- *geplant:* Anlagen aus der CSV, Abschlags-, Teil- und Schlussrechnungen,
+  Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das PDF-Anlernen nur
+  die Summen).
+- *nicht unterstützt:* OCR, eine Layout-Erkennung ohne Vorlage, Textdokumente
+  (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls`. Tipp für
+  Textdokumente: als PDF speichern und unter „Nur PDF“ anlernen, oder aus der
+  Warenwirtschaft als CSV exportieren.
+- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen (auch nicht geplant),
+  Breitformat (alle Positionen nebeneinander in einer Zeile), mehrere Absender in
+  einem Export, Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“),
+  getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen,
+  weitere XML-Formate über ZUGFeRD und XRechnung hinaus.
+
+## Wie die App entstanden ist
+
+Es gab kein Werkzeug mit diesem Umfang: grafische Oberfläche, Hotfolder oder Umwandeln von Hand, mehrere
+Eingänge (CSV, Excel, XML und PDF), lokale Prüfung der fertigen E-Rechnung und keine Rechnungsdaten, die man
+in die App abtippen muss.
+
+Der reine PDF-Eingang war zuerst nur ein Rückfall für den Autor deciderino. Er wurde ausgebaut, weil oft zu
+hören war, aus einem PDF lasse sich ZUGFeRD nicht zuverlässig erzeugen. Mit einem angelernten Layout und der
+exakten Gegenprüfung klappt es: Was nicht auf den Cent stimmt, kommt nach „Zu prüfen“. Ein CSV- oder
+XML-Export bleibt trotzdem der bessere Weg.
+
+Feedback, Fehlermeldungen und Beiträge:
+[github.com/deciderino/fakturafalter/issues](https://github.com/deciderino/fakturafalter/issues).
 
 ## Rechtliches und Lizenz
 
