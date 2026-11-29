@@ -1115,6 +1115,52 @@ def _bereich_rahmen(regel: dict, zs: list[Zeile]) -> tuple[float, float, float, 
     return x0, top, x1, bottom
 
 
+# ab rc3 (S6-Nachtrag): Rahmen um Beschriftung + Wert – bei Wertfeldern zählt nur der Wert
+NUMMER_FELDER = (
+    "BT-1", "BT-13", "kundennummer", "BT-10", "BT-11", "BT-12", "BT-14", "BT-15", "BT-16", "BT-17", "BT-18",
+    "BT-19", "BT-25", "BT-31", "BT-32", "BT-84", "BT-48", "BT-53", "BT-78",
+)
+_BESCHRIFTUNGSWORT = re.compile(
+    r"(?:ihre?|unsere?|nr|no|nummer|bestell\w*|auftrag\w*|order\w*|projekt\w*|project|vertrag\w*|contract|"
+    r"lieferschein\w*|wareneingang\w*|vergabe\w*|los\w*|objekt\w*|kostenstelle\w*|buchung\w*|referenz\w*|"
+    r"reference|kunde\w*|kunden-?\S*|kd|customer|rechnung\w*|invoice|beleg\w*|leitweg\S*|iban|bic|ust\S*|"
+    r"st\.?-?nr|steuer\S*|vat\S*|tax\S*|plz|id)"
+)
+
+
+def _ist_beschriftung(t: str) -> bool:
+    return not re.search(r"\d", t) and bool(_BESCHRIFTUNGSWORT.fullmatch(t.lower().strip(".:#-")))
+
+
+def wert_ohne_beschriftung(feld: str, ws: list[Wort]) -> list[Wort]:
+    """Wörter eines Rahmens (Lesereihenfolge) -> nur der Wert: bei Datum/Betrag/Zeitraum fallen vorn die Wörter
+    weg, vor denen kein Wert lesbar ist („Rechnungsdatum:“, „Rechnungsbetrag EUR“); bei Nummern/Kennungen die
+    Beschriftung bis zum letzten Doppelpunkt bzw. typische Beschriftungswörter („Ihre Bestellung“, „Nr.“, „IBAN“).
+    Freitext (Bemerkung, Zahlungsbedingung, Anschrift …) bleibt ganz."""
+    if len(ws) < 2:
+        return ws
+    typ = feldtyp(feld)
+    if typ in ("datum", "betrag", "zeitraum"):
+        # Datum/Betrag/Zeitraum werden streng gelesen: der Wert beginnt beim ersten Wort, ab dem er lesbar ist
+        for t in (typ, "datum") if typ == "zeitraum" else (typ,):
+            for i in range(len(ws)):
+                w = lesen_als(t, _text(ws[i:]))
+                if w is not None:  # Währung o. Ä. vor dem Wert: weg, solange der Wert gleich bleibt
+                    while i + 1 < len(ws) and lesen_als(t, _text(ws[i + 1 :])) == w:
+                        i += 1
+                    return ws[i:]
+        return ws
+    if feld not in NUMMER_FELDER:
+        return ws
+    i = 0
+    for j, w in enumerate(ws[:-1]):
+        if w.t.endswith(":") and re.search(r"[^\W\d_]", w.t):
+            i = j + 1
+    while i + 1 < len(ws) and _ist_beschriftung(ws[i].t) and any(re.search(r"\d", w.t) for w in ws[i + 1 :]):
+        i += 1
+    return ws[i:]
+
+
 def _bereich_auslesen(regel: dict, zs: list[Zeile]) -> tuple[str, list[Wort]] | None:
     """Regel „bereich“: fester Rahmen auf der Seite – oder, mit Anker, relativ zur nächsten passenden
     Beschriftung (der Rahmen wandert mit, wenn die Beschriftung im nächsten Druck höher/tiefer steht)."""
@@ -1570,6 +1616,10 @@ def vorlage_feld_lesen(
     """Feld mit seiner Regel lesen – liegt es in einem Bereich der Vorlage, nur dort (Seiten nach „Gilt auf“).
     BT-20 wird zusätzlich mit dem Zahlungsbaustein im Druck abgeglichen (``_bt20_abgleichen``)."""
     erg = _vorlage_feld_lesen(v, feld, regel, zeilen)
+    if erg and regel.get("lage") == "bereich" and not regel.get("block"):
+        ws = wert_ohne_beschriftung(feld, list(erg[1]))
+        if len(ws) < len(erg[1]):
+            erg = (_text(ws), ws)
     if feld != "BT-20":
         return erg
     kand = [erg]

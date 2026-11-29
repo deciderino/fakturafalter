@@ -211,7 +211,7 @@ def test_s62_rahmen_aus_der_vorlage_sichtbar(qapp, fenster):
     d = _assistent(qapp, fenster, "NB-26-1003")
     felder = {f for f, *_r in d.pdf.seite.feldrahmen}
     assert {"BT-22", "BT-14", "BT-115"} <= felder
-    assert d.zeilen["BT-14"].e.text() == "Ihre Bestellung: B-4534"
+    assert d.zeilen["BT-14"].e.text() == "B-4534"
     d.reject()
 
 

@@ -67,11 +67,11 @@ def test_s61_zusatzfeld_bis_ins_xml(k):
     assert s.fertig()
     r = s.rechnung()
     assert r.bemerkungen == [("Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen", "")]
-    assert r.referenzen.auftrag == "Ihre Bestellung: B-4500"
+    assert r.referenzen.auftrag == "B-4500"
     assert r.kontrolle["BT-115"] == Decimal("1075.28")  # Zahlbetrag wird exakt gegengeprüft
     x = cii.erzeugen(r).decode()
     assert "Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen" in x
-    assert "<ram:SellerOrderReferencedDocument>" in x and "Ihre Bestellung: B-4500" in x
+    assert "<ram:SellerOrderReferencedDocument>" in x and "B-4500</ram:IssuerAssignedID>" in x
 
 
 def test_s61_vorlage_lernt_und_liest_zusatzfelder(k):
@@ -84,7 +84,7 @@ def test_s61_vorlage_lernt_und_liest_zusatzfelder(k):
     # nächste Rechnung im Assistenten: Zusatzfelder sind da, mit Rahmen (wandert mit der Beschriftung)
     s2 = sitzung(k, "NB-26-1003")
     assert s2.zusatz == ["BT-14", "BT-115", "BT-22"]
-    assert s2.werte["BT-14"].wert == "Ihre Bestellung: B-4534"
+    assert s2.werte["BT-14"].wert == "B-4534"
     assert s2.werte["BT-115"].status == "erkannt" and s2.werte["BT-115"].bereich
     # ohne Assistent (Nur PDF)
     v["statistik"]["folge_treffer"] = 1
@@ -94,7 +94,7 @@ def test_s61_vorlage_lernt_und_liest_zusatzfelder(k):
     r, grund = pdferkennung.nur_pdf(pdf, pdferkennung.zeilen_aus(adapter_pdf.seiten_lesen(pdf)), [s.profil], k)
     assert r is not None, grund
     assert r.status == "ok", [str(h) for h in r.hinweise]
-    assert r.referenzen.auftrag == "Ihre Bestellung: B-4517" and r.bestellnummer == "B-4517"
+    assert r.referenzen.auftrag == "B-4517" and r.bestellnummer == "B-4517"
     assert r.bemerkungen and r.bemerkungen[0][0].startswith("Wir liefern Ihnen")
     rechnen.berechnen(r)
     assert r.kontrolle["BT-115"] == r.summen.zahlbar == Decimal("676.52")
@@ -174,7 +174,7 @@ def test_s64_beschaedigte_regel_klarer_hinweis_statt_absturz(k, art):
     assert "BT-22" in s2.zusatz and s2.werte["BT-22"].wert == ""
     assert s2.werte["BT-22"].hinweis == anlernen.REGEL_NEU_SETZEN
     assert [f for f, _t in s2.vorlage_beschaedigt] == ["BT-22"]
-    assert s2.werte["BT-14"].wert == "Ihre Bestellung: B-4534"
+    assert s2.werte["BT-14"].wert == "B-4534"
     # Nur PDF: kein Absturz, Rechnung zur Prüfung mit Hinweis auf das Feld
     pdf = IND / "eingang" / "NB-26-1002.pdf"
     r, grund = pdferkennung.nur_pdf(pdf, pdferkennung.zeilen_aus(adapter_pdf.seiten_lesen(pdf)), [s.profil], k)
@@ -203,3 +203,83 @@ def test_s64_neu_gesetzt_ersetzt_beschaedigte_regel(k):
     assert erg2.status == "ok", erg2.hinweise
     roh = yaml.safe_load(datei.read_text(encoding="utf-8"))["felder"]["BT-22"]
     assert roh["lage"] == "bereich" and pdferkennung.regel_fehler(roh) is None
+
+
+# ---------------------------------------------------------------- S6-Nachtrag: Rahmen liest bei Wertfeldern nur den Wert
+# Zeilen auf NB-26-1001 (pt), jeweils Beschriftung links und Wert rechts im selben Rahmen
+R_NR_ZEILE = (345, 131, 550, 145)  # „Rechnung Nr.: NB-26-1001“
+R_DATUM_ZEILE = (345, 145, 550, 159)  # „Rechnungsdatum: 05.10.2026“
+R_LIEFER_ZEILE = (345, 159, 550, 173)  # „Lieferdatum: 04.10.2026“
+R_BRUTTO_ZEILE = (375, 421, 550, 435)  # „Rechnungsbetrag EUR 1.075,28“
+R_ZAHLBAR = (48, 469, 220, 483)  # „Zahlbar innerhalb 30 Tagen ohne Abzug.“
+
+
+@pytest.mark.parametrize(
+    "feld, rahmen, wert",
+    [
+        ("BT-1", R_NR_ZEILE, "NB-26-1001"),
+        ("BT-2", R_DATUM_ZEILE, "05.10.2026"),
+        ("leistung", R_LIEFER_ZEILE, "04.10.2026"),
+        ("BT-112", R_BRUTTO_ZEILE, "1.075,28"),
+        ("BT-13", R_BESTELLZEILE, "B-4500"),
+        ("BT-14", R_BESTELLZEILE, "B-4500"),
+        ("BT-115", R_BRUTTO_ZEILE, "1.075,28"),
+        # Freitext behält den ganzen Text
+        ("BT-22", R_BEMERKUNG, "Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen"),
+        ("BT-20", R_ZAHLBAR, "Zahlbar innerhalb 30 Tagen ohne Abzug."),
+    ],
+)
+def test_s6n_rahmen_liest_nur_den_wert(k, feld, rahmen, wert):
+    s = sitzung(k)
+    if feld in anlernen.ZUSATZFELDER:
+        s.zusatzfeld_hinzufuegen(feld)
+    vs = s.bereich_setzen(feld, 0, *rahmen)
+    assert vs.wert == wert and vs.status == "erkannt"
+    assert " ".join(w.t for w in vs.woerter).rstrip(":") == wert  # markiert nur den Wert
+    assert vs.bereich == (0, rahmen)  # der Rahmen bleibt, wie gezogen
+
+
+@pytest.mark.parametrize(
+    "feld, text, wert",
+    [
+        ("BT-31", "USt-IdNr. DE290319664", "DE290319664"),
+        ("BT-32", "St.-Nr. 126/5743/0815", "126/5743/0815"),
+        ("BT-84", "IBAN DE34 0000 0000 0071 1008", "DE34 0000 0000 0071 1008"),
+        ("kundennummer", "Kunden-Nr.: 10 442", "10 442"),
+        ("BT-12", "Vertrag Nr. V-2026-07", "V-2026-07"),
+        ("BT-18", "Objekt: Halle Nord", "Halle Nord"),  # ohne Ziffer: nur bis zum Doppelpunkt
+        ("BT-2", "Datum 5. Oktober 2026", "5. Oktober 2026"),
+        ("leistung", "Leistungszeitraum 01.10.2026 – 31.10.2026", "01.10.2026 – 31.10.2026"),
+        ("leistung", "Oktober 2026", "Oktober 2026"),  # Monat gehört zum Wert
+        ("BT-109", "Warenwert netto 903,60", "903,60"),
+        ("BT-109", "903,60 EUR", "903,60 EUR"),  # nach dem Wert bleibt alles
+        ("BT-22", "Hinweis: bitte Lieferschein 4711 beachten", "Hinweis: bitte Lieferschein 4711 beachten"),
+        ("BT-47", "HRB 12345 Amtsgericht Wuppertal", "HRB 12345 Amtsgericht Wuppertal"),
+        ("BT-1", "NB-26-1001", "NB-26-1001"),
+    ],
+)
+def test_s6n_beschriftung_abtrennen_je_feldtyp(feld, text, wert):
+    ws = [pdferkennung.Wort(t, 10.0 * i, 10.0 * i + 8, 0.0, 0, 9.0) for i, t in enumerate(text.split())]
+    f = "BG-14" if feld == "leistung" else feld
+    assert " ".join(w.t for w in pdferkennung.wert_ohne_beschriftung(f, ws)) == wert
+
+
+def test_s6n_vorlage_liest_nur_den_wert(k):
+    """Gelernt mit Rahmen um Beschriftung + Wert: die nächste Rechnung (Assistent und Nur PDF) liest nur den Wert."""
+    s = sitzung(k)
+    s.zusatzfeld_hinzufuegen("BT-14")
+    s.bereich_setzen("BT-14", 0, *R_BESTELLZEILE)
+    s.bereich_setzen("BT-13", 0, *R_BESTELLZEILE)
+    for f in s.fehlende():
+        s.bestaetigen(f)
+    erg, v = s.speichern(k.pfad_datei)
+    assert erg.status == "ok", erg.hinweise
+    s2 = sitzung(k, "NB-26-1003")
+    assert s2.werte["BT-14"].wert == "B-4534" and s2.werte["BT-13"].wert == "B-4534"
+    v["statistik"]["folge_treffer"] = 1
+    pdferkennung.vorlage_speichern(v, s.profil)
+    s.profil["pdf_erkennung"] = {"nur_pdf": True, "nur_pdf_ab": 1}
+    pdf = IND / "eingang" / "NB-26-1002.pdf"
+    r, grund = pdferkennung.nur_pdf(pdf, pdferkennung.zeilen_aus(adapter_pdf.seiten_lesen(pdf)), [s.profil], k)
+    assert r is not None, grund
+    assert r.referenzen.auftrag == "B-4517" and r.bestellnummer == "B-4517"

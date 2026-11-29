@@ -2686,8 +2686,12 @@ class Sitzung:
             vs.hinweis = "Im Rahmen steht kein Text."
             return vs
         ws = [w for z in zeilen_ws for w in z]
-        self.setzen(feld, " ".join(_text(z) for z in zeilen_ws), None)
-        vs.woerter = ws
+        # Wertfelder: nur der Wert, ohne mitgerahmte Beschriftung (ab rc3, S6-Nachtrag)
+        kand = ["BG-14"] if feld == "leistung" else [feld]
+        wert_ws = pdferkennung.wert_ohne_beschriftung(kand[0], ws)
+        text = " ".join(_text(z) for z in zeilen_ws) if len(wert_ws) == len(ws) else _text(wert_ws)
+        self.setzen(feld, text, None)
+        vs.woerter = wert_ws
         vs.bereich = (seite, (x0, top, x1, bottom))
         if vs.hinweis.startswith(("Nicht in der PDF", "Wert in der PDF anklicken", ZUSATZ_NUR_HIER)):
             vs.hinweis = ""
