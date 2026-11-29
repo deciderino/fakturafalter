@@ -123,6 +123,8 @@ Begründung:
 ### 3.1 Grundsatz
 Das docx/txt ist **nur Sichtkomponente**. Alle steuerlich relevanten Angaben kommen aus **CSV/JSON + Absender-Stammdaten** (BMF 2025 Rn. 35). Summen und USt-Aufschlüsselung **berechnet das Tool** selbst; mitgelieferte Summen werden nur gegengeprüft (Abweichung > 0,01 € = Fehler). Warnung in der UI: Inhalt von docx und Daten wird nicht automatisch verglichen → Option „Sichtteil aus Daten erzeugen“.
 
+*Stand ab 1.0.0-rc4 (Summenregel):* Werte aus der Quelle (Netto, USt, Brutto, Anzahlung, Rundungsbetrag, Zahlbetrag) haben Vorrang und werden nie ersetzt; die App rechnet nur, was fehlt, kennzeichnet es und prüft alles exakt, ohne Toleranz (seit 1.0.0-rc3). Fehlt in einer vollständig gelesenen CSV/Excel-Datei die Umsatzsteuer, berechnet die App sie je Steuersatz nach EN 16931 (Warnung im Protokoll); bei Nur-PDF und XML bleibt es bei „Zu prüfen“. Zahlbetrag = Brutto − Anzahlung + Rundungsbetrag.
+
 ### 3.2 Herkunft der Felder
 - **Stammdaten (Einstellungen, einmalig):** Verkäufer BG-4/BG-5/BG-6, Steuer-IDs, Bank, Standard-Zahlungsziel, elektronische Adresse.
 - **Je Rechnung (JSON/CSV):** Kopf, Käufer, Leistungsdatum, Positionen, ggf. Abweichungen.
@@ -275,7 +277,7 @@ Validierung des Eingangs per JSON-Schema (mitgeliefert) → verständliche deuts
 ### 3b.4 CSV-Zuordnungsprofil (Kurzfassung, Details in `beispiele/profil-*.yaml|json`)
 
 Profil = YAML oder JSON, gleiche Struktur:
-- `datei`: `muster`, `kodierung` (`auto` ab 1.0.0-rc3: BOM immer abschneiden; UTF-16 mit und ohne BOM, strikt UTF-8, DOS/CP850 erkennen, sonst Windows-1252; im Assistenten auch UTF-16 und DOS (cp850) wählbar, ISO-8859-15 per Profil; Mac-Zeilenenden (nur CR) werden gelesen), `trennzeichen` (`auto` ab 1.0.0-rc3: Zeichen aus `; , TAB |` mit größter Häufigkeit und gleicher Spaltenzahl über die ersten 20 Zeilen, csv.Sniffer nur bei Gleichstand; eine erste Zeile `sep=;` legt es fest), `textbegrenzer`, `kopfzeile` (`false` wirkt nur im Blockaufbau), `zeilen_ueberspringen`.
+- `datei`: `muster`, `kodierung` (`auto` ab 1.0.0-rc3: BOM immer abschneiden; UTF-16 mit und ohne BOM, strikt UTF-8, DOS/CP850 erkennen (ab 1.0.0-rc4 nur bei klarem Beleg, z. B. „ß“ nach Vokal), sonst Windows-1252; im Assistenten auch UTF-16 und DOS (cp850) wählbar, ISO-8859-15 per Profil; Mac-Zeilenenden (nur CR) werden gelesen), `trennzeichen` (`auto` ab 1.0.0-rc3: Zeichen aus `; , TAB |` mit größter Häufigkeit und gleicher Spaltenzahl über die ersten 20 Zeilen, csv.Sniffer nur bei Gleichstand; eine erste Zeile `sep=;` legt es fest), `textbegrenzer`, `kopfzeile` (`false` wirkt nur im Blockaufbau), `zeilen_ueberspringen`.
 - `zahlen`: `dezimal` (`,`/`.`), `tausender`; `datum.format` (strftime, z. B. `%d.%m.%Y`, `%Y-%m-%d`, `%d%m%Y`).
 - `aufbau.art`:
   - `zeile_je_position` – Kopf in jeder Zeile wiederholt, gruppiert über `rechnung_schluessel`, Kopfwerte müssen je Gruppe gleich sein;
@@ -285,7 +287,8 @@ Profil = YAML oder JSON, gleiche Struktur:
   - *nicht unterstützt:* getrennte Kopf- und Positionsdateien (früher als `kopf_und_positionsdatei` geplant; diese Art gibt es im Code nicht).
 - `felder.kopf` / `felder.position`: Ziel = **BT-Nummer** (oder `kundennummer`, `steuer`), Quelle = `spalte` oder `fest`; `typ` (text/zahl/datum/ganzzahl), `optional`, `zweck: pruefung` (nur Kontrollwert).
 - `mappings.einheiten`: Hausbezeichnung → **UN/ECE Rec 20** (Stück→C62, Std→HUR, m→MTR, kg→KGM, l→LTR, Tag→DAY, pauschal→LS), `unbekannt: pruefen|fehler|<Code>`.
-- `mappings.steuer`: WaWi-Schlüssel → BT-151 (S, Z, E, AE, K, G, O) + BT-152 Satz, bei E/AE/K/G/O zusätzlich BT-120 Text + BT-121 VATEX-Code.
+- `mappings.steuer`: WaWi-Schlüssel → BT-151 (S, Z, E, AE, K, G, O) + BT-152 Satz, bei E/AE/K/G/O zusätzlich BT-120 Text + BT-121 VATEX-Code. Ab 1.0.0-rc4 auch `{fall: hinweis}` („0 % – laut Steuerhinweis der Rechnung“): der Text der Spalte `steuerhinweis` entscheidet je Rechnung.
+- *ab 1.0.0-rc4:* `felder.kopf` / `felder.position` nehmen auch die 28 Felder des Feldkatalogs (`feldkatalog.py`, u. a. BT-9 Fälligkeitsdatum, BT-114 Rundungsbetrag, BT-45, BT-57, BT-49-1, BT-157-1); im Assistenten Gruppe „Weitere Felder“. Feste Verkäuferzusätze (BT-28, BT-29, BT-33, BT-34-1, BT-39, BT-162) im Block `verkaeufer` des Profils oder `absender` der Konfiguration.
 - `kundenstamm`: Datei + Schlüssel; liefert BT-44 ff. (Name, Anschrift), BT-48 USt-Id, **BT-49 elektronische Adresse**, **BT-10 Leitweg-ID**, Zahlungsziel, Ausgabeformat je Kunde.
 - `sicherheit`: was bei fehlendem Pflichtfeld/unbekanntem Mapping/Summenabweichung passiert (`pruefen` = Prüfansicht, `fehler` = Fehlerordner).
 
