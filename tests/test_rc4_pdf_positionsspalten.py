@@ -207,3 +207,20 @@ def test_neue_spalten_haben_tooltip_auf_deutsch_und_englisch():
         assert code in tipp, code  # nennt das Feld des Standards
         assert tipp in texte.EN and texte.EN[tipp] != tipp and code in texte.EN[tipp], code
         assert anlernen.SPALTEN[code] in texte.EN, code
+
+
+def test_auswahllisten_im_anlernen_folgen_dem_design():
+    """rc4: Spalten- und Feldauswahl im PDF-Anlernen zeichnen ihre Liste mit dem Design (dunkel: dunkle Liste),
+    nicht als Menü in der Systempalette (im dunklen Design hell, Gruppentitel unter AA)."""
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QStyledItemDelegate
+
+    from fakturafalter.gui.anlernen import Auswahl
+    from fakturafalter.gui.app import anwendung
+
+    anwendung()
+    b = Auswahl()
+    assert type(b.itemDelegate()) is QStyledItemDelegate

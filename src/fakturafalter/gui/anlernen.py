@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QScrollArea,
     QStackedWidget,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -161,6 +162,9 @@ class Auswahl(QComboBox):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        # ab rc4: Die Liste folgt dem Design (wie im CSV-Assistenten). Ohne eigenen Delegaten zeichnet Fusion die Liste
+        # wie ein Menü in der Systempalette: im dunklen Design hell, die Gruppentitel grau auf Weiß (unter AA).
+        self.setItemDelegate(QStyledItemDelegate(self))
 
     def wheelEvent(self, e) -> None:  # noqa: N802 – Qt
         if self.hasFocus():
