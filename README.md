@@ -31,8 +31,8 @@ Fakturafalter ergänzt nur die E-Rechnung.
   KoSIT-Validator prüfen jede Rechnung lokal.
 - 🖥️ **Mit Oberfläche oder headless, portabel:** Einrichtung am Bildschirm, Betrieb auch ohne Oberfläche
   (`--headless`). Windows-ZIP und Linux-AppImage bringen Java-Laufzeit und Prüfwerkzeuge mit.
-- ⚖️ **Nur umwandeln, exakt gegenprüfen:** Beträge und Steuer kommen aus der Quelle. Fakturafalter rechnet nur
-  gegen, auf den Cent genau, und ergänzt weder Summen noch Steuer.
+- ⚖️ **Quelle hat Vorrang, exakt geprüft:** Beträge und Steuer aus der Quelle gelten. Fakturafalter rechnet nur,
+  was fehlt, kennzeichnet es und prüft alles auf den Cent genau.
 - 🔍 **Ordner „Zu prüfen“:** Stimmt etwas nicht exakt oder fehlt eine Pflichtangabe, landet die Rechnung dort,
   mit Grund. Nichts geht still raus.
 - 🎨 **Eigenes Rechnungsbild und Profile:** Layout-Editor mit Briefpapier, Logo und Schriften (auch eigenen);
@@ -44,12 +44,16 @@ Fakturafalter ergänzt nur die E-Rechnung.
 
 - **Macht:** Sie liest die Rechnungsdaten aus deiner Quelle, baut daraus die ZUGFeRD-Rechnung, prüft sie
   lokal und legt sie im Ausgang ab.
-- **Rechnet nur gegen:** Positionen, Netto, Umsatzsteuer, Brutto und Zahlbetrag kommen aus der Quelle.
-  Fakturafalter vergleicht sie auf den Cent genau mit dem, was sich daraus ergibt. Es gibt keine Toleranz.
-- **Ergänzt weder Summen noch Steuer:** Fehlt der Steuerbetrag oder geht die Gegenprüfung nicht exakt auf,
-  kommt die Rechnung nach „Zu prüfen“. Korrigiere die Quelle, dann geht die Rechnung beim nächsten Lauf durch.
-  Nur ein fehlender Zeilenbetrag entsteht aus Menge × Preis. Preise werden nur gerundet, wenn du im Profil
-  feste „Nachkommastellen bei Preisen“ wählst.
+- **Quelle hat Vorrang:** Positionen, Netto, Umsatzsteuer, Brutto, Anzahlung und Zahlbetrag aus der Quelle
+  gelten, auch eine gelieferte 0,00. Fakturafalter ersetzt keinen gelieferten Wert und vergleicht jeden auf den
+  Cent genau mit dem, was sich aus den Positionen ergibt. Es gibt keine Toleranz. Passt etwas nicht, kommt die
+  Rechnung nach „Zu prüfen“. Korrigiere die Quelle, dann geht die Rechnung beim nächsten Lauf durch.
+- **Rechnet nur, was fehlt, und sagt es:** Ein fehlender Zeilenbetrag entsteht aus Menge × Preis, fehlende
+  Summen aus den Positionen, der Zahlbetrag aus Brutto − Anzahlung + Rundung. Fehlt in einer CSV- oder
+  Excel-Datei die Umsatzsteuer ganz, rechnet Fakturafalter sie je Steuersatz nach EN 16931 und vermerkt das als
+  Warnung im Protokoll. Das gilt nur, wenn die Datei vollständig gelesen wurde; sonst und beim Nur-PDF kommt die
+  Rechnung nach „Zu prüfen“. Anzahlung und Rundungsbetrag werden nie aus einer Differenz geraten. Preise werden
+  nur gerundet, wenn du im Profil feste „Nachkommastellen bei Preisen“ wählst.
 - **Macht nicht:** Rechnungen schreiben, Rechnungsnummern vergeben, Kunden oder Artikel verwalten, Rechnungen
   versenden oder archivieren. Das bleibt bei der Warenwirtschaft und deinem Archiv.
 
@@ -86,10 +90,19 @@ Die Kernpunkte im Einzelnen:
   und eigene Dateinamen.
 
 
+**Neu in 1.0.0-rc4:** Die Summenregel: Werte aus der Quelle haben Vorrang, und jeder wird exakt geprüft. Fehlt
+in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer, rechnet Fakturafalter sie und kennzeichnet
+das. 28 weitere Felder der EN 16931 (u. a. Fälligkeitsdatum, Rundungsbetrag, Handelsname und Telefon des Kunden)
+sind im CSV-Assistenten unter „Weitere Felder“ und zum Teil im PDF-Anlernen unter „Weiteres Feld hinzufügen …“
+wählbar, alle freiwillig. Im PDF-Anlernen gibt es neue Positionsspalten (Rabatt und Zuschlag je Position,
+Bestellposition, Artikelnummer des Kunden, GTIN, Herkunftsland). Die Layout-Kontrolle im Nur-PDF schickt einen
+Druck nach „Zu prüfen“, wenn darauf etwas steht, das die Vorlage nicht liest (z. B. ein anderer Belegtitel oder
+ein Abzug). Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc4).
+
 **Neu in 1.0.0-rc3:** Fakturafalter übernimmt Beträge und Steuer aus der Quelle und prüft exakt (keine
 Toleranz mehr). Neue Quellfelder Zahlbetrag, USt-Betrag je Zeile und Steuerblock je Steuersatz; ein Steuerbetrag
-muss in der Quelle stehen. Profil-Einstellung „Nachkommastellen bei Preisen“, Hausnummer als eigene Spalte,
-drei mitgelieferte Schriften und eigene Schriften im Layout-Editor (fehlt der Schrift ein Zeichen, das gedruckt
+musste in der Quelle stehen (ab 1.0.0-rc4 rechnet die App ihn bei CSV und Excel, wenn er fehlt).
+Profil-Einstellung „Nachkommastellen bei Preisen“, Hausnummer als eigene Spalte, drei mitgelieferte Schriften und eigene Schriften im Layout-Editor (fehlt der Schrift ein Zeichen, das gedruckt
 würde, kommt die Rechnung nach „Zu prüfen“ und nennt das Zeichen), im PDF-Anlernen weitere Felder mit
 eigenen Rahmen. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc3).
 
@@ -237,8 +250,15 @@ Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. De
 
 ## Geplante Funktionen
 
-- *geplant:* Anlagen aus der CSV (eingebettete Dateien), Abschlags-, Teil- und Schlussrechnungen,
-  Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das PDF-Anlernen nur die Summen).
+- *ab 1.0.0-rc4:* Abschlags-, Teil- und Schlussrechnungen über die Spalte „Belegart“ (Code 326, 386, 875, 876
+  oder 877) und die Spalte „Anzahlung“. Aus dem Druck wird die Belegart nicht erkannt; ein anderer Titel als
+  „Rechnung“ oder „Gutschrift“ kommt im Nur-PDF nach „Zu prüfen“.
+- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das Gutschriftverfahren), Rabatt und
+  Zuschlag aus dem Summenblock des PDF, Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das
+  PDF-Anlernen nur die Summen), Zahlungsempfänger und Steuervertreter als feste Profilwerte, mehrere
+  Bankverbindungen, weitere Steuerfälle.
+- *nicht unterstützt:* eingebettete Anlagen (Dateien) aus CSV oder PDF; der Link auf eine Unterlage (BT-124)
+  geht. Zahlungskarten (BG-18), mehrere Ursprungsrechnungen, ZUGFeRD-Profile außer EN 16931.
 - *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, Textdokumente
   (`.docx`, `.doc`, `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und
   unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV exportieren.
