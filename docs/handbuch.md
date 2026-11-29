@@ -31,6 +31,7 @@ Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
 13. [Kommandozeile](#13-kommandozeile)
 14. [Häufige Probleme](#14-haufige-probleme)
+- [Neu in 1.0.0-rc5](#neu-in-100-rc5)
 - [Neu in 1.0.0-rc4](#neu-in-100-rc4)
 - [Neu in 1.0.0-rc3](#neu-in-100-rc3)
 - [Profile von 0.9.11 und der Sprung auf 1.0](#profile-von-0911-und-der-sprung-auf-10)
@@ -43,8 +44,9 @@ den Cent genau, ohne Toleranz. Fehlt in einer vollständig gelesenen CSV oder Ex
 rechnet Fakturafalter sie je Steuersatz und vermerkt das als Warnung; beim Nur-PDF bleibt es bei **Zu prüfen**.
 Geht die Prüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach **Zu prüfen**, nie
 still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf durch. Was in
-1.0.0-rc4 dazukam, steht im Abschnitt [Neu in 1.0.0-rc4](#neu-in-100-rc4), was in 1.0.0-rc3 dazukam, im
-Abschnitt [Neu in 1.0.0-rc3](#neu-in-100-rc3).
+1.0.0-rc5 dazukam, steht im Abschnitt [Neu in 1.0.0-rc5](#neu-in-100-rc5), was in 1.0.0-rc4 dazukam, im
+Abschnitt [Neu in 1.0.0-rc4](#neu-in-100-rc4), was in 1.0.0-rc3 dazukam, im Abschnitt
+[Neu in 1.0.0-rc3](#neu-in-100-rc3).
 
 ## 1. Installation
 
@@ -580,6 +582,25 @@ CSV- oder XML-Export ist zuverlässiger und der bessere Weg. Die Erkennung häng
 angelernten Layout und kann fehlgehen; die Vorlage muss zum Druck passen, und die
 Ergebnisse solltest du kontrollieren, bevor du sie verschickst.
 
+### Wann Nur PDF gut funktioniert
+
+Am besten klappt es, wenn die Rechnungstabelle im Druck sauber aufgebaut ist:
+
+- **Klare Spalten:** Jede Angabe (Menge, Einheit, Einzelpreis, Steuersatz, Betrag) steht in einer eigenen Spalte,
+  die Spalten liegen auf jeder Seite an derselben Stelle, und eine Überschrift sagt, was drinsteht.
+- **Eine Zeile je Position:** Menge, Preis und Betrag einer Position stehen in derselben Zeile. Längere
+  Beschreibungen dürfen darunter umbrechen; Zwischensummen oder Überträge mitten in der Tabelle machen das Lesen
+  schwerer.
+- **Gleichmäßige Zeilen:** Zahlen immer im selben Format (z. B. `1.234,56`), keine Zahl und kein Text in einer
+  Zelle (z. B. „10 Stk“ in der Mengenspalte).
+- **Ein Summenblock mit erkennbaren Zeilen:** Netto, Umsatzsteuer und Rechnungsbetrag jeweils in einer eigenen
+  Zeile mit Bezeichnung und Betrag; ab 1.0.0-rc5 auch die USt je Steuersatz sowie ein Abzug oder Zuschlag auf die
+  ganze Rechnung jeweils in einer eigenen Zeile (siehe [Neu in 1.0.0-rc5](#neu-in-100-rc5)).
+
+Passt der Druck nicht dazu, liest Fakturafalter nicht einfach weiter: Was nicht exakt aufgeht, kommt nach
+„Zu prüfen“. Wenn du den Druck in deiner Warenwirtschaft (ERP) anpassen kannst, lohnt sich eine einfache,
+gleichmäßige Tabelle. Noch besser ist ein CSV- oder XML-Export.
+
 ### Anlernen
 
 Unbekannte Druck-PDFs landen in einer Warteschlange. Das Hauptfenster zeigt
@@ -609,8 +630,9 @@ Typischer Ablauf:
 
 Weitere Felder (Bemerkung, Auftrags- oder Projektnummer, Zahlbetrag,
 Lieferanschrift, ab 1.0.0-rc4 auch Fälligkeitsdatum, Rundungsbetrag, Telefon
-des Kunden …) fügst du unter **Weiteres Feld hinzufügen …** hinzu und legst
-sie mit einem Rahmen fest. Rahmen lassen sich auf der Seite wählen, verschieben,
+des Kunden, ab 1.0.0-rc5 in der Gruppe **Summenblock** die USt-Zeilen je
+Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung …) fügst du unter
+**Weiteres Feld hinzufügen …** hinzu und legst sie mit einem Rahmen fest. Rahmen lassen sich auf der Seite wählen, verschieben,
 in der Größe ändern und löschen (ab 1.0.0-rc3, siehe
 [PDF-Anlernen: weitere Felder und Rahmen](#pdf-anlernen-weitere-felder-und-rahmen)).
 
@@ -948,6 +970,12 @@ Ohne Rahmen um den Titel im Anlern-Assistenten bleibt typischerweise Typ 380.
 Siehe Abschnitt 10. Die erste automatisch erzeugte Gutschrift solltest du in
 der Prüfansicht gegenprüfen.
 
+**„… nicht verteilt“ oder „vorläufig S 19 % zugeordnet“ bei einem Rabatt (Nur PDF, ab 1.0.0-rc5).**
+Ein Abzug oder Zuschlag auf die ganze Rechnung trifft Positionen mit verschiedenen Steuersätzen, und der Druck sagt
+nicht, zu welchem Satz er gehört. Fakturafalter verteilt ihn nicht anteilig. Steht der Satz in der Rabattzeile
+(z. B. „Rabatt (19 % USt)“) oder druckt die Rechnung die USt-Zeilen je Steuersatz mit Netto, markiere diese im
+Anlernen (siehe [Neu in 1.0.0-rc5](#neu-in-100-rc5)). Sonst bleibt die Rechnung in „Zu prüfen“.
+
 **Nur ein Scan, kein Text in der PDF.**
 Fakturafalter liest die Textebene der PDF. Eine reine Bilddatei ohne Text
 kann es nicht verarbeiten (OCR ist *nicht unterstützt*).
@@ -962,6 +990,70 @@ zusätzlich ab, wenn der Schalter an ist und Name oder Nummer einen Eintrag trif
 Den Kurs oder die Umsatzsteuer in EUR in den Export aufnehmen (Abschnitt 11).
 Fakturafalter rechnet nie mit einem selbst geholten Kurs.
 
+
+## Neu in 1.0.0-rc5
+
+1.0.0-rc5 enthält auch alles aus 1.0.0-rc4 (rc4 wurde nicht einzeln veröffentlicht, siehe
+[Neu in 1.0.0-rc4](#neu-in-100-rc4)).
+
+### Summenblock im PDF-Anlernen
+
+Unter **Weiteres Feld hinzufügen …** gibt es die neue Gruppe **Summenblock** mit drei Feldern. Alle sind
+freiwillig. Du ziehst jeweils einen Rahmen um die passenden Zeilen im Summenblock; ein Rahmen darf mehrere Zeilen
+umfassen. Markierst du keines davon, ändert sich nichts.
+
+- **USt-Zeilen je Steuersatz** (BG-23): z. B. „USt 19 % auf 285,00 54,15“ und „USt 7 % auf 200,00 14,00“. Je
+  Zeile liest Fakturafalter den Steuersatz und die Beträge dahinter: ein Betrag ist die Umsatzsteuer, zwei sind
+  Netto und Umsatzsteuer, drei sind Netto, Umsatzsteuer und Brutto. Jede Zeile wird exakt gegen die Positionen
+  dieses Steuersatzes geprüft. Weicht ein Betrag ab, gibt es den Satz bei keiner Position, oder lässt sich eine Zeile
+  nicht lesen (Satz doppelt, Betrag vor dem Satz, zu viele Beträge), kommt die Rechnung nach **Zu prüfen**.
+- **Abzug auf die ganze Rechnung (Rabatt)** (BG-20) und **Zuschlag auf die ganze Rechnung (z. B. Fracht)**
+  (BG-21): z. B. „abzgl. 3 % Rabatt −12,00“ oder „Fracht 8,50“. Jede Zeile mit Betrag wird ein eigener Eintrag;
+  der Text der Zeile ist der Grund, das Vorzeichen im Druck ist egal. In der XML stehen Grund, Betrag und
+  Steuersatz; Netto, Summe der Abzüge und Zuschläge, Umsatzsteuer und Brutto (BT-107 bis BT-112) passen dazu.
+  Die gedruckten Summen bleiben Kontrollwerte und werden exakt geprüft.
+
+In Schritt 4 (Positionen) zeigt die Summenzeile dann z. B. „Summe Positionen 500,00 − Abzug 15,00 + Zuschlag
+0,00 = Netto 485,00“.
+
+### Welcher Steuersatz gilt für einen Abzug oder Zuschlag?
+
+Fakturafalter verteilt einen Abzug oder Zuschlag **nie anteilig** auf mehrere Steuersätze. Der Satz gilt nur,
+wenn er eindeutig ist:
+
+1. Die Rechnung hat nur einen Steuersatz: dieser.
+2. Die Zeile nennt den Satz mit einem Steuerwort, z. B. „Fracht 8,50 zzgl. 19 % USt“ oder „Rabatt (7 % MwSt)“.
+   Ein Prozentwert ohne Steuerwort gehört zum Grund („3 % Rabatt“ ist kein Steuersatz). Hat keine Position den
+   genannten Satz, kommt die Rechnung nach **Zu prüfen**.
+3. Die markierten USt-Zeilen je Steuersatz mit Netto lösen es auf: Genau bei einem Steuersatz weicht das gedruckte
+   Netto um genau diesen Betrag von der Summe der Positionen ab. Das Protokoll nennt das als Info.
+4. Sonst kommt die Rechnung nach **Zu prüfen**: „Fakturafalter verteilt Beträge nicht anteilig: bitte den
+   Steuersatz angeben (in der Zeile oder über die USt-Zeilen je Steuersatz)“.
+
+Regel 3 gilt auch für CSV-Blöcke mit einem Steuerblock je Steuersatz.
+
+### Rabatt und Skonto
+
+Ein Abzug auf die ganze Rechnung senkt den Rechnungsbetrag. Ein gedrucktes Skonto wird gegen den Rechnungsbetrag
+**nach** dem Abzug geprüft; rechnet der Druck das Skonto vom Betrag vor dem Abzug, meldet Fakturafalter das.
+Maschinenlesbar (`#SKONTO#` in BT-20) bezieht sich das Skonto auf den ganzen Rechnungsbetrag.
+
+### Layout-Kontrolle bleibt
+
+Ein Abzug, Zuschlag oder eine Anzahlung im Druck, den die Vorlage nicht liest, schickt die Rechnung wie in rc4
+nach **Zu prüfen**. Steht auf einer Rechnung desselben Layouts plötzlich ein Rabatt, lernst du das Feld einmal nach.
+
+### Tooltips auf Englisch
+
+Ist die Sprache Englisch (Einstellungen → Allgemein → Sprache), sind jetzt auch alle Tooltips englisch,
+einschließlich der Erklärungen zu jedem Feld im CSV-Assistenten, in „Feld suchen …“ und im PDF-Anlernen. Ein
+Test sorgt dafür, dass kein Tooltip deutsch bleibt.
+
+### Was sich gegenüber rc4 ändert
+
+- Ein Rabatt oder Zuschlag im Summenblock kam in rc4 immer nach **Zu prüfen**. In rc5 geht er durch, wenn du ihn
+  im Anlernen markierst und der Steuersatz eindeutig ist.
+- Vorlagen aus rc4 bleiben gültig und lesen genau wie bisher.
 
 ## Neu in 1.0.0-rc4
 
@@ -1277,18 +1369,30 @@ Profilformat 2 der CSV-Profile ist davon nicht betroffen.
 
 Stand der Funktionen in 1.0:
 
-- *geplant:* Anlagen aus der CSV, Abschlags-, Teil- und Schlussrechnungen,
-  Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das PDF-Anlernen nur
-  die Summen).
-- *nicht unterstützt:* OCR, eine Layout-Erkennung ohne Vorlage, Textdokumente
-  (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls`. Tipp für
-  Textdokumente: als PDF speichern und unter „Nur PDF“ anlernen, oder aus der
-  Warenwirtschaft als CSV exportieren.
-- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen (auch nicht geplant),
-  Breitformat (alle Positionen nebeneinander in einer Zeile), mehrere Absender in
-  einem Export, Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“),
-  getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen,
-  weitere XML-Formate über ZUGFeRD und XRechnung hinaus.
+- *ab 1.0.0-rc4:* Abschlags-, Teil- und Schlussrechnungen über die Spalte „Belegart“
+  und die Spalte „Anzahlung“.
+- *ab 1.0.0-rc5:* USt-Zeilen je Steuersatz sowie Abzug und Zuschlag auf die ganze
+  Rechnung aus dem Summenblock des PDF.
+- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das
+  Gutschriftverfahren), Zahlungsempfänger und Steuervertreter als feste
+  Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit
+  (BT-7, BT-8) und Schema-Attribute von Kennungen (z. B. das Schema einer
+  Registernummer), mehrere Werte für ein Feld (z. B. mehrere Klassifizierungen,
+  Merkmale oder Bemerkungen), weitere Steuerfälle.
+- *nicht unterstützt:* OCR (reine Scans ohne Textebene), eine Layout-Erkennung
+  ohne Vorlage, eingebettete Anlagen (der Link auf eine Unterlage, BT-124, geht),
+  Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`) und das alte Excel-Format
+  `.xls`. Tipp für Textdokumente: als PDF speichern und unter „Nur PDF“ anlernen,
+  oder aus der Warenwirtschaft als CSV exportieren.
+- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle
+  Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export,
+  Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte Kopf- und
+  Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des
+  XML-Eingangs (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
+- *nicht unterstützt:* Zahlungskarte (BG-18), eine eigene Einheit für die
+  Basismenge des Preises (BT-150 ist immer die Mengeneinheit), mehrere
+  Ursprungsrechnungen, die ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine
+  eigene Schrift gegen eine gleichnamige austauschen, ohne die App neu zu starten.
 
 ## Wie die App entstanden ist
 
