@@ -90,6 +90,13 @@ Die Kernpunkte im Einzelnen:
   und eigene Dateinamen.
 
 
+**Neu in 1.0.0-rc5:** Im PDF-Anlernen gibt es unter „Weiteres Feld hinzufügen …“ die Gruppe „Summenblock“: die
+USt-Zeilen je Steuersatz sowie ein Abzug (Rabatt) oder Zuschlag (z. B. Fracht) auf die ganze Rechnung. Alle drei
+sind freiwillig und werden exakt geprüft. Einen Abzug bei mehreren Steuersätzen verteilt Fakturafalter nie
+anteilig: Der Satz muss eindeutig sein (nur ein Satz, in der Zeile genannt oder über die USt-Zeilen aufgelöst),
+sonst kommt die Rechnung nach „Zu prüfen“. In englischer Sprache sind jetzt alle Tooltips englisch. rc5 enthält
+auch alles aus rc4. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc5).
+
 **Neu in 1.0.0-rc4:** Die Summenregel: Werte aus der Quelle haben Vorrang, und jeder wird exakt geprüft. Fehlt
 in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer, rechnet Fakturafalter sie und kennzeichnet
 das. 28 weitere Felder der EN 16931 (u. a. Fälligkeitsdatum, Rundungsbetrag, Handelsname und Telefon des Kunden)
@@ -231,7 +238,7 @@ XRechnung (CII), wenn in den Einstellungen „XRechnung zusätzlich erzeugen“ 
 (Einstellungen → Ausgabe). Weitere Funktionen:
 - Kundenbezeichnung 1–3 als eigene Adresszeilen.
 - Artikel-, Zeichnungs- und Bestellangaben unter der Positionsbezeichnung.
-- Rabatte, Gutschriften und Lastschrift.
+- Rabatte, Gutschriften und Lastschrift; im Nur-PDF ab 1.0.0-rc5 auch Rabatt und Zuschlag aus dem Summenblock.
 - Steuer-Sonderfälle: Reverse Charge (§ 13b UStG), innergemeinschaftliche Lieferung, Ausfuhr, nicht steuerbare
   Leistungen und Kleinunternehmer (§ 19 UStG) – auch gemischt in einer Rechnung und im Modus Nur PDF anlernbar.
 - Rechnungen in Fremdwährung (z. B. USD) mit der Umsatzsteuer zusätzlich in EUR; der Kurs kommt aus deinen Daten,
@@ -245,27 +252,32 @@ anlernen, danach derselbe Ablauf über den Eingangsordner oder **Umwandeln …**
 Validierungsprüfungen wie bei CSV und XML. Bei Unsicherheit landet die Rechnung in „Zu prüfen“.
 
 CSV- oder XML-Export ist zuverlässiger und der bessere Weg. Die Erkennung aus dem Druck kann fehlgehen, die
-Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. Details im
-[Handbuch](docs/handbuch.md#nur-pdf).
+Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. Am besten funktioniert es, wenn die
+Rechnungstabelle passt: klare Spalten, eine Zeile je Position, gleichmäßige Zeilen und ein Summenblock mit
+erkennbaren Zeilen. Details im [Handbuch](docs/handbuch.md#nur-pdf).
 
 ## Geplante Funktionen
 
 - *ab 1.0.0-rc4:* Abschlags-, Teil- und Schlussrechnungen über die Spalte „Belegart“ (Code 326, 386, 875, 876
   oder 877) und die Spalte „Anzahlung“. Aus dem Druck wird die Belegart nicht erkannt; ein anderer Titel als
   „Rechnung“ oder „Gutschrift“ kommt im Nur-PDF nach „Zu prüfen“.
-- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das Gutschriftverfahren), Rabatt und
-  Zuschlag aus dem Summenblock des PDF, Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das
-  PDF-Anlernen nur die Summen), Zahlungsempfänger und Steuervertreter als feste Profilwerte, mehrere
-  Bankverbindungen, weitere Steuerfälle.
-- *nicht unterstützt:* eingebettete Anlagen (Dateien) aus CSV oder PDF; der Link auf eine Unterlage (BT-124)
-  geht. Zahlungskarten (BG-18), mehrere Ursprungsrechnungen, ZUGFeRD-Profile außer EN 16931.
-- *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, Textdokumente
-  (`.docx`, `.doc`, `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und
-  unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV exportieren.
-- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen (auch nicht geplant), Breitformat (alle Positionen
-  nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle
-  (z. B. „10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, weitere
-  XML-Formate über ZUGFeRD und XRechnung hinaus.
+- *ab 1.0.0-rc5:* USt-Zeilen je Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung aus dem Summenblock
+  des PDF.
+- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das Gutschriftverfahren), Zahlungsempfänger
+  und Steuervertreter als feste Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit (BT-7,
+  BT-8) und Schema-Attribute von Kennungen (z. B. das Schema einer Registernummer), mehrere Werte für ein Feld
+  (z. B. mehrere Klassifizierungen, Merkmale oder Bemerkungen), weitere Steuerfälle.
+- *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, eingebettete Anlagen
+  (Dateien) aus CSV oder PDF (der Link auf eine Unterlage, BT-124, geht), Textdokumente (Word `.docx`/`.doc`,
+  `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und unter „Nur PDF“
+  anlernen, oder aus der Warenwirtschaft als CSV exportieren.
+- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle Positionen nebeneinander in einer
+  Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte
+  Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des XML-Eingangs
+  (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
+- *nicht unterstützt:* Zahlungskarten (BG-18), eine eigene Einheit für die Basismenge des Preises (BT-150 ist
+  immer die Mengeneinheit), mehrere Ursprungsrechnungen, die ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine
+  eigene Schrift gegen eine gleichnamige austauschen, ohne die App neu zu starten.
 
 ## Datenschutz und Netz
 
