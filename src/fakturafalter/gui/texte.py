@@ -2044,3 +2044,36 @@ EN.update(
     }
 )
 DYNAMISCH += tuple(_feldkatalog.uebersetzungen())
+
+
+# ab 1.0.0-rc4: feste Hinweise der neuen Prüfungen
+EN.update(
+    {
+        "Schema der E-Rechnungsadresse (BT-49-1) ohne E-Rechnungsadresse (BT-49): nicht übernommen": (
+            "Scheme of the electronic address (BT-49-1) without an electronic address (BT-49): not used"
+        ),
+        "Kennung oder Registernummer des Zahlungsempfängers (BT-60/BT-61) ohne dessen Namen (BT-59): nicht "
+        "übernommen. Bitte „Zahlungsempfänger“ zuordnen": (
+            "Identifier or registration number of the payee (BT-60/BT-61) without the payee's name (BT-59): not "
+            "used. Please map “Payee”"
+        ),
+        "Kennung oder Beschreibung der Unterlage (BT-122/BT-123) ohne Link auf die Unterlage (BT-124): nicht "
+        "übernommen. Bitte den Link zuordnen": (
+            "Identifier or description of the supporting document (BT-122/BT-123) without a link to the document "
+            "(BT-124): not used. Please map the link"
+        ),
+        "Betreff-Code der Bemerkung (BT-21) ohne Bemerkung (BT-22): nicht übernommen": (
+            "Subject code of the note (BT-21) without a note (BT-22): not used"
+        ),
+        "Belegart 386 (Anzahlungsrechnung) gehört nicht zu den Codes der XRechnung (BR-DE-17: 326, 380, 381, 384, "
+        "389, 875, 876, 877). Der Prüfer meldet eine Warnung; Empfänger können die Rechnung ablehnen.": (
+            "Document type 386 (prepayment invoice) is not one of the XRechnung codes (BR-DE-17: 326, 380, 381, 384, "
+            "389, 875, 876, 877). The validator reports a warning; recipients may reject the invoice."
+        ),
+        "Steuerbetrag fehlt in der Quelle. Beim Lesen eines PDF ohne CSV kann Fakturafalter nicht unterscheiden, ob "
+        "die Steuer fehlt oder nicht gelesen wurde – bitte den Rahmen für die Umsatzsteuer prüfen": (
+            "VAT amount missing in the source. When reading a PDF without a CSV, Fakturafalter cannot tell whether the "
+            "VAT is missing or was not read – please check the frame for the VAT amount"
+        ),
+    }
+)

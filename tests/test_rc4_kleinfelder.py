@@ -121,3 +121,22 @@ def test_unbekanntes_herkunftsland_geht_nach_zu_pruefen(konfig):
     r = _bauen(konfig, pos={"BT-159": "Atlantis"})
     assert r.positionen[0].ursprungsland == ""
     assert r.status == "pruefen" and any("Herkunftsland" in h.text and "Atlantis" in h.text for h in r.hinweise)
+
+
+def test_feste_rc4_hinweise_haben_englischen_text():
+    """Die festen (nicht zusammengesetzten) Hinweise aus rc4 sind übersetzt; die Texte werden aus dem Quelltext gelesen."""
+    import re
+    from pathlib import Path
+
+    from fakturafalter.gui import texte
+
+    src = Path(aufbau.__file__).parent
+    roh = "\n".join((src / f).read_text(encoding="utf-8") for f in ("aufbau.py", "pipeline.py", "rechnen.py"))
+    fest = [eval("(" + m.group(1) + ")") for m in re.finditer(  # noqa: S307 – nur Literale aus dem eigenen Quelltext
+        r'(?:hinweis|melden)\(\s*"\w+",\s*((?:"(?:[^"\\]|\\.)*"\s*)+)[,)]', roh)]
+    marken = ("(BT-49-1) ohne", "(BT-60/BT-61) ohne", "(BT-122/BT-123) ohne", "(BT-21) ohne", "Belegart 386 (",
+              "Beim Lesen eines PDF ohne CSV kann")
+    neu = [t for t in fest if any(m in t for m in marken)]
+    assert len(neu) == len(marken), neu
+    for t in neu:
+        assert texte.EN.get(t, t) != t, t
