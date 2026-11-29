@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Fakturafalter-Mitwirkende
-"""Versionsangabe (ab 1.0.0-rc3, angehoben auf 1.0.0-rc4): Quelltext, pyproject und Testdaten-Anleitung stimmen überein."""
+"""Versionsangabe (ab 1.0.0-rc3, angehoben auf 1.0.0-rc5): Quelltext, pyproject und Testdaten-Anleitung stimmen überein."""
 
 import tomllib
 from pathlib import Path
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version_ueberall_gleich():
-    assert __version__ == "1.0.0-rc4"
+    assert __version__ == "1.0.0-rc5"
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["version"] == __version__
     anleitung = (ROOT / "packaging" / "testdaten" / "ANLEITUNG.txt").read_text(encoding="utf-8")
