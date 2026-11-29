@@ -1,6 +1,6 @@
 # CSV-Exportspezifikation für Fakturafalter
 
-**Spezifikation 1.9** · Stand 29.11.2026 (Europe/Berlin) · Grundlage App **1.0.0-rc4**
+**Spezifikation 1.10** · Stand 29.11.2026 (Europe/Berlin) · Grundlage App **1.0.0-rc5**
 
 Diese Beschreibung richtet sich an Systemadmins und Entwickler einer
 **Warenwirtschaft (ERP)**. Sie legt fest, wie ein Rechnungs-CSV aussehen soll,
@@ -25,7 +25,8 @@ Versionsgeschichte (§ 10) drehen muss:
 | **verfügbar ab 0.9.9** | Eingebautes Standardprofil und strukturiertes Skonto in BT-20 (`#SKONTO#`). |
 | **verfügbar ab 1.0.0-rc2** | BT-Nummern als Spaltennamen, Excel (`.xlsx`) und LibreOffice Calc (`.ods`) über ein Profil. |
 | **ab 1.0.0-rc4** | Summenregel (Quelle hat Vorrang, fehlende Umsatzsteuer wird berechnet, § 6), weitere Felder über den Assistenten (§ 4.9), Belegarten 389, 875, 876, 877. |
-| **geplant, später** | Beschlossen, aber noch nicht in der aktuellen Lieferung. |
+| **ab 1.0.0-rc5** | Keine Änderung am CSV-Format. Ein fester Belegrabatt oder -zuschlag ohne Steuersatz bei mehreren Sätzen wird über einen Steuerblock je Steuersatz aufgelöst, wenn das eindeutig ist (§ 4.7). |
+| **geplant, später** | Beschlossen, aber noch nicht in der aktuellen Lieferung (nach 1.0). |
 | **nicht unterstützt** | Wird nicht umgesetzt, siehe § 8 (früher: nicht vorgesehen). |
 
 Absenderdaten (Verkäufer, Steuernummer bzw. USt-IdNr., IBAN) stehen nicht in der
@@ -305,6 +306,14 @@ Mahnhinweis als normalen Satz ohne `#` in `Bemerkung` (BT-22) schreiben.
 Statt eigener Spalten kann eine Positionszeile mit `Zeilenart` `Rabatt` oder
 `Zuschlag` als Nachlass bzw. Zuschlag auf Belegebene gelesen werden.
 
+*Ab 1.0.0-rc5:* Hat die Rechnung mehrere Steuersätze und trägt ein fester
+Belegrabatt oder -zuschlag keinen Steuersatz, verteilt Fakturafalter den Betrag
+nicht anteilig. Liefert die Datei einen Steuerblock je Steuersatz mit Netto
+(Block-Eingang) und weicht genau ein Satz um genau diesen Betrag von der Summe
+seiner Positionen ab, gilt dieser Satz (Info im Protokoll). Sonst geht die
+Rechnung nach Zu prüfen. Ein Belegrabatt in Prozent gilt wie bisher für jeden
+Steuersatz.
+
 ### 4.8 Referenzen und Sonstiges
 
 | Spaltenname | BT | Pflicht | Wenn fehlt |
@@ -322,7 +331,7 @@ Statt eigener Spalten kann eine Positionszeile mit `Zeilenart` `Rabatt` oder
 | Kurs | — | bed. bei Fremdwährung | „1 EUR = x Rechnungswährung“; ohne Kurs und ohne `USt EUR` bei USt ≠ 0: Zu prüfen |
 | Kursdatum | — | opt. | steht im Hinweistext, kein eigenes BT |
 | USt EUR | BT-111 | bed. bei Fremdwährung | sonst aus USt ÷ Kurs gerechnet |
-| Link auf Unterlage | BT-124 | opt. | URI, keine eingebettete Datei (*geplant, später:* eingebettete Anlagen über BT-125, siehe § 8) |
+| Link auf Unterlage | BT-124 | opt. | URI, keine eingebettete Datei (eingebettete Anlagen über BT-125 sind *nicht unterstützt*, siehe § 8) |
 | Zeilenart | — | opt. | `Position`, `Rabatt`, `Zuschlag` (und Synonyme wie Nachlass, Fracht) | Position |
 | Bezugsrechnung | BT-25 | bed. bei Gutschrift/Korrektur (381/384) | Zu prüfen, wenn sie fehlt |
 | Bezugsdatum | BT-26 | opt. | leer. CII gibt nur **eine** Bezugsrechnung aus. |
@@ -446,8 +455,9 @@ KoSIT-Warnung BR-DE-17.
 (Teilschluss) und 877 (Schluss). „Gutschrift“ bleibt 381. Für eine XRechnung mit
 386 nennt das Protokoll die KoSIT-Warnung BR-DE-17.
 
-*geplant, später:* ein dokumentiertes Muster für Schlussrechnungen mit
-Anzahlung (BT-113 und Bezug BT-25).
+Eine Schlussrechnung mit Anzahlung geht über die Spalten `Belegart`, `Anzahlung`
+(BT-113) und `Bezugsrechnung` (BT-25). Mehrere Ursprungsrechnungen sind *nicht
+unterstützt*.
 
 ### 5.4 Zahlungsart (BT-81, UNTDID 4461)
 
@@ -582,47 +592,60 @@ Kopfzeile). Zielordner `Fehler`.
 Strukturiertes Skonto (§ 4.6) und das eingebaute Standardprofil sind
 *verfügbar ab 0.9.9*.
 
-### 8.1 Geplant, später
+### 8.1 Geplant, später (nach 1.0)
 
-- **Abschlags-, Teilschluss- und Schlussrechnung:** ein Muster für den Bezug
-  auf Anzahlungen (BT-113, BT-25). Die Codes 875, 876 und 877 gehen ab
-  1.0.0-rc4 (§ 5.3); das Wort `Schlussrechnung` ergibt weiterhin 380.
-- **Eingebettete Anlagen** (BG-24, BT-125) über diese CSV-Schnittstelle. Heute
-  nur die URI in `Link auf Unterlage` (BT-124); Einbetten ist über den
-  XML-Import möglich.
+- **Fester Belegtyp je Profil** (z. B. 389 für das Gutschriftverfahren), ohne
+  Spalte `Belegart`.
+- **Zahlungsempfänger und Steuervertreter** (BG-10, BG-11) als feste
+  Profilwerte. Heute geht der Zahlungsempfänger über die Spalte (§ 4.6), der
+  Steuervertreter nur über den XML-Import.
+- **Mehrere Bankverbindungen** je Rechnung.
+- **Datum und Code der Steuerfälligkeit** (BT-7, BT-8) sowie **Schema-Attribute
+  von Kennungen** (z. B. das Schema einer Registernummer, BT-30-1, BT-47-1).
+- **Mehrere Werte für ein Feld**, z. B. mehrere Klassifizierungen, mehr als ein
+  Merkmalspaar oder mehrere Bemerkungen.
+- **Weitere Steuerfälle** als Auswahl (z. B. E, Z, L, M); heute über das
+  Profil-Mapping.
 
 ### 8.2 Nicht unterstützt
 
 - **Verkäufer außerhalb Deutschlands** (BT-40 ≠ DE).
-- **Textdokumente** (`.docx`, `.doc`, `.odt`, `.rtf`) und das
+- **Textdokumente** (Word `.docx`/`.doc`, `.odt`, `.rtf`) und das
   alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und unter
   „Nur PDF“ anlernen, oder aus der Warenwirtschaft (ERP) als CSV exportieren
   (bzw. `.xls` als `.xlsx` speichern).
+- **OCR** (reine Scans ohne Textebene) und **eingebettete Anlagen** (BG-24,
+  BT-125) über diese CSV-Schnittstelle. Der Link auf eine Unterlage
+  (`Link auf Unterlage`, BT-124) geht; eine vorhandene Anlage aus einer
+  ZUGFeRD-XML bleibt beim XML-Import erhalten.
 - **Positionsgruppen bzw. Zwischensummen** im EN-16931-Profil (nur ZUGFeRD
   EXTENDED). Zwischenzeilen auf der Sichtseite über Kommentarzeilen (§ 3).
+- **ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL.**
 - **Eigenes Lieferscheindatum:** EN 16931 hat im Kernprofil kein solches Feld.
   `Lieferscheinnummer` (BT-16) und Leistungsdatum (BT-72) verwenden.
 - **Strukturierte Verzugsangabe `#VERZUG#`** in BT-20 (in XRechnung 3.0.2
   unzulässig, siehe § 4.6).
-- **BT-7 / BT-8** (Datum bzw. Code der Steuerfälligkeit) – nicht im Modell.
 - **Mehrere Ursprungsrechnungen** (BG-3) – CII gibt nur die erste aus.
 - **Elektronische Adresse:** ohne Angabe gilt Schema `EM` (E-Mail). *Ab
   1.0.0-rc4* lässt sich das Schema des Käufers (BT-49-1) über „Weitere Felder“
   zuordnen, das des Verkäufers (BT-34-1) steht in der YAML-Datei.
-- **Steuervertreter (BG-11)** nicht über diese CSV-Schnittstelle (wohl über
-  XML-Import).
 - **Zahlungskarte** (BG-18). Handelsname, Kennung, Adresszeile 3 und Region des
   *Verkäufers* stehen ab 1.0.0-rc4 in der YAML-Datei (Block `absender` oder
   `verkaeufer`), nicht in der CSV. Die entsprechenden Käuferfelder und der
   Rundungsbetrag gehen über „Weitere Felder“ (§ 4.9).
-- Andere XML-Formate der Warenwirtschaft (DATEV, Lexware usw.) werden nicht
-  als Eingang gelesen – nur CII/UBL (ZUGFeRD/XRechnung) oder eben CSV in diesem
-  Format.
-- **Bruttopreise** in Nettopreise umrechnen (auch nicht geplant; der Assistent
-  warnt bei „brutto“ oder „inkl.“ im Spaltennamen), **Breitformat** (Positionen
-  nebeneinander in einer Zeile), **mehrere Absender** in einem Export,
-  **Stücklisten**, **Zahl und Text in einer Zelle** („10 Stk“), **getrennte
-  Kopf- und Positionsdateien**, **Rechnungsnummer aus dem Dateinamen**.
+- **Eigene Einheit für die Basismenge des Preises** (BT-150): Sie ist immer die
+  Einheit der Menge (BT-130). Die Preiseinheit selbst (BT-149, z. B. „pro 100“)
+  geht.
+- **Weiterentwicklung des XML-Eingangs:** Andere XML-Formate der Warenwirtschaft
+  (DATEV, Lexware usw.) werden nicht als Eingang gelesen – nur CII/UBL
+  (ZUGFeRD/XRechnung) oder eben CSV in diesem Format.
+- **Bruttopreise** in Nettopreise umrechnen (der Assistent warnt bei „brutto“
+  oder „inkl.“ im Spaltennamen), **Breitformat** (Positionen nebeneinander in
+  einer Zeile), **mehrere Absender** in einem Export, **Stücklisten**, **Zahl und
+  Text in einer Zelle** („10 Stk“), **getrennte Kopf- und Positionsdateien**,
+  **Rechnungsnummer aus dem Dateinamen**.
+- **Eine eigene Schrift gegen eine gleichnamige austauschen**, ohne die App neu
+  zu starten (Layout-Editor).
 
 ---
 
@@ -718,3 +741,4 @@ Spezifikation erhöhen und die Änderung in der Liste unten eintragen.
 | 1.7 | 27.11.2026 | App 1.0.0-rc2. Spaltennamen dürfen BT-Nummern sein (`BT-13` …), *verfügbar ab 1.0.0-rc2*. Excel (`.xlsx`) und LibreOffice Calc (`.ods`) über ein Profil (Blatt und Kopfzeile im Assistenten), *verfügbar ab 1.0.0-rc2*. Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und `.xls`: *nicht unterstützt* (mit Tipp). Der Export-Standard bleibt CSV, eine Zeile je Position.
 | 1.8 | 29.11.2026 | App 1.0.0-rc3. Beträge und Steuer kommen aus der Quelle und werden exakt gegengeprüft (keine Toleranz, § 6); ein Steuerbetrag ist Pflicht. Neue optionale Spalten `Zahlbetrag`, `USt-Betrag`, `Hausnummer`, `Liefer-Hausnummer`. Kodierung, Zeilenende und Trennzeichen werden besser erkannt (§ 2). Der Export-Standard bleibt CSV, eine Zeile je Position. |
 | 1.9 | 29.11.2026 | App 1.0.0-rc4. Summenregel (§ 6): Werte der Quelle haben Vorrang und werden exakt geprüft; fehlt die Umsatzsteuer ganz, berechnet die App sie je Steuersatz und vermerkt das (nur bei vollständig gelesener Datei). Zahlbetrag = Brutto − Anzahlung + Rundungsbetrag, negative Anzahlung Zu prüfen, Kopfwerte aus jeder Zeile, Zeilen mit Menge und Preis bleiben Positionen. 28 weitere Felder über den Assistenten (§ 4.9), u. a. BT-9 und BT-114. Belegarten 389, 875, 876, 877 (§ 5.3). DOS-Kodierung nur bei klarem Beleg (§ 2). Der Export-Standard bleibt CSV, eine Zeile je Position. |
+| 1.10 | 29.11.2026 | App 1.0.0-rc5. Keine Änderung am CSV-Format. Fester Belegrabatt/-zuschlag ohne Steuersatz bei mehreren Sätzen: Auflösung über den Steuerblock je Satz, sonst Zu prüfen, nie anteilig (§ 4.7). Statusmarker nach dem Plan für 1.0 (§ 8): geplant nach 1.0 u. a. fester Belegtyp je Profil, Zahlungsempfänger und Steuervertreter, mehrere Bankverbindungen, BT-7/BT-8 und Schema-Attribute, mehrere Werte, weitere Steuerfälle; eingebettete Anlagen und ein Schlussrechnungs-Muster nicht mehr geplant. |

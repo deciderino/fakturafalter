@@ -307,6 +307,10 @@ Der CSV-Assistent schlägt diese Felder nur vor, wenn der Spaltenname genau pass
   Der Betrag ist Menge × Preis bzw. der Positionsbetrag. Das Vorzeichen spielt keine Rolle. Die Steuer kommt
   aus der Steuerspalte der Zeile. Bei `aufbau.art: satzart` geht das Gleiche über eigene Satzarten:
   `aufbau: {rabatt: R, zuschlag: Z}`.
+- **Fester Betrag ohne Steuersatz bei mehreren Sätzen** (ab 1.0.0-rc5): Fakturafalter verteilt ihn nicht
+  anteilig. Liefert ein Block-Eingang einen Steuerblock je Steuersatz mit Netto und weicht genau ein Satz um
+  genau diesen Betrag von der Summe seiner Positionen ab, gilt dieser Satz (Info im Protokoll); sonst kommt die
+  Rechnung nach „Zu prüfen“. Ein Rabatt in Prozent gilt wie bisher für jeden Steuersatz.
 - **Gutschrift.** Ist `belegart` = Gutschrift, dürfen Mengen oder Preise negativ sein. Fakturafalter übernimmt
   sie als positive Beträge, denn bei Belegart 381 steckt das Vorzeichen in der Belegart.
   Negative Preise auf normalen Rechnungen werden als negative Menge übernommen (BR-27).
@@ -416,9 +420,9 @@ Beispiel: `beispiele/industrie/absender-normteile.csv` (erfunden).
 ## Status
 
 - *unterstützt:* eine Zeile je Position, Blöcke mit eigener Kopfzeile, Satzart-Spalte, Festbreite, Skonto in zwei Stufen (maschinenlesbar in BT-20), Excel `.xlsx` und LibreOffice `.ods` (ab 1.0.0-rc2), BT-Nummern als Spaltennamen (ab 1.0.0-rc2).
-- *ab 1.0.0-rc4:* Belegarten 389 (Gutschriftverfahren), 875, 876 und 877 in der Spalte „Belegart“; weitere Felder (Gruppe „Weitere Felder“).
-- *geplant, nach 1.0:* ein Muster für Schlussrechnungen mit Bezug auf Anzahlungen.
-- *nicht unterstützt:* eingebettete Anlagen aus der CSV (der Link auf eine Unterlage, BT-124, geht), Zahlungskarte (BG-18).
-- *nicht unterstützt:* Bruttopreise umrechnen (auch nicht geplant), Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, weitere XML-Formate.
-- *nicht unterstützt:* OCR, Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
-
+- *ab 1.0.0-rc4:* Belegarten 389 (Gutschriftverfahren), 875, 876 und 877 in der Spalte „Belegart“; weitere Felder (Gruppe „Weitere Felder“). Eine Schlussrechnung mit Anzahlung geht über `Belegart`, `Anzahlung` und `Bezugsrechnung`.
+- *ab 1.0.0-rc5:* keine Änderung am CSV-Format; ein fester Belegrabatt ohne Steuersatz bei mehreren Sätzen wird über den Steuerblock aufgelöst, wenn das eindeutig ist (siehe oben).
+- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389), Zahlungsempfänger und Steuervertreter als feste Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit (BT-7, BT-8) und Schema-Attribute von Kennungen, mehrere Werte für ein Feld (z. B. mehrere Bemerkungen), weitere Steuerfälle.
+- *nicht unterstützt:* OCR und eingebettete Anlagen aus der CSV (der Link auf eine Unterlage, BT-124, geht), Zahlungskarte (BG-18), eigene Einheit für die Basismenge des Preises (BT-150), mehrere Ursprungsrechnungen, ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine gleichnamige eigene Schrift ohne Neustart austauschen.
+- *nicht unterstützt:* Bruttopreise umrechnen, Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des XML-Eingangs (weitere XML-Formate).
+- *nicht unterstützt:* Layout-Erkennung ohne Vorlage, Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
