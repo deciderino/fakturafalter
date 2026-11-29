@@ -275,13 +275,14 @@ Validierung des Eingangs per JSON-Schema (mitgeliefert) → verständliche deuts
 ### 3b.4 CSV-Zuordnungsprofil (Kurzfassung, Details in `beispiele/profil-*.yaml|json`)
 
 Profil = YAML oder JSON, gleiche Struktur:
-- `datei`: `muster`, `kodierung` (`auto`: strikt UTF-8 versuchen [BOM → utf-8-sig] → sonst Windows-1252; CP850/ISO-8859-15 wählbar), `trennzeichen` (`auto` = csv.Sniffer über `; , TAB |`), `textbegrenzer`, `kopfzeile`, `zeilen_ueberspringen`.
+- `datei`: `muster`, `kodierung` (`auto` ab 1.0.0-rc3: BOM immer abschneiden; UTF-16 mit und ohne BOM, strikt UTF-8, DOS/CP850 erkennen, sonst Windows-1252; im Assistenten auch UTF-16 und DOS (cp850) wählbar, ISO-8859-15 per Profil; Mac-Zeilenenden (nur CR) werden gelesen), `trennzeichen` (`auto` ab 1.0.0-rc3: Zeichen aus `; , TAB |` mit größter Häufigkeit und gleicher Spaltenzahl über die ersten 20 Zeilen, csv.Sniffer nur bei Gleichstand; eine erste Zeile `sep=;` legt es fest), `textbegrenzer`, `kopfzeile` (`false` wirkt nur im Blockaufbau), `zeilen_ueberspringen`.
 - `zahlen`: `dezimal` (`,`/`.`), `tausender`; `datum.format` (strftime, z. B. `%d.%m.%Y`, `%Y-%m-%d`, `%d%m%Y`).
 - `aufbau.art`:
   - `zeile_je_position` – Kopf in jeder Zeile wiederholt, gruppiert über `rechnung_schluessel`, Kopfwerte müssen je Gruppe gleich sein;
   - `satzart` – Spalte mit K/P (oder 1/2 …);
-  - `kopf_und_positionsdatei` – zwei Dateien (Kopf `*_kopf.csv`, Positionen `*_pos.csv`) mit gemeinsamer Belegnummer, Wartezeit auf Partner wie 3.5;
-  - `feste_breite` – Satzart-Stelle + `von`/`bis` je Feld, `implizite_nachkommastellen`.
+  - `bloecke` – eine Datei = eine Rechnung, Blöcke mit eigener Kopfzeile (siehe csv-format.md);
+  - `feste_breite` – Satzart-Stelle + `von`/`bis` je Feld, `implizite_nachkommastellen`; nur mit einem von Hand geschriebenen Profil, nicht im Assistenten.
+  - *nicht unterstützt:* getrennte Kopf- und Positionsdateien (früher als `kopf_und_positionsdatei` geplant; diese Art gibt es im Code nicht).
 - `felder.kopf` / `felder.position`: Ziel = **BT-Nummer** (oder `kundennummer`, `steuer`), Quelle = `spalte` oder `fest`; `typ` (text/zahl/datum/ganzzahl), `optional`, `zweck: pruefung` (nur Kontrollwert).
 - `mappings.einheiten`: Hausbezeichnung → **UN/ECE Rec 20** (Stück→C62, Std→HUR, m→MTR, kg→KGM, l→LTR, Tag→DAY, pauschal→LS), `unbekannt: pruefen|fehler|<Code>`.
 - `mappings.steuer`: WaWi-Schlüssel → BT-151 (S, Z, E, AE, K, G, O) + BT-152 Satz, bei E/AE/K/G/O zusätzlich BT-120 Text + BT-121 VATEX-Code.

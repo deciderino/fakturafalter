@@ -17,7 +17,7 @@ zahlen:  {dezimal: ",", tausender: "."}
 datum:   {format: "%d.%m.%Y"}
 
 aufbau:
-  art: satzart               # zeile_je_position | satzart | kopf_und_positionsdatei | feste_breite
+  art: satzart               # zeile_je_position | satzart | bloecke | feste_breite
   satzart_spalte: Satzart
   kopf: K
   position: P
