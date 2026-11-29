@@ -2681,7 +2681,7 @@ class Sitzung:
         self.setzen(feld, " ".join(_text(z) for z in zeilen_ws), None)
         vs.woerter = ws
         vs.bereich = (seite, (x0, top, x1, bottom))
-        if vs.hinweis.startswith(("Nicht in der PDF", "Wert in der PDF anklicken")):
+        if vs.hinweis.startswith(("Nicht in der PDF", "Wert in der PDF anklicken", ZUSATZ_NUR_HIER)):
             vs.hinweis = ""
         return vs
 
@@ -2893,6 +2893,16 @@ def rahmen_an(
         if x0 <= x <= x1 and top <= y <= bottom
     ]
     return [f for *_k, f in sorted(t)]
+
+
+def naechster_rahmen(treffer: list[str], gewaehlt: str | None, gleiche_stelle: bool) -> str | None:
+    """Klick auf Feldrahmen: der kleinste/oberste; erneuter Klick an derselben Stelle wählt den nächsten darunter
+    (reihum). Ab rc3, S6."""
+    if not treffer:
+        return None
+    if gleiche_stelle and gewaehlt in treffer:
+        return treffer[(treffer.index(gewaehlt) + 1) % len(treffer)]
+    return treffer[0]
 
 
 def _spalte_fuer(text: str) -> str | None:

@@ -193,6 +193,8 @@ class PdfSeite(QWidget):
         self.gewaehlt: str | None = None
         self._rz: dict | None = None  # Maus auf einem Feldrahmen gedrückt (Start, Treffer, Griff, Ziehen?)
         self._rz_neu: tuple[str, tuple] | None = None  # Lage während des Ziehens
+        self.etiketten: dict[str, QRectF] = {}
+        self._letzter_klick = None  # Stelle des letzten Rahmenklicks (erneuter Klick dort: nächster darunter)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # Entf löscht den gewählten Rahmen
         self.setMouseTracking(True)
 
@@ -256,7 +258,7 @@ class PdfSeite(QWidget):
         if leer and not self._zug:
             self.einpassen_gewuenscht.emit()
         else:
-            self.mousePressEvent(e)
+            self.mousePressEvent(e)  # auf einem Rahmen zählt der Doppelklick als zweiter Klick (reihum)
 
     def groesse_setzen(self) -> None:
         b, h = self.pt()
@@ -472,8 +474,12 @@ class PdfSeite(QWidget):
             if t:
                 self.wort_geklickt.emit(t[0], t[1])
                 return
+        pos, letzter = e.position(), self._letzter_klick
+        self._letzter_klick = pos
         if rz["treffer"]:
-            self._rahmen_waehlen(rz["treffer"][0])
+            d = pos - letzter if letzter is not None else None
+            gleich = d is not None and abs(d.x()) + abs(d.y()) <= 4
+            self._rahmen_waehlen(anlernen.naechster_rahmen(rz["treffer"], self.gewaehlt, gleich))
 
     _GRIFF_ZEIGER = {
         "l": Qt.CursorShape.SizeHorCursor,
@@ -493,7 +499,10 @@ class PdfSeite(QWidget):
         if tr:
             et = next(et for f, et, *_r in self.feldrahmen if f == tr[0])
             tip = _("{name}: Klicken wählt, Ziehen verschiebt, am Rand ziehen ändert die Größe, Entf löscht.")
-            self.setToolTip(tip.format(name=et))
+            tip = tip.format(name=et)
+            if len(tr) > 1:
+                tip += " " + _("Rahmen liegen übereinander: nochmal klicken wählt den darunter.")
+            self.setToolTip(tip)
         else:
             self.setToolTip("")
         if g:
@@ -517,7 +526,7 @@ class PdfSeite(QWidget):
         for feld, _et, _s, r, _z in reihe:
             x0, top, x1, bottom = neu.get(feld, r)
             rects[feld] = QRectF(x0 * z, top * z, (x1 - x0) * z, (bottom - top) * z)
-        belegt += list(rects.values())
+        self.etiketten = {}  # Feld -> Etikett-Rechteck (px), für Tests und Treffer
         for feld, et, _s, _r, zust in reihe:
             r = rects[feld]
             gew = feld == self.gewaehlt
@@ -537,9 +546,12 @@ class PdfSeite(QWidget):
                             continue
                         p.drawRect(QRectF(gx - 3, gy - 3, 6, 6))
             p.setFont(klein)
-            tag = self._etikett_platz(r, p.fontMetrics().horizontalAdvance(et) + 8, belegt, woerter)
+            tag = self._etikett_platz(
+                r, p.fontMetrics().horizontalAdvance(et) + 8, belegt, woerter, self.width()
+            )
             if tag is not None:
                 belegt.append(tag)
+                self.etiketten[feld] = tag
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(q)
                 p.drawRoundedRect(tag, 3, 3)
@@ -760,7 +772,7 @@ class PdfSeite(QWidget):
             if et:
                 p.setFont(klein_et)
                 tag = self._etikett_platz(
-                    r, p.fontMetrics().horizontalAdvance(et) + 8, belegt, woerter
+                    r, p.fontMetrics().horizontalAdvance(et) + 8, belegt, woerter, self.width()
                 )
                 p.setFont(f)
                 if tag is None:  # kein Platz: Etikett weglassen, die Farbe zeigt den Zustand
@@ -858,7 +870,7 @@ class PdfSeite(QWidget):
 
     @staticmethod
     def _etikett_platz(
-        r: QRectF, bt: float, belegt: list[QRectF], woerter: list[QRectF]
+        r: QRectF, bt: float, belegt: list[QRectF], woerter: list[QRectF], breite: float | None = None
     ) -> QRectF | None:
         """Platz für ein Etikett am Rahmen: zuerst auf dem Rahmenrand (halb drüber), dann knapp außen – jeweils
         nur, wo es weder Text noch andere Rahmen/Etiketten verdeckt. Auf dem Rand reicht es, wenn kein Text
@@ -873,15 +885,25 @@ class PdfSeite(QWidget):
             QRectF(r.left(), r.bottom() + 1, bt, h),
             QRectF(r.left() - bt - 2, r.top(), bt, h),
             QRectF(r.right() + 2, r.top(), bt, h),
+            QRectF(r.left() - bt - 2, r.bottom() - h, bt, h),
+            QRectF(r.right() + 2, r.bottom() - h, bt, h),
+            # eng beschriebene Stellen: eine Zeile weiter weg, rechts- oder linksbündig
+            QRectF(r.right() - bt, r.bottom() + h + 2, bt, h),
+            QRectF(r.right() - bt, r.top() - 2 * h - 2, bt, h),
+            QRectF(r.left(), r.bottom() + h + 2, bt, h),
+            QRectF(r.left(), r.top() - 2 * h - 2, bt, h),
         ]
-        for k in kand:
-            if k.top() < 0 or k.left() < 0:
-                continue
-            if any(k.intersects(w) for w in woerter):
-                continue
-            if any(k.intersects(x) for x in belegt if x != r):
-                continue
-            return k
+        # zweiter Durchgang (dicht beschriebene Zeilen, überlappende Rahmen): Wortkanten bis 2 px dürfen es streifen
+        for rand in (0.0, 2.0):
+            ws = [w.adjusted(rand, rand, -rand, -rand) for w in woerter] if rand else woerter
+            for k in kand:
+                if k.top() < 0 or k.left() < 0 or (breite is not None and k.right() > breite):
+                    continue
+                if any(k.intersects(w) for w in ws):
+                    continue
+                if any(k.intersects(x) for x in belegt if x != r):
+                    continue
+                return k
         return None
 
     def _spaltenrahmen_malen(self, p: QPainter, f: QFont, top: float, bot: float) -> None:
@@ -1729,6 +1751,7 @@ class AnlernAssistent(QDialog):
         v.setContentsMargins(12, 4, 20, 12)
         v.setSpacing(6)
         self.zeilen: dict[str, Feldzeile] = {}
+        self._gleich: set[str] = set()  # Felder mit Hinweis „liest denselben Text“
         for feld, (name, _t, pflicht) in anlernen.FELDER.items():
             self.zeilen[feld] = Feldzeile(
                 self.c,
@@ -1919,6 +1942,13 @@ class AnlernAssistent(QDialog):
             ztxt = _(zusatz)
             if ztxt and ztxt not in hilfe:
                 hilfe = f"{hilfe} {ztxt}".strip() if hilfe else ztxt
+        gleich = [g for g in self.s.gleicher_text(f) if g in anlernen.FELD_ALLE]
+        if gleich:  # überlappende Rahmen sind erlaubt – nur ein Hinweis
+            ztxt = _("Liest denselben Text wie: {name}.").format(name=", ".join(_feldname(g) for g in gleich))
+            hilfe = f"{hilfe} {ztxt}".strip() if hilfe else ztxt
+            self._gleich.add(f)
+        else:
+            self._gleich.discard(f)
         if not hilfe and zust == "warten":
             hilfe = (
                 _("Wartet auf deinen Rahmen in der PDF.")
@@ -2049,6 +2079,15 @@ class AnlernAssistent(QDialog):
         self._fuss()
 
     # -- Feldrahmen auf der Seite (ab rc3, S6) --------------------------------------------------------
+    def _gleiche_anzeigen(self, f: str) -> None:
+        """Nach einer Rahmenänderung: Hinweis „liest denselben Text“ bei den anderen Feldern auffrischen."""
+        for g in list(self.zeilen):
+            if g == f:
+                continue
+            vs = self.s.werte.get(g)
+            if g in self._gleich or (vs is not None and vs.bereich):
+                self._feld_anzeigen(g)
+
     def _feldrahmen_gewaehlt(self, f: str) -> None:
         """Rahmen in der PDF gewählt: die Feldzeile rechts hervorheben und zeigen."""
         alt = getattr(self, "_rahmen_feld", None)
@@ -2063,6 +2102,7 @@ class AnlernAssistent(QDialog):
         """Rahmen verschoben oder in der Größe geändert: neu lesen."""
         vs = self.s.bereich_setzen(f, self.pdf.seite.seite, x0, top, x1, bottom)
         self._feld_anzeigen(f)
+        self._gleiche_anzeigen(f)
         self._markieren()
         self._fuss()
         if vs.bereich and tuple(vs.bereich[1]) != (x0, top, x1, bottom):
@@ -2072,6 +2112,7 @@ class AnlernAssistent(QDialog):
         self._feldrahmen_gewaehlt("")
         self.s.rahmen_entfernen(f)
         self._feld_anzeigen(f)
+        self._gleiche_anzeigen(f)
         self._markieren()
         self._fuss()
         self.toast("ok", _("Rahmen gelöscht: {name}").format(name=_feldname(f)), "")
@@ -2119,6 +2160,7 @@ class AnlernAssistent(QDialog):
             vs = self.s.bereich_setzen(f, self.pdf.seite.seite, x0, top, x1, bottom)
             self._ziel_setzen(None)
             self._feld_anzeigen(f)
+            self._gleiche_anzeigen(f)
             self._markieren()
             self._fuss()
             if vs.bereich:

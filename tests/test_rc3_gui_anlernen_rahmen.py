@@ -213,3 +213,89 @@ def test_s62_rahmen_aus_der_vorlage_sichtbar(qapp, fenster):
     assert {"BT-22", "BT-14", "BT-115"} <= felder
     assert d.zeilen["BT-14"].e.text() == "Ihre Bestellung: B-4534"
     d.reject()
+
+
+# ---------------------------------------------------------------- S6.3 überlappende Rahmen
+def _zwei_ueberlappende(qapp, fenster):
+    """Auftragszeile (BT-14) und darin der kleinere Rahmen um die Nummer (BT-12, fiktiv): beide lesen „B-4500“."""
+    d = _assistent(qapp, fenster)
+    for f, r in (("BT-14", R_BESTELLZEILE), ("BT-12", R_BESTELLNR)):
+        _waehlen(d, f)
+        d.pdf.seite.rahmen_gezogen.emit(*r)
+        qapp.processEvents()
+    d.pdf.seite.repaint()
+    return d
+
+
+def test_s63_naechster_rahmen():
+    assert anlernen.naechster_rahmen([], None, False) is None
+    assert anlernen.naechster_rahmen(["a", "b"], None, True) == "a"
+    assert anlernen.naechster_rahmen(["a", "b"], "a", True) == "b"
+    assert anlernen.naechster_rahmen(["a", "b"], "b", True) == "a"  # reihum
+    assert anlernen.naechster_rahmen(["a", "b"], "b", False) == "a"  # andere Stelle: wieder der kleinste
+    assert anlernen.naechster_rahmen(["a", "b"], "c", True) == "a"
+
+
+def test_s63_ueberlappend_klick_reihum(qapp, fenster):
+    d = _zwei_ueberlappende(qapp, fenster)
+    s, seite = d.s, d.pdf.seite
+    # beide lesen denselben Text, unabhängig voneinander
+    assert "B-4500" in s.werte["BT-14"].wert and s.werte["BT-12"].wert == "B-4500"
+    assert seite.rahmen_treffer(_px(seite, 530, 178)) == ["BT-12", "BT-14"]
+    _klick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-12"  # kleinster zuerst
+    _klick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-14"  # gleiche Stelle: der darunter
+    _klick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-12"  # reihum
+    _klick(seite, 400, 177)
+    assert seite.gewaehlt == "BT-14"  # nur dieser liegt dort
+    _klick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-12"  # neue Stelle: wieder der kleinste
+    # Doppelklick zählt als zweiter Klick und passt die Seite nicht ein
+    eingepasst = []
+    seite.einpassen_gewuenscht.connect(lambda: eingepasst.append(1))
+    _doppelklick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-12" and not eingepasst  # Klick: BT-14, Doppelklick: wieder BT-12
+    # Ziehen am gewählten (unteren) Rahmen bewegt diesen, nicht den kleineren obenauf
+    _klick(seite, 530, 178)
+    assert seite.gewaehlt == "BT-14"
+    alt12 = s.werte["BT-12"].bereich
+    _zug(seite, (530, 177), (530, 179))
+    _zug(seite, (450, 177), (446, 177))
+    assert s.werte["BT-12"].bereich == alt12 and s.werte["BT-14"].bereich[1][0] == R_BESTELLZEILE[0] - 4
+    d.reject()
+
+
+@pytest.mark.parametrize("sprache", ["de", "en"])
+def test_s63_hinweis_gleicher_text_und_etiketten(qapp, fenster, sprache):
+    texte.sprache_setzen(sprache)
+    try:
+        d = _zwei_ueberlappende(qapp, fenster)
+        seite = d.pdf.seite
+        h14, h12 = d.zeilen["BT-14"].l_hilfe, d.zeilen["BT-12"].l_hilfe
+        name = texte._(anlernen.FELD_ALLE["BT-12"][0])
+        vor = "Liest denselben Text wie: " if sprache == "de" else "Reads the same text as: "
+        assert vor + name in h14.text() and h14.objectName() == "hinweis"  # Hinweis, kein Fehler
+        assert h14.text().startswith(vor)  # Rahmen ist da: kein „gilt nur für diese Rechnung“ mehr
+        assert vor + texte._(anlernen.FELD_ALLE["BT-14"][0]) in h12.text()
+        # Etiketten beider Rahmen sichtbar und ohne Überlappung
+        e = seite.etiketten
+        assert {"BT-12", "BT-14"} <= set(e) and not e["BT-12"].intersects(e["BT-14"])
+        assert all(0 <= t.left() and t.right() <= seite.width() for t in e.values())  # ganz auf der Seite
+        # Tipp nennt das Weiterklicken nur, wo Rahmen übereinander liegen
+        seite._rahmen_zeiger(_px(seite, 530, 178).toPointF())
+        assert ("nochmal klicken" if sprache == "de" else "click again") in seite.toolTip()
+        seite._rahmen_zeiger(_px(seite, 400, 177).toPointF())
+        assert seite.toolTip() and ("nochmal" not in seite.toolTip() and "again" not in seite.toolTip())
+        # kleiner Rahmen gelöscht: Hinweis beim anderen verschwindet
+        _klick(seite, 530, 178)
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        QTest.keyClick(seite, Qt.Key.Key_Delete)
+        qapp.processEvents()
+        assert vor not in h14.text()
+        d.reject()
+    finally:
+        texte.sprache_setzen("de")

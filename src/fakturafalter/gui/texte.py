@@ -1912,6 +1912,10 @@ EN.update(
             "{name}: click to select, drag to move, drag the edge to resize, Del deletes."
         ),
         "Rahmen gelöscht: {name}": "Frame deleted: {name}",
+        "Rahmen liegen übereinander: nochmal klicken wählt den darunter.": (
+            "Frames overlap: click again to select the one below."
+        ),
+        "Liest denselben Text wie: {name}.": "Reads the same text as: {name}.",
     }
 )
 DYNAMISCH += (
