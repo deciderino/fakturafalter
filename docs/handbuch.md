@@ -31,16 +31,20 @@ Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
 13. [Kommandozeile](#13-kommandozeile)
 14. [Häufige Probleme](#14-haufige-probleme)
+- [Neu in 1.0.0-rc4](#neu-in-100-rc4)
 - [Neu in 1.0.0-rc3](#neu-in-100-rc3)
 - [Profile von 0.9.11 und der Sprung auf 1.0](#profile-von-0911-und-der-sprung-auf-10)
 - [Wie die App entstanden ist](#wie-die-app-entstanden-ist)
 - [Rechtliches und Lizenz](#rechtliches-und-lizenz)
 
-**Grundsatz.** Fakturafalter wandelt nur um. Positionen, Netto, Umsatzsteuer, Brutto und Zahlbetrag kommen
-aus der Quelle. Die App rechnet nur gegen, auf den Cent genau, ohne Toleranz. Sie ergänzt weder Summen noch
-Steuer. Geht die Gegenprüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach
-**Zu prüfen**, nie still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf
-durch. Was in 1.0.0-rc3 dazukam, steht im Abschnitt [Neu in 1.0.0-rc3](#neu-in-100-rc3).
+**Grundsatz.** Die Quelle hat Vorrang. Positionen, Netto, Umsatzsteuer, Brutto, Anzahlung und Zahlbetrag aus
+der Quelle gelten und werden nie ersetzt. Die App rechnet nur, was fehlt, kennzeichnet es und prüft alles auf
+den Cent genau, ohne Toleranz. Fehlt in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer,
+rechnet Fakturafalter sie je Steuersatz und vermerkt das als Warnung; beim Nur-PDF bleibt es bei **Zu prüfen**.
+Geht die Prüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach **Zu prüfen**, nie
+still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf durch. Was in
+1.0.0-rc4 dazukam, steht im Abschnitt [Neu in 1.0.0-rc4](#neu-in-100-rc4), was in 1.0.0-rc3 dazukam, im
+Abschnitt [Neu in 1.0.0-rc3](#neu-in-100-rc3).
 
 ## 1. Installation
 
@@ -96,9 +100,10 @@ Trägt deine CSV die neun Pflichtnamen des [Standardformats](csv-standard.md)
 `Bezeichnung`, `Menge`, `Einheit`, `Einzelpreis`, `Steuersatz`), brauchst du
 keinen Assistenten: das **eingebaute Standardprofil** (ab 0.9.9, ab 1.0 mit
 Kundenname statt Kundennummer als Pflicht) greift mit letzter Priorität,
-sobald kein eigenes aktives Profil passt. Ab 1.0.0-rc3 braucht jede Rechnung
-außerdem einen Steuerbetrag aus der Quelle, zum Beispiel `Summe USt` oder
-`USt-Betrag` je Zeile (siehe [Neu in 1.0.0-rc3](#steuerbetrag-und-neue-felder)). Unter Einstellungen → Eingang &
+sobald kein eigenes aktives Profil passt. Liefert die Quelle einen Steuerbetrag,
+zum Beispiel `Summe USt` oder `USt-Betrag` je Zeile, wird er übernommen und exakt
+geprüft. Fehlt er, rechnet Fakturafalter ab 1.0.0-rc4 die Umsatzsteuer und vermerkt
+das (siehe [Summenregel](#summenregel-quelle-hat-vorrang)). Unter Einstellungen → Eingang &
 Vorlagen → **CSV-Vorlage speichern…** kannst du eine Minimal- oder Vollvorlage
 (UTF-8 mit BOM, Semikolon) ablegen; der Absender steht in den Einstellungen,
 der Kundenname in der CSV.
@@ -596,12 +601,15 @@ Typischer Ablauf:
 3. **Rechnungsdaten:** Grün heißt erkannt. Jedes Feld mit „Passt“ bestätigen.
    Fehlt etwas, das Feld anklicken und den Wert im PDF anklicken oder eintippen.
 4. **Positionen:** Tabelle und Spalten prüfen. Die Summe der Positionen muss
-   zum Netto passen.
+   zum Netto passen. Ab 1.0.0-rc4 gibt es weitere freiwillige Spalten wie Rabatt,
+   Zuschlag, Bestellposition, GTIN und Herkunftsland (siehe
+   [Neue Positionsspalten](#pdf-anlernen-neue-positionsspalten)).
 5. **Speichern & nächste PDF.** Ab der zweiten Rechnung desselben Layouts ist
    fast alles erkannt.
 
 Weitere Felder (Bemerkung, Auftrags- oder Projektnummer, Zahlbetrag,
-Lieferanschrift …) fügst du unter **Weiteres Feld hinzufügen …** hinzu und legst
+Lieferanschrift, ab 1.0.0-rc4 auch Fälligkeitsdatum, Rundungsbetrag, Telefon
+des Kunden …) fügst du unter **Weiteres Feld hinzufügen …** hinzu und legst
 sie mit einem Rahmen fest. Rahmen lassen sich auf der Seite wählen, verschieben,
 in der Größe ändern und löschen (ab 1.0.0-rc3, siehe
 [PDF-Anlernen: weitere Felder und Rahmen](#pdf-anlernen-weitere-felder-und-rahmen)).
@@ -666,6 +674,10 @@ die Datei an – mit einem Hinweis, ohne Popup.
 
 Per **CSV oder XML** erzeugst du Gutschriften mit Belegart 381 und einer
 Spalte bzw. einem Feld für BT-25 (siehe [csv-format.md](csv-format.md)).
+
+Rechnest du im **Gutschriftverfahren** ab (der Kunde stellt die Abrechnung aus,
+Typ 389), trägst du in der Spalte „Belegart“ `389` oder „Gutschriftverfahren“
+ein (ab 1.0.0-rc4). Das Wort „Gutschrift“ allein bleibt 381.
 
 ### Im Nur-PDF-Modus anlernen
 
@@ -951,6 +963,135 @@ Den Kurs oder die Umsatzsteuer in EUR in den Export aufnehmen (Abschnitt 11).
 Fakturafalter rechnet nie mit einem selbst geholten Kurs.
 
 
+## Neu in 1.0.0-rc4
+
+### Summenregel: Quelle hat Vorrang
+
+Fakturafalter übernimmt jeden Betrag, den die Quelle liefert, und prüft ihn exakt. Die App rechnet nur, was
+fehlt, kennzeichnet es und prüft auch das Gerechnete gegen alles, was geliefert wurde.
+
+- **Geliefert gilt.** Netto, Umsatzsteuer, Brutto, Anzahlung, Rundungsbetrag und Zahlbetrag aus der Quelle
+  werden nie ersetzt. Eine gelieferte 0,00 zählt als Wert. Widersprechen sich zwei Angaben oder passen sie nicht
+  auf den Cent zu den Positionen, kommt die Rechnung nach **Zu prüfen**.
+- **Fehlende Umsatzsteuer.** Steht in einer CSV- oder Excel-Datei kein Steuerbetrag (weder Summe USt noch
+  USt-Betrag je Zeile, Steuerblock, Brutto oder Zahlbetrag), rechnet Fakturafalter die Umsatzsteuer je
+  Steuersatz nach EN 16931 (Summe der Zeilen × Satz, kaufmännisch gerundet). Im Protokoll steht die Warnung
+  „Umsatzsteuer von Fakturafalter berechnet (keine Steuer in der Quelle)“ mit den Beträgen je Satz.
+- **Nur bei vollständiger Einlesung.** Hat Fakturafalter beim Lesen eine Zeile mit Zahlen übersprungen oder war
+  eine Zuordnung unsicher, rechnet die App keine Steuer. Die Rechnung kommt mit dem Grund nach **Zu prüfen**.
+- **Nur PDF und XML bleiben streng.** Fehlt im Druck oder in der XML die Umsatzsteuer, kommt die Rechnung nach
+  **Zu prüfen**. Ein im Druck gelesener Wert wird nie durch einen gerechneten ersetzt.
+- **Zahlbetrag** = Brutto − Anzahlung + Rundungsbetrag (BT-114). Anzahlung und Rundungsbetrag übernimmt
+  Fakturafalter nur aus der Quelle, nie aus einer Differenz. Eine negative Anzahlung kommt nach **Zu prüfen**.
+- **Kopfwerte aus jeder Zeile.** Steht eine Anzahlung oder eine Summe nicht in der ersten Zeile einer Rechnung,
+  sondern weiter unten, zählt der erste belegte Wert (Info „aus Zeile n“). Derselbe Wert in jeder Zeile zählt
+  einmal; zwei verschiedene Werte führen nach **Zu prüfen**.
+- **Steuerblock und Zeilensteuer gemischt.** Liefert die Quelle einen Steuerblock je Satz und nur für einen Teil
+  der Zeilen einen USt-Betrag, entscheidet der Steuerblock; die gelieferten Zeilen werden exakt geprüft.
+
+Der CSV- und der Block-Assistent verlangen den Steuerbetrag deshalb nicht mehr. Ist keiner zugeordnet, zeigt der
+Assistent einen Hinweis, und du kannst die Einrichtung trotzdem abschließen. Im **PDF-Anlernen** bleibt „Umsatzsteuer“ Pflicht, solange
+der Steuerfall normal ist.
+
+### Weitere Felder
+
+28 weitere Felder der EN 16931 lassen sich zuordnen, alle freiwillig. Im CSV- und Block-Assistenten stehen sie in
+der Gruppe **Weitere Felder** am Ende der Feldliste. Die Gruppe ist eingeklappt; ein Klick auf die Überschrift
+klappt sie auf, „Feld suchen …“ findet die Felder auch eingeklappt. Jedes Feld hat einen Tooltip mit Beispiel.
+
+Darunter sind:
+
+- **Fälligkeitsdatum** (BT-9): festes Datum, bis zu dem gezahlt werden soll. Es hat Vorrang vor dem
+  Zahlungsziel in Tagen.
+- **Rundungsbetrag** (BT-114): geht in den Zahlbetrag ein (siehe oben).
+- **Zahlungsbedingungen (Text)** (BT-20): ersetzt den Standardtext aus dem Profil.
+- **Kunde:** Handelsname, Adresszeile 3, Bundesland, Ansprechpartner, Telefon, E-Mail des Ansprechpartners,
+  Schema der E-Rechnungsadresse.
+- **Lieferanschrift:** Kennung des Lieferorts, Adresszusatz, Adresszeile 3, Bundesland.
+- **Codes und Schemas:** Betreff-Code der Bemerkung, Schema der Objektkennung, Grund-Codes für Rabatt und
+  Zuschlag (Rechnung und Position), Schema der GTIN, Schema und Version der Klassifizierung.
+- **Sonstiges:** Kennung und Registernummer des Zahlungsempfängers, Zahlungsart als Text, Kennung und
+  Beschreibung einer Unterlage (zum Link BT-124).
+
+Klingt eine Spalte nach einem Feld, ist aber keinem zugeordnet, nennt der Assistent sie: „Die Spalte „…“ klingt
+nach „…“, ist aber keinem Feld zugeordnet und wird nicht verwendet.“ Das ist ein Hinweis, kein Fehler.
+
+Im **PDF-Anlernen** stehen elf dieser Felder unter **Weiteres Feld hinzufügen …**: Fälligkeitsdatum,
+Rundungsbetrag, Handelsname, Bundesland, Telefon und E-Mail des Kunden, Kennung, Adresszusatz, Adresszeile 3
+und Bundesland der Lieferanschrift sowie die Zahlungsart als Text. Wie bisher legst du sie mit einem Rahmen fest.
+
+### Verkäuferangaben in der YAML-Datei
+
+Handelsname (BT-28), Verkäufer-Kennung (BT-29), weitere rechtliche Angaben (BT-33), Schema der elektronischen
+Adresse (BT-34-1), Region (BT-39) und Adresszeile 3 (BT-162) trägst du direkt in die YAML-Datei ein: im Block
+`absender` der Konfiguration oder im Block `verkaeufer` eines Profils. Ein Fenster dafür gibt es nicht.
+
+```yaml
+verkaeufer:
+  handelsname: Muster-Werkstatt
+  kennung: LIEF-4711
+  rechtliche_angaben: Muster GmbH, Sitz Musterstadt, Amtsgericht Musterstadt HRB 12345
+  anschrift:
+    region: Bayern
+    zeile3: Gebäude C
+```
+
+### PDF-Anlernen: neue Positionsspalten
+
+In der Positionstabelle kannst du jetzt auch diese Spalten zuordnen, alle freiwillig: **Rabatt Betrag**,
+**Rabatt in %**, **Rabattgrund**, **Zuschlag Betrag**, **Zuschlag in %**, **Zuschlaggrund**, **Bestellposition**
+(BT-132), **Artikelnummer des Kunden** (BT-156), **GTIN / EAN** (BT-157) und **Herkunftsland** (BT-159). Die
+Spaltenauswahl erklärt jede Spalte im Tooltip. Spaltenüberschriften wie „Rabatt %“, „Ihre Art.-Nr.“, „Bestellpos.“,
+„EAN“ oder „Herkunft“ schlägt die App vor.
+
+- Eine GTIN, die in Blöcken gedruckt ist („4 012345 678901“), wird ohne Leerzeichen übernommen.
+- Das Herkunftsland darf als Name gedruckt sein („Deutschland“ wird DE). Ist es kein Land, kommt die Rechnung mit
+  dem Hinweis „Herkunftsland … (BT-159) ist kein Ländercode“ nach **Zu prüfen**.
+- **Ein Rabatt, den die Vorlage nicht liest, geht nicht verloren.** Steht im Druck eine Rabattspalte, die beim
+  Anlernen nicht zugeordnet wurde, passen die Zeilen nicht zum Netto, und die Rechnung kommt nach **Zu prüfen**.
+
+### Layout-Kontrolle im Nur-PDF
+
+Beim Anlernen merkt sich die Vorlage, was im Druck steht. Beim Lesen prüft Fakturafalter, ob ein Druck etwas trägt,
+das die Vorlage nicht kennt, und schickt ihn dann nach **Zu prüfen**:
+
+- einen anderen Belegtitel (Korrektur, Storno, Gutschrift, Abschlags-, Teil- oder Schlussrechnung, Proforma).
+  Die Belegart wird nicht geraten; Typ 384 setzt die App nie aus dem Druck.
+- Abzüge ohne Rahmen, zum Beispiel „Anzahlung“, „bereits gezahlt“, „Zuschlag“ oder „Rundung“.
+- gedruckte Beträge, die nicht zur Rechnung passen.
+
+Dafür gibt es keine Einstellung. An einer bekannten Vorlage ändert sich nichts, solange der Druck gleich bleibt.
+
+### Belegarten und Steuerhinweis
+
+- **Belegart:** neben 380, 381, 384, 386 und 326 jetzt auch **389** (Gutschriftverfahren, auch
+  „Gutschriftverfahren“ oder „Selbstfakturierung“) und die Baurechnungen **875** (Abschlag), **876**
+  (Teilschluss) und **877** (Schluss). „Gutschrift“ bleibt 381 (siehe [Abschnitt 10](#10-gutschrift)). Für eine
+  XRechnung mit 386 meldet KoSIT eine Warnung (BR-DE-17); Fakturafalter nennt sie im Protokoll.
+- **„0 % – laut Steuerhinweis der Rechnung“:** Steht in der Steuerspalte nur „0 %“ und der Grund in einer
+  Spalte „Steuerhinweis“, wählst du im CSV-Assistenten diesen Eintrag. Je Rechnung entscheidet dann der Text
+  (z. B. Reverse Charge oder innergemeinschaftliche Lieferung).
+- **GTIN-Schema 0160** wird nur geschrieben, wenn die Kennung wie eine GTIN aussieht (8, 12, 13 oder 14 Ziffern).
+
+### CSV und Excel: was sich beim Einlesen ändert
+
+- **Summen- und Übertragszeilen:** Eine Zeile mit Menge und Einzelpreis bleibt eine Position, auch wenn sie
+  „Summe“, „Gesamt“ oder „Übertrag“ heißt. Ist die Einheit leer, kommt die Rechnung nach **Zu prüfen**. Eine echte
+  Summenzeile mit Zahlen wird gegen die Positionen geprüft.
+- **Spaltenvorschläge:** „Rechnungsbetrag netto“ wird nie als Brutto vorgeschlagen; „Fälligkeitsdatum“ und
+  „zahlbar bis“ werden erkannt; Spaltennamen wie „BT-49-1“ werden als Attribut gelesen.
+- **Zeichensatz:** Den DOS-Zeichensatz nimmt Fakturafalter nur noch bei klaren Hinweisen. War die Erkennung
+  unsicher, sagt es der Assistent.
+
+### Was sich gegenüber rc3 ändert
+
+- Eine CSV oder Excel-Datei ohne Steuerbetrag kam in rc3 nach **Zu prüfen**. In rc4 geht sie mit gerechneter
+  Steuer und Warnung durch, wenn die Datei vollständig gelesen wurde.
+- Eine Zeile wie `Gesamt:;10;;15,00` wurde in rc3 als Summenzeile übersprungen. In rc4 bleibt sie eine Position
+  und die Rechnung kommt nach **Zu prüfen**.
+- Ein im Druck gelesener Wert, der nicht zu den Positionen passt, wurde früher teils ersetzt. In rc4 bleibt er,
+  und die Rechnung kommt nach **Zu prüfen**.
+
 ## Neu in 1.0.0-rc3
 
 ### Rechenweg und exakte Gegenprüfung
@@ -977,6 +1118,10 @@ auch nicht beim Vergleich mit einem Druck-PDF.
   ist gewollt.
 
 ### Steuerbetrag und neue Felder
+
+*Ab 1.0.0-rc4 geändert:* Fehlt der Steuerbetrag in einer vollständig gelesenen CSV oder Excel-Datei, rechnet
+Fakturafalter ihn und vermerkt das (siehe [Summenregel](#summenregel-quelle-hat-vorrang)). Der folgende Absatz
+beschreibt den Stand von rc3.
 
 Jede Rechnung braucht einen Steuerbetrag aus der Quelle. Es genügt eine dieser Angaben: **Summe USt**,
 **USt-Betrag je Zeile**, ein **Steuerblock je Steuersatz**, oder Brutto bzw. Zahlbetrag (die Umsatzsteuer
