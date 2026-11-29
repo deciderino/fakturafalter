@@ -173,7 +173,9 @@ Lokal, ohne CI, nur fiktive Daten.
 ## Prüfsummen (SHA256)
 
 ```
-SUMMEN
+154ba9f0de068e30aa5b3bb7ce0f724e57bf0db131e1e0dccb715689c996bd67  Fakturafalter-1.0.0-rc5-x86_64.AppImage
+3804e725ca188d7cbde85009aa874ace90ca1f647da18ff17dece991f9d080d1  Fakturafalter-1.0.0-rc5-Windows-x86_64.zip
+94ca91b156824457ec531ac8a83ce6c216a16c3dd691f68a735a9f58c35c2852  Fakturafalter-1.0.0-rc5-Testdaten.zip
 ```
 
 ## Credits
