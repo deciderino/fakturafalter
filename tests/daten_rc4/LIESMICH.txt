@@ -1,0 +1,3 @@
+Minimierte, fiktive Fälle aus dem Review zu 1.0.0-rc3 (CSV 9011-9013, PDF Summe/Anzahlung/Korrektur).
+Alle Namen, Anschriften, USt-IdNr., IBAN und Adressen sind erfunden (Muster GmbH, Normteile Brückner GmbH, .invalid/.example).
+Nur Eingaben und die Profile/Vorlage dazu; die erzeugten ZUGFeRD-Ausgaben des Reviews liegen nicht im Repo.

@@ -1,0 +1,196 @@
+# Angelernte PDF-Vorlage (automatisch erzeugt). Lesbar und änderbar; gelöscht wird sie
+# beim nächsten Paar PDF + CSV neu angelernt. Koordinaten in pt, Seite 0 = erste, -1 = letzte.
+profil: normteile
+kennung: 089160c3
+erkennung:
+  texte:
+  - 'Rechnung Nr.:'
+  - 'Rechnungsdatum:'
+  - Rechnungsbetrag EUR
+  - Pos Art.-Nr. Bezeichnung Menge ME Preis € PE Betrag €
+  kennungen:
+  - DE290319664
+  - DE34000000000071100842
+  - 126/5743/0815
+statistik:
+  rechnungen: 7
+  folge_treffer: 6
+  verlauf:
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+felder:
+  BT-1:
+    typ: text
+    lage: naechster
+    anker:
+    - Rechnung
+    - 'Nr.:'
+    seite: 0
+    top: 133.9
+    ende: true
+  BT-2:
+    typ: datum
+    lage: naechster
+    anker:
+    - 'Rechnungsdatum:'
+    seite: 0
+    top: 147.9
+    ende: true
+  BT-72:
+    typ: datum
+    lage: naechster
+    anker:
+    - 'Lieferdatum:'
+    seite: 0
+    top: 161.9
+    ende: true
+  BT-31:
+    typ: kennung
+    lage: rechts
+    anker:
+    - USt-IdNr.
+    seite: 0
+    top: 789.3
+    n: 1
+  BT-32:
+    typ: kennung
+    lage: rechts
+    anker:
+    - '#'
+    - ·
+    - St.-Nr.
+    seite: 0
+    top: 789.3
+    n: 1
+  BT-84:
+    typ: kennung
+    lage: rechts
+    anker:
+    - '#'
+    - ·
+    - IBAN
+    seite: 0
+    top: 789.3
+    n: 6
+  BT-109:
+    typ: betrag
+    lage: naechster
+    anker:
+    - Warenwert
+    - netto
+    seite: -1
+    top: 395.9
+    ende: true
+    format: de
+  BT-110:
+    typ: betrag
+    lage: naechster
+    anker:
+    - '#'
+    - '%'
+    - USt
+    seite: -1
+    top: 409.9
+    ende: true
+    format: de
+  BT-112:
+    typ: betrag
+    lage: naechster
+    anker:
+    - Rechnungsbetrag
+    - EUR
+    seite: -1
+    top: 423.9
+    ende: true
+    format: de
+  BT-44:
+    typ: text
+    lage: unten
+    anker:
+    - Normteile
+    - Brückner
+    - GmbH
+    - ·
+    - Gewerbering
+    - '#'
+    - ·
+    - '#'
+    - Remscheid
+    dy: 14.8
+    dx: 0.0
+    seite: 0
+    top: 144.1
+    ende: true
+  BT-50:
+    typ: text
+    lage: fest
+    x0: 50.0
+    i: 0
+    seite: 0
+    top: 157.1
+    ende: true
+  BT-53:
+    typ: text
+    lage: fest
+    x0: 50.0
+    i: 0
+    seite: 0
+    top: 170.1
+    n: 1
+  BT-52:
+    typ: text
+    lage: fest
+    x0: 50.0
+    i: 1
+    seite: 0
+    top: 170.1
+    ende: true
+positionen:
+  kopf:
+  - Pos
+  - Art.-Nr.
+  - Bezeichnung
+  - Menge
+  - ME
+  - Preis
+  - €
+  - PE
+  - Betrag
+  - €
+  format: de
+  spalten:
+    gesamt:
+    - 519.0
+    - 545.0
+    BT-146:
+    - 443.7
+    - 465.0
+    BT-153:
+    - 130.0
+    - 311.9
+    BT-129:
+    - 359.1
+    - 378.0
+    BT-149:
+    - 477.8
+    - 492.0
+    BT-130:
+    - 386.0
+    - 398.8
+    ignorieren:
+    - 52.0
+    - 113.9
+  zeilenabstand: 16.0
+  ende:
+  - Warenwert
+  - netto
+  einheiten:
+    Stk: H87
+    Std: HUR
+  steuer_fest:
+    BT-151: S
+    BT-152: '19'

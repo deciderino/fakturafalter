@@ -1,0 +1,7 @@
+arbeitsordner: laufzeit
+modus: pdf_csv
+csv_profile:
+- profil-normteile.yaml
+optionen:
+  sichtteil: original
+  xrechnung_zusatz: false
