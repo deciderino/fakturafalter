@@ -731,7 +731,8 @@ class PdfBereich(QWidget):
         self.banner = QFrame()
         self.banner.setObjectName("banner")
         self.banner.setStyleSheet(
-            f"QFrame#banner {{ background:{c['sel']}; border:1px solid {c['acc']}; border-radius:6px; }}"
+            f"QFrame#banner {{ background:{c['sel']}; border:1px solid {c['sel_rand']}; border-radius:6px; }}"
+            f"QFrame#banner QLabel {{ color:{c['sel_t']}; }}"
         )
         bh = QHBoxLayout(self.banner)
         bh.setContentsMargins(12, 4, 6, 4)
@@ -944,7 +945,8 @@ class Feldzeile(QFrame):
     def aktiv(self, an: bool, bereich: bool = False) -> None:
         c = self.c
         self.setStyleSheet(
-            f"QFrame#zeile {{ background:{c['sel']}; border:2px solid {c['acc']}; border-radius:6px; }}"
+            f"QFrame#zeile {{ background:{c['sel']}; border:2px solid {c['sel_rand']}; border-radius:6px; }}"
+            f"QFrame#zeile QLabel {{ color:{c['sel_t']}; }} QFrame#zeile QLabel#warn {{ color:{c['sel_warn']}; }}"
             if an
             else "QFrame#zeile { border:2px solid transparent; }"
         )

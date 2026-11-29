@@ -5,6 +5,8 @@
 1. CSV-Block-Assistent „Spalten je Block“: Klick auf den Spaltenkopf wählt die ganze Spalte.
 2. Dunkles Theme: Auswahl-/Markierungsfarbe mit deutlichem Kontrast (WCAG: Fläche ≥ 3:1, Text ≥ 4,5:1)."""
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import QModelIndex, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
@@ -193,3 +195,55 @@ def test_textdokument_fehlermeldung(tmp_path, konfig):
         pipeline.einlesen(d, konfig)
     assert "Textdokumente (.docx, .doc, .odt, .rtf) werden nicht unterstützt" in str(e.value)
     assert "Nur PDF" in str(e.value)
+
+
+# ------------------------------------------- Nachtrag c: Einstellungen – gewählter Bereich in der Navigation
+def _schrift_auf_flaeche(img: QImage, r: QRect) -> tuple[str, float]:
+    """Häufigste Farbe im Rechteck = Fläche; Pixel mit dem höchsten Kontrast dazu = Schrift."""
+    from collections import Counter
+
+    px = Counter(img.pixelColor(x, y).name() for x in range(r.left() + 8, r.right()) for y in range(r.top(), r.bottom()))
+    flaeche = px.most_common(1)[0][0]
+    return flaeche, max(kontrast(flaeche, p) for p in px)
+
+
+@pytest.mark.parametrize("hell", [False, True])
+def test_s3c_einstellungen_navigation_kontrast(qapp, tmp_path, monkeypatch, hell):
+    import shutil
+
+    import yaml
+
+    from fakturafalter.gui import texte
+    from fakturafalter.gui.einstellungen import Einstellungen
+    from fakturafalter.gui.hauptfenster import Hauptfenster
+
+    cfg = tmp_path / "cfg"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "beispiele", cfg)
+    d = yaml.safe_load((cfg / "konfiguration.yaml").read_text(encoding="utf-8"))
+    d["ordner"] = {n: str(tmp_path / n) for n in ("eingang", "ausgang", "erledigt", "fehler", "pruefen")}
+    (cfg / "konfiguration.yaml").write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    texte.sprache_setzen("de")
+    f = Hauptfenster(cfg / "konfiguration.yaml", tray_erlaubt=False)
+    f.c = thema.anwenden(qapp, "hell" if hell else "dunkel")
+    dl = Einstellungen(f, "Absender")
+    dl.resize(1000, 700)
+    dl.show()
+    qapp.processEvents()
+    try:
+        nav = dl.nav
+        assert nav.currentItem().text() == "Absender"
+        img = nav.viewport().grab().toImage()
+        r = nav.visualItemRect(nav.currentItem())
+        flaeche, k = _schrift_auf_flaeche(img, r)
+        assert flaeche == QColor(f.c["sel"]).name()
+        assert k >= 4.5, (flaeche, k)  # rc3 vorher dunkel: #e0e0e0 auf #90cdf4 = 1,3:1
+        # nicht gewählte Bereiche weiterhin lesbar, Auswahlrand ≥ 3:1 gegen die Auswahl
+        andere = nav.visualItemRect(nav.item(0 if nav.currentRow() else 1))
+        assert _schrift_auf_flaeche(img, andere)[1] >= 4.5
+        assert kontrast(f.c["sel_rand"], f.c["sel"]) >= 3
+        assert kontrast(f.c["sel_t"], f.c["sel"]) >= 4.5 and kontrast(f.c["sel_warn"], f.c["sel"]) >= 4.5
+    finally:
+        dl.close()
+        f.beenden()
+        qapp.processEvents()

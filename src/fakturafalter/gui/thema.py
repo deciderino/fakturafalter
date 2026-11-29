@@ -12,6 +12,8 @@ ZIEL_PX = 48  # Mindesthöhe für Knöpfe/Reiter/Kästchen (44 px + 2 x 2 px Rah
 AUSWAHL_DUNKEL = ("#90cdf4", "#1a202c")
 # Auswahl auf dem Papier im Layouteditor (weißes Blatt in beiden Themes): 5,75:1 gegen Weiß, weiße Schrift 5,75:1
 AUSWAHL_PAPIER = "#1565c0"
+# Warnschrift auf der Auswahlfarbe (aktive Feldzeile im Anlernen): 5,0:1 dunkel, 6,2:1 hell
+WARN_AUF_AUSWAHL = "#8a2b00"
 
 
 def farben(hell: bool) -> dict[str, str]:
@@ -55,6 +57,8 @@ def farben(hell: bool) -> dict[str, str]:
             sec="#555555",
             sel="#bbdefb",
             sel_t="#222222",
+            sel_rand="#1565c0",
+            sel_warn=WARN_AUF_AUSWAHL,
         )
     return dict(
         win="#1e1e1e",
@@ -96,6 +100,9 @@ def farben(hell: bool) -> dict[str, str]:
         # ab rc3: Auswahl hell mit dunkler Schrift – rc2 „#1f4f6f“ hatte nur 1,6:1 gegen den Hintergrund
         sel=AUSWAHL_DUNKEL[0],
         sel_t=AUSWAHL_DUNKEL[1],
+        # Rand der Auswahl (Navigation, aktive Zeile): 3,3:1 gegen die Auswahlfarbe – acc (#4fc3f7) nur 1,2:1
+        sel_rand=AUSWAHL_PAPIER,
+        sel_warn=WARN_AUF_AUSWAHL,
     )
 
 

@@ -153,7 +153,7 @@ class Einstellungen(QDialog):
             f"QListWidget {{ background:{c['bar']}; border:none; border-right:1px solid {c['bar_b']}; outline:0;"
             f" padding-top:8px; }}"
             f"QListWidget::item {{ min-height:48px; padding-left:16px; border:none; color:{c['fg']}; }}"
-            f"QListWidget::item:selected {{ background:{c['sel']}; color:{c['fg']}; border-left:4px solid {c['acc']};"
+            f"QListWidget::item:selected {{ background:{c['sel']}; color:{c['sel_t']}; border-left:4px solid {c['sel_rand']};"
             f" font-weight:bold; }}"
         )
         for b in BEREICHE:

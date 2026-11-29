@@ -451,7 +451,7 @@ class LayoutEditor(QDialog):
         self.setWindowTitle(_("Layouteditor"))
         self.setObjectName("wurzel")
         self.setStyleSheet(
-            f"QPushButton:checked {{ background:{c['sel']}; border:2px solid {c['acc']}; "
+            f"QPushButton:checked {{ background:{c['sel']}; color:{c['sel_t']}; border:2px solid {c['sel_rand']}; "
             "font-weight:bold; }"
         )
         self.resize(1400, 900)
@@ -581,7 +581,7 @@ class LayoutEditor(QDialog):
         self.liste.setWordWrap(True)
         self.liste.setStyleSheet(
             f"QListWidget::item {{ min-height:48px; padding-left:6px; }}"
-            f"QListWidget::item:selected {{ background:{self.c['sel']}; color:{self.c['fg']}; }}"
+            f"QListWidget::item:selected {{ background:{self.c['sel']}; color:{self.c['sel_t']}; }}"
             "QListWidget::indicator { width:24px; height:24px; }"
         )
         self.liste.itemChanged.connect(self._liste_haken)
