@@ -143,7 +143,9 @@ Zwei Arbeitsweisen (Einstellungen → Vorlagen & Anlernen):
   (Überschrift bis letzte Position) und die Bedeutung wählen (Menge, Einheit, Bezeichnung, Einzelpreis,
   Preiseinheit, Betrag, Artikelnr. oder ignorieren; ab 1.0.0-rc4 auch Rabatt Betrag, Rabatt in %, Rabattgrund,
   Zuschlag Betrag, Zuschlag in %, Zuschlaggrund, Bestellposition (BT-132), Artikelnummer des Kunden (BT-156),
-  GTIN / EAN (BT-157) und Herkunftsland (BT-159), alle freiwillig). Die Rahmen bleiben farbig sichtbar, lassen sich verschieben,
+  GTIN / EAN (BT-157) und Herkunftsland (BT-159), alle freiwillig). Ab 1.0.0-rc5 lassen sich im Summenblock auch die USt-Zeilen je
+  Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung mit einem Rahmen festlegen (siehe
+  [PDF-Erkennung](#pdf-erkennung)). Die Rahmen bleiben farbig sichtbar, lassen sich verschieben,
   in der Breite ändern und entfernen und werden mit der Vorlage gespeichert. Werden trotzdem keine Positionen
   erkannt, kopiert **„Diagnose kopieren“** eine Beschreibung der Tabelle ohne Rechnungstext (nur Lage der
   Wörter und Zeichenmuster wie `9.999,99`) in die Zwischenablage – zum Weitergeben an den Support.
@@ -259,6 +261,21 @@ in der Oberfläche unter Einstellungen → Vorlagen & Anlernen):
   anderen Titel (Korrektur, Storno, Berichtigung, Gutschrift, Abschlag, Teil- oder Schlussrechnung, Proforma),
   einen Abzug ohne Rahmen („Anzahlung“, „bereits gezahlt“, „Zuschlag“, „Rundung“) oder einen gedruckten Betrag,
   der nicht zur Rechnung passt, geht er nach `Prüfen`. Die Belegart wird dabei nicht geraten.
+- **Summenblock** (ab 1.0.0-rc5, freiwillig): Im Anlern-Assistenten gibt es unter „Weiteres Feld hinzufügen …“
+  die Gruppe „Summenblock“ mit **USt-Zeilen je Steuersatz** (BG-23), **Abzug auf die ganze Rechnung** (BG-20) und
+  **Zuschlag auf die ganze Rechnung** (BG-21). Sie werden nur über einen Rahmen gelernt (in der Vorlage unter
+  `felder` mit `typ: steuerzeilen`, `abschlag` bzw. `zuschlag`). Die USt-Zeilen (je Satz 1 Betrag = USt, 2 = Netto
+  und USt, 3 = Netto, USt und Brutto) werden zum Steuerblock der Quelle und je Satz exakt geprüft. Jede Abzugs-
+  oder Zuschlagszeile mit Betrag wird ein `AllowanceCharge` auf Belegebene mit Grund (Text der Zeile), Betrag und
+  Steuersatz; Grund-Code 95 bei „Rabatt“/„Nachlass“, FC bei Fracht. Ein Prozentwert gilt nur mit Steuerwort
+  („USt“, „MwSt“, „Umsatzsteuer“, „VAT“) als Steuersatz, sonst gehört er zum Grund; BT-94 (Prozent) wird nicht
+  geschrieben. Bei mehreren Steuersätzen wird nie anteilig verteilt: Der Satz kommt aus der Zeile, aus dem
+  einzigen Satz der Rechnung oder aus dem Netto je Satz der USt-Zeilen (genau eine Gruppe weicht um genau den
+  Betrag ab), sonst geht die Rechnung nach `Prüfen`. Ohne diese Felder bleibt alles wie in rc4; ein Abzug im Druck
+  ohne Rahmen geht weiter nach `Prüfen`.
+- **Was gut gelesen wird:** klare Spalten, eine Zeile je Position, gleichmäßige Zeilen und ein Summenblock, in
+  dem jede Angabe eine eigene Zeile mit Bezeichnung und Betrag hat (siehe
+  [Handbuch, Nur PDF](handbuch.md#wann-nur-pdf-gut-funktioniert)).
 
 ```yaml
 pdf_erkennung:
