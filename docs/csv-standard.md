@@ -48,14 +48,14 @@ ZUGFeRD erzeugt.
 
 | Eigenschaft | Vorgabe | Verhalten (*verfügbar ab 0.9.8.4*, Abweichungen markiert) |
 |---|---|---|
-| Kodierung | **UTF-8 mit BOM** | Ohne BOM wird gültiges UTF-8 ebenfalls gelesen. Schlägt UTF-8 fehl, versucht die Automatik Windows-1252. Andere Kodierungen (z. B. CP1252 fest) sind per Profil möglich, gehören aber nicht zu diesem Standard. |
+| Kodierung | **UTF-8 mit BOM** | Ohne BOM wird gültiges UTF-8 ebenfalls gelesen. Schlägt UTF-8 fehl, versucht die Automatik Windows-1252. *Ab 1.0.0-rc3:* Ein BOM wird immer abgeschnitten; die Automatik erkennt auch UTF-16 (mit und ohne BOM) und DOS (cp850). Andere Kodierungen (z. B. CP1252 fest) sind per Profil möglich, gehören aber nicht zu diesem Standard. |
 | Trennzeichen | **Semikolon** (`;`) | Ein Profil kann Komma, Tabulator oder `\|` festlegen oder automatisch erkennen. Für diesen Standard fest Semikolon verwenden. |
 | Textbegrenzer | `"` | Feld, das Semikolon, Anführungszeichen oder Zeilenumbruch enthält, in Anführungszeichen setzen; ein `"` im Wert als `""`. |
-| Zeilenende | `LF` oder `CRLF` | Beides wird gelesen. |
-| Kopfzeile | **Pflicht**, erste Zeile = genaue Spaltennamen | Ohne Kopfzeile nur mit abweichendem Profil. Spaltennamen ohne führende/trailing Leerzeichen (die App trimmt sie). *Verfügbar ab 1.0.0-rc2:* Statt des Namens darf eine Spalte die **BT-Nummer** aus EN 16931 tragen (`BT-1`, `BT-13`, auch `bt_13` oder `BT 13`); der Assistent ordnet sie dann direkt zu, vor jeder Namenserkennung. `BT-1` und `BT-10` werden sicher unterschieden; eine Spalte mit zwei BT-Nummern gilt nicht als BT-Spalte. |
+| Zeilenende | `LF` oder `CRLF` | Beides wird gelesen, ab 1.0.0-rc3 auch alte Mac-Zeilenenden (nur `CR`). |
+| Kopfzeile | **Pflicht**, erste Zeile = genaue Spaltennamen | Ohne Kopfzeile nur mit abweichendem Profil. Spaltennamen ohne führende/trailing Leerzeichen (die App trimmt sie). *Verfügbar ab 1.0.0-rc2:* Statt des Namens darf eine Spalte die **BT-Nummer** aus EN 16931 tragen (`BT-1`, `BT-13`, auch `bt_13` oder `BT 13`); der Assistent ordnet sie dann direkt zu, vor jeder Namenserkennung. `BT-1` und `BT-10` werden sicher unterschieden; eine Spalte mit zwei BT-Nummern gilt nicht als BT-Spalte. *Ab 1.0.0-rc3:* Spaltennamen ohne Groß- und Kleinschreibung; doppelte Namen werden beim Lesen eindeutig („Zuschlag Prozent“, „Zuschlag Prozent (2)“). Titelzeilen über der Kopfzeile und eine erste Zeile `sep=;` sind erlaubt. |
 | Dezimaltrennzeichen | **Komma** (`149,00`, `1234,50`) | |
 | Tausenderpunkt | optional `1.234,50` | Wird nur gelesen, wenn das Profil `zahlen.tausender: "."` setzt (der Assistent tut das typischerweise bei DezimalKomma). Ohne diese Einstellung wird `1.234,50` nicht als Zahl erkannt (*verfügbar ab 0.9.9:* das Standardprofil setzt den Tausenderpunkt). Empfehlung an den Export: Beträge **ohne** Tausendergruppierung schreiben, das ist eindeutig. |
-| Datum | **`TT.MM.JJJJ`** (`02.11.2026`) | Andere Formate nur mit abweichendem Profil. |
+| Datum | **`TT.MM.JJJJ`** (`02.11.2026`) | Andere Formate nur mit abweichendem Profil. *Ab 1.0.0-rc3:* Ein Datum mit Uhrzeit wird gelesen, die Uhrzeit fällt weg. |
 | Leere Zelle | kein Wert | Nur Leerzeichen gilt als leer. Bei **Menge** und **Einzelpreis** gelten außerdem `0`, `0,00` und `0.0` als leer (keine Position). |
 | Dateiname | Extension `.csv`, kein führender Punkt oder `~` | Dateien, deren Name mit `.` oder `~` beginnt oder auf `.tmp`, `.part` bzw. `.crdownload` endet, **werden ignoriert**. Groß/Kleinschreibung der Endung ist egal. Ein festes Namensmuster ist nicht vorgeschrieben; sinnvoll z. B. `RE-2026-1001.csv` oder eine Sammeldatei `rechnungen-2026-11-26.csv`. |
 | Excel / LibreOffice | *verfügbar ab 1.0.0-rc2* | `.xlsx` (Excel 2007 und neuer) und `.ods` (LibreOffice Calc) liest Fakturafalter über ein Profil aus dem Assistenten wie eine CSV: Tabellenblatt und Zeile der Spaltenüberschriften wählst du dort. Zahlen- und Datumszellen werden genau übernommen (Beträge als Dezimalzahl, ohne Rundungsfehler der Tabellenkalkulation); bei Formeln zählt der zuletzt gespeicherte Wert. Das alte Excel-Format `.xls` und verschlüsselte Mappen sind *nicht unterstützt* (in `.xlsx` speichern). Für einen neuen Export bleibt **CSV** die Empfehlung. |
@@ -67,7 +67,10 @@ Fakturafalter überwacht den Ordner `Eingang`. Eine Datei wird erst verarbeitet,
 wenn **Größe und Änderungszeit** für `stabil_sekunden` (Standard **2 Sekunden**)
 unverändert bleiben, die Datei größer als 0 Byte ist und sich zum Lesen öffnen
 lässt (unter Windows schlägt das fehl, solange der Exporter die Datei noch offen
-hält).
+hält). *Ab 1.0.0-rc3:* Bleibt eine Datei leer oder unlesbar, hält sie die übrigen
+höchstens eine Minute auf (mindestens 60 Sekunden, sonst das Zehnfache von
+`stabil_sekunden`). Danach geht eine leere Datei mit Grund nach `Fehler`, eine
+unlesbare bekommt einen Fehlerbericht.
 
 **Empfehlung:** zuerst vollständig nach `….csv.tmp` schreiben und anschließend
 in `….csv` umbenennen. Dateien mit der Endung `.tmp` werden während des
@@ -147,9 +150,10 @@ Mustang/KoSIT kann zu lange oder unzulässige Werte ablehnen), *Datum*
 | Leistung bis | BT-74 | bed. | Datum | `31.10.2026` | wie vor |
 | Bestellnummer | BT-13 | opt. | Text | `AB-44019` | leer |
 | Leitweg-ID | BT-10 | bed. | Leitweg-ID (Prüfziffer Mod 97-10, wird geprüft, wenn der Wert wie eine Leitweg-ID aussieht) | | sonst optional aus der XRechnung-Liste in den Einstellungen, wenn Name oder Nummer trifft; bei XRechnung Fallback: Kundennummer |
-| Summe netto | BT-109 | opt. | Zahl, nur Kontrolle | `363,00` | keine Gegenprüfung |
-| Summe USt | BT-110 | opt. | Zahl, nur Kontrolle | `68,97` | keine Gegenprüfung |
-| Summe brutto | BT-112 | opt. | Zahl, nur Kontrolle | `431,97` | keine Gegenprüfung |
+| Summe netto | BT-109 | opt. | Zahl, übernommen und exakt geprüft (ab 1.0.0-rc3) | `363,00` | aus den Positionen |
+| Summe USt | BT-110 | bed. | Zahl, übernommen und exakt geprüft (ab 1.0.0-rc3) | `68,97` | Ein Steuerbetrag ist Pflicht: `Summe USt`, `USt-Betrag` je Zeile, `Summe brutto` oder `Zahlbetrag`. Fehlt alles: Zu prüfen (außer Kleinunternehmer und nur 0 %). |
+| Summe brutto | BT-112 | opt. | Zahl, exakt geprüft | `431,97` | keine Gegenprüfung |
+| Zahlbetrag | BT-115 | opt. | Zahl, nur Abgleich (*ab 1.0.0-rc3*); Brutto − Anzahlung | `431,97` | keine Gegenprüfung |
 
 ### 4.3 Käufer
 
@@ -164,6 +168,7 @@ CSV (oder in XML / im Rechnungsdruck). Fehlt der Name: Zu prüfen.
 | Kundenbezeichnung 2 | — | opt. | Text, zweite Namenszeile; in der XML mit Leerzeichen an BT-44 gehängt | | leer |
 | Kundenbezeichnung 3 | — | opt. | wie Zeile 2 | | leer |
 | Straße | BT-50 | bed. | Text | `Beispielweg 5` | leer; die nachgelagerte Prüfung kann die Rechnung ablehnen |
+| Hausnummer | — | opt. | Text (*ab 1.0.0-rc3*), wird an die Straße gehängt, nie doppelt; steht in der Straße schon eine andere Nummer: Zu prüfen. Für die Lieferanschrift: `Liefer-Hausnummer`. | `5` | Nummer steht in der Straße |
 | Adresszusatz | BT-51 | opt. | Text, Adresszeile 2 | `Gebäude C` | leer |
 | PLZ | BT-53 | bed. | Text; in DE 5 Ziffern | `12345` | leer |
 | Ort | BT-52 | bed. | Text | `Musterstadt` | leer |
@@ -189,7 +194,8 @@ CSV (oder in XML / im Rechnungsdruck). Fehlt der Name: Zu prüfen.
 | Positionsnummer | BT-126 | opt. | Text, in der XML eindeutig | 1, 2, 3 … |
 | Artikelnummer | BT-155 | opt. | Nummer des Verkäufers | leer |
 | Preiseinheit | BT-149 | opt. | Zahl > 0, „Preis gilt je …“ | 1 |
-| Positionsbetrag | — | opt. | Zahl, Kontrolle gegen BT-131 (Toleranz 0,01) | App rechnet |
+| Positionsbetrag | BT-131 | opt. | Zahl; ab 1.0.0-rc3 übernommen und exakt nachgerechnet | Menge × Einzelpreis ÷ Preiseinheit ± Zu-/Abschläge |
+| USt-Betrag | — | opt. | Zahl (*ab 1.0.0-rc3*): Umsatzsteuer dieser Zeile; je Steuersatz addiert, je Zeile exakt geprüft | aus Summe USt bzw. Brutto |
 | Positionstext | BT-127 | opt. | Notiz zur Zeile | leer |
 | Artikelbeschreibung | BT-154 | opt. | Langtext; Kommentarzeilen darunter werden hier ergänzt | leer bzw. Kommentar |
 | Kundenartikelnummer | BT-156 | opt. | | leer |
@@ -291,7 +297,7 @@ Mahnhinweis als normalen Satz ohne `#` in `Bemerkung` (BT-22) schreiben.
 | Belegrabatt Betrag | BT-92 | opt. | |
 | Belegrabattgrund | BT-97 | opt. | „Rabatt“ |
 | Fracht | BT-99 | opt. | kein Zuschlag; Code typisch FC bei Fracht, sonst ABL |
-| Zuschlag Prozent | BT-101 | opt. | im Assistenten-Katalog nicht enthalten, im Profil zuordenbar |
+| Zuschlag Prozent | BT-101 | opt. | im Assistenten-Katalog nicht enthalten, im Profil zuordenbar. In der Vollvorlage steht „Zuschlag Prozent“ zweimal; ab 1.0.0-rc3 liest die zweite Spalte (nach Fracht) als „Zuschlag Prozent (2)“ BT-101, die erste bleibt der Positionszuschlag BT-143. |
 | Zuschlaggrund | BT-104 | opt. | „Zuschlag“ |
 | Anzahlung | BT-113 | opt. | 0 (wird in der XML geschrieben) |
 
@@ -436,24 +442,38 @@ Ohne Spalte: 58. Bei 30 und 58 ist die IBAN des Absenders Pflicht.
 
 ## 6. Berechnung
 
-Fakturafalter **rechnet alle Summen selbst**. Werte der Warenwirtschaft in
-`Summe netto`, `Summe USt`, `Summe brutto` oder `Positionsbetrag` dienen nur
-der Gegenprüfung.
+*Ab 1.0.0-rc3:* Fakturafalter **wandelt nur um**. Positionsbeträge, Umsatzsteuer
+und Summen kommen aus der Quelle. Die App rechnet nur gegen, **exakt, ohne
+Toleranz**, und ergänzt weder Summen noch Steuer. Was nicht auf den Cent stimmt,
+geht nach Zu prüfen. (Bis rc2 rechnete die App alle Summen selbst und ließ einen
+Cent Abweichung zu.)
 
-- Positionsbetrag (BT-131) = runden(Menge × Einzelpreis ÷ Preiseinheit) ±
-  Positions-Zu-/Abschläge. Preiseinheit leer oder ≤ 0 zählt als 1.
-- Rundung: kaufmännisch auf **0,01** (`ROUND_HALF_UP`).
-- Steuer je Gruppe: runden(Basis × Satz / 100).
-- Rechnungsnetto (BT-109) = Summe der Positionen − Belegrabatte + Belegzuschläge.
-- Brutto (BT-112) = Netto + USt (BT-110).
-- Zahlbetrag (BT-115) = Brutto − Anzahlung + Rundung (Rundung kommt nicht aus
-  dieser CSV-Schnittstelle).
-- **Kontrolltoleranz bei CSV:** Abweichung größer als **0,01** (ein Cent)
-  gegenüber Positionsbetrag oder den Summenspalten → Zu prüfen. (Die Konstante
-  „Summentoleranz 0,02“ gilt nur für den Vergleich mit einem **Druck-PDF**,
-  nicht für CSV-Kontrollspalten.)
-- Mengen und Einzelpreise dürfen in der Quelle mehr Nachkommastellen haben;
-  in der XML wird der Preis auf 2, die Menge auf höchstens 4 Stellen geschrieben.
+- **Positionsbetrag (BT-131):** steht er in der Quelle, wird er übernommen und
+  gegen runden(Menge × Einzelpreis ÷ Preiseinheit) ± Positions-Zu-/Abschläge
+  geprüft. Fehlt er, entsteht er aus dieser Formel. Preiseinheit leer oder ≤ 0
+  zählt als 1. Rundung kaufmännisch auf **0,01** (`ROUND_HALF_UP`).
+- **Steuerbetrag Pflicht:** mindestens eine der Spalten `Summe USt`, `USt-Betrag`
+  (je Zeile), `Summe brutto` oder `Zahlbetrag` (USt = Brutto − Netto, muss exakt
+  passen). Fehlt alles: Zu prüfen, Grund „Steuerbetrag fehlt in der Quelle“.
+  Ausnahmen: Kleinunternehmer und Rechnungen nur mit 0 %.
+- **Rechenweg je Steuersatz:** (A) runden(Summe der Zeilen × Satz) nach EN 16931,
+  (B) Summe der gerundeten Zeilensteuern, (C) gelieferte `USt-Betrag`-Werte. Es
+  gilt der Weg, der den gelieferten Betrag exakt trifft; das Protokoll nennt ihn.
+  Bei mehreren Sätzen und nur einer Steuersumme gilt die Aufteilung dieses Wegs.
+  Treffen A und B die Summe mit verschiedener Aufteilung oder trifft keiner: Zu
+  prüfen.
+- Rechnungsnetto (BT-109) = Summe der Positionen − Belegrabatte + Belegzuschläge;
+  Brutto (BT-112) = Netto + USt (BT-110); Zahlbetrag (BT-115) = Brutto −
+  Anzahlung. Jeder gelieferte Wert wird exakt verglichen.
+- **Genauigkeit:** Mengen und Einzelpreise behalten ihre Stellen (Nullen am Ende
+  fallen weg, mindestens 2 Stellen); XML und Sichtseite zeigen dasselbe. Ein Preis
+  mit mehr als 4 Nachkommastellen geht nach Zu prüfen, außer das Profil setzt
+  `zahlen.preis_stellen` (2, 3 oder 4, kaufmännisch gerundet, im Assistenten
+  „Nachkommastellen bei Preisen“). Beträge mit mehr als 2 Nachkommastellen: Zu
+  prüfen.
+- Beträge mit `€`, `EUR`, `$`, `CHF`, `£`, in Klammern `(1,50)` (negativ) oder
+  mit „−“ werden gelesen; eine andere Währung am Betrag als in der Rechnung: Zu
+  prüfen.
 - Negative Einzelpreise werden als negative Menge übernommen (Hinweis). Bei
   Gutschrift 381 mit negativen Beträgen dreht die App die Vorzeichen auf positiv.
 
@@ -471,7 +491,11 @@ XRechnung). Unklares oder Ungültiges geht **nicht still** in den Ausgang.
   Einheit, Einzelpreis, Leistungsdatum bzw. -zeitraum, Kundenname).
 - Kopfwiderpruch bei den im Profil genannten Feldern (heute typisch Datum und
   Kundennummer).
-- Kontrollbetrag weicht um mehr als 0,01 ab.
+- Kontrollbetrag weicht ab (ab 1.0.0-rc3 ohne Toleranz), Steuerbetrag fehlt,
+  oder die Steueraufteilung ist nicht eindeutig.
+- Wiederholte Kopfwerte (auch die Währung) weichen innerhalb einer Rechnung ab
+  (ab 1.0.0-rc3).
+- Die Prüfung mit Mustang/KoSIT konnte technisch nicht laufen (ab 1.0.0-rc3).
 - Einheit oder Steuersatz nicht zugeordnet.
 - Preis ohne Menge (Standardoption).
 - Ungültige IBAN, USt-IdNr., Leitweg-ID (wenn sie wie eine aussieht).
@@ -535,6 +559,11 @@ Strukturiertes Skonto (§ 4.6) und das eingebaute Standardprofil sind
 - Andere XML-Formate der Warenwirtschaft (DATEV, Lexware usw.) werden nicht
   als Eingang gelesen – nur CII/UBL (ZUGFeRD/XRechnung) oder eben CSV in diesem
   Format.
+- **Bruttopreise** in Nettopreise umrechnen (auch nicht geplant; der Assistent
+  warnt bei „brutto“ oder „inkl.“ im Spaltennamen), **Breitformat** (Positionen
+  nebeneinander in einer Zeile), **mehrere Absender** in einem Export,
+  **Stücklisten**, **Zahl und Text in einer Zelle** („10 Stk“), **getrennte
+  Kopf- und Positionsdateien**, **Rechnungsnummer aus dem Dateinamen**.
 
 ---
 

@@ -238,7 +238,7 @@ Die CSV bleibt die Quelle. Das Druck-PDF dient als zweite Quelle (Profil-Abschni
 in der Oberfläche unter Einstellungen → Vorlagen & Anlernen):
 
 - **Gegenprüfung** (an): Rechnungsnummer, Rechnungsdatum, Leistungsdatum/-zeitraum, USt-IdNr./Steuernummer,
-  IBAN, Netto/USt/Brutto und Steuersätze werden im Druck gesucht. Weicht ein Wert ab (Toleranz 0,01 €),
+  IBAN, Netto/USt/Brutto und Steuersätze werden im Druck gesucht. Weicht ein Wert ab (ab 1.0.0-rc3 exakt, ohne Toleranz),
   geht die Rechnung nach `Prüfen` – mit Feld, CSV-Wert und Druck-Wert.
 - **Anlernen** (an): Aus jedem Paar CSV + PDF ohne Abweichung lernt Fakturafalter das Layout als lesbare
   YAML-Vorlage in `angelernt/` neben dem Profil (Fingerabdruck, Fundstellen, Trefferquote). Ohne KI,
@@ -250,11 +250,13 @@ in der Oberfläche unter Einstellungen → Vorlagen & Anlernen):
 pdf_erkennung:
   gegenpruefung: true
   felder: [BT-1, BT-2, BT-72, BG-14, BT-31, BT-32, BT-84, BT-109, BT-110, BT-112, BT-119]
-  toleranz: 0.01
   anlernen: true
   nur_pdf: false
   nur_pdf_ab: 5
 ```
+
+Ein Eintrag `toleranz` aus älteren Profilen wird ab 1.0.0-rc3 nicht mehr beachtet: Geldbeträge werden immer
+exakt verglichen.
 
 Beispiele mit sechs erfundenen Verkäufern und Layouts: [beispiele/pdf-erkennung/](../beispiele/pdf-erkennung/).
 
