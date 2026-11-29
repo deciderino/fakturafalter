@@ -66,13 +66,20 @@ nennt den amtlichen Namen („Im Standard: BT-13 Bestellreferenz (Purchase order
 
 | Einstellung | Möglich |
 |---|---|
-| Kodierung | `auto`, `utf-8`, `utf-8-sig` (mit BOM), `cp1252`, `cp850`, `iso-8859-15` |
-| Trennzeichen | `;` `,` Tabulator `\|` oder `auto` |
-| Kopfzeile / Zeilen überspringen | ja/nein, Anzahl |
+| Kodierung | `auto`, `utf-8`, `utf-8-sig` (mit BOM), `cp1252`, `cp850`, `iso-8859-15`, `utf-16`. `auto` (ab 1.0.0-rc3): ein Byte-Order-Mark wird immer abgeschnitten; erkannt werden UTF-8, UTF-16 (mit und ohne BOM), DOS (`cp850`) und sonst Windows-1252. Im Assistenten wählbar sind auch UTF-16 und DOS (cp850). |
+| Zeilenende | `LF`, `CRLF` und alte Mac-Zeilenenden (nur `CR`, ab 1.0.0-rc3) |
+| Trennzeichen | `;` `,` Tabulator `\|` oder `auto`. `auto` (ab 1.0.0-rc3): gewählt wird das Zeichen, das in den ersten 20 Zeilen am häufigsten und mit gleicher Spaltenzahl vorkommt; nur bei Gleichstand entscheidet die Python-Erkennung (`csv.Sniffer`). Eine erste Zeile `sep=;` legt das Trennzeichen fest. |
+| Kopfzeile / Zeilen überspringen | ja/nein, Anzahl. „Kopfzeile steht in Zeile“ gilt ab 1.0.0-rc3 auch für CSV (Titelzeilen darüber werden übersprungen). `kopfzeile: false` wirkt nur im Blockaufbau. |
 | Zahlen | Dezimal- und Tausenderzeichen frei (`1.234,50` oder `1,234.50`) |
-| Datum | jedes feste Format, z. B. `%d.%m.%Y`, `%d.%m.%y`, `%Y-%m-%d` |
-| Aufbau | `zeile_je_position` (Standard, mehrere Rechnungen je Datei), `bloecke` (ab 0.9.8, eine Datei = eine Rechnung; ab 0.9.9: Marker und freie Felder; ab 0.9.10: Satzart als Anfangsregel, Spalten je Block), `satzart` (Kopf- und Positionszeilen, z. B. K/P), `feste_breite` |
-| Spaltennamen | frei; das Profil ordnet jede Spalte einem Feld zu |
+| Datum | jedes feste Format, z. B. `%d.%m.%Y`, `%d.%m.%y`, `%Y-%m-%d`, `%m/%d/%Y` (US-Datum; `10/02/2026` gilt als mehrdeutig, die Vorschau zeigt den Monatsnamen). Ab 1.0.0-rc3 wird ein Datum mit Uhrzeit oder ISO-`T` gelesen, die Uhrzeit fällt weg. |
+| Beträge | ab 1.0.0-rc3 auch mit `€`, `EUR`, `$`, `CHF`, `£`, in Klammern `(1,50)` (negativ) oder mit „−“. Eine andere Währung am Betrag als in der Rechnung führt nach „Zu prüfen“. Beträge mit mehr als zwei Nachkommastellen ebenfalls. |
+| Aufbau | `zeile_je_position` (Standard, mehrere Rechnungen je Datei), `bloecke` (ab 0.9.8, eine Datei = eine Rechnung; ab 0.9.9: Marker und freie Felder; ab 0.9.10: Satzart als Anfangsregel, Spalten je Block), `satzart` (Kopf- und Positionszeilen, z. B. K/P), `feste_breite` (nur mit einem von Hand geschriebenen Profil, nicht im Assistenten) |
+| Kopfwerte nur in der ersten Zeile | ab 1.0.0-rc3: `aufbau.auffuellen: true` übernimmt leere Kopfwerte (Rechnungsnummer, Kunde, Datum …) aus der Zeile darüber; Beträge nie. Bei Satzart ohne Nummer in den Positionszeilen: `aufbau.rechnung_schluessel: fortlaufend`. |
+| Fuß- und Summenzeilen | ab 1.0.0-rc3: reine Summen- und Seitenzeilen werden übersprungen. Textzeilen nach der letzten Rechnungszeile: `aufbau.fusszeilen: pruefen` (Standard, nach „Zu prüfen“), `vorzeile` (als Text an die Position darüber) oder `ignorieren`. Nur in der YAML-Datei. |
+| Nachkommastellen bei Preisen | ab 1.0.0-rc3: `zahlen.preis_stellen`: `quelle` (Standard), `2`, `3` oder `4` (kaufmännisch gerundet, nur Einzelpreise) |
+| Spaltennamen | frei; das Profil ordnet jede Spalte einem Feld zu. Groß- und Kleinschreibung zählt nicht (ab 1.0.0-rc3). Doppelte Namen werden eindeutig: „Preis“, „Preis (2)“. Heißt die Preisspalte „brutto“ oder „inkl.“, warnt der Assistent (Fakturafalter erwartet Nettopreise). Unsichere Vorschläge sind gelb markiert. |
+| Kopfwerte | ab 1.0.0-rc3 müssen wiederholte Kopfwerte (auch die Währung) innerhalb einer Rechnung gleich sein, sonst „Zu prüfen“. Ein Leistungsdatum je Position wird als Positionsdatum (BT-134) gelesen. |
+| PLZ | eine vierstellige Zahl aus Excel mit Land DE bekommt die führende Null zurück, mit Hinweis (ab 1.0.0-rc3) |
 | Einheiten, Steuer | Hausbezeichnungen (`Stk`, `Std`, Steuerschlüssel `1`/`2` …) werden im Profil übersetzt |
 
 ## Mindestspalten
@@ -80,7 +87,12 @@ nennt den amtlichen Namen („Im Standard: BT-13 Bestellreferenz (Purchase order
 Pflichtangaben nach § 14 Abs. 4 UStG bzw. EN 16931, soweit sie **nicht fest im Profil** stehen.
 Fest im Profil stehen: Verkäufer (Name, Anschrift, USt-IdNr. oder Steuernummer), IBAN,
 Währung (EUR), Rechnungsart (380), Land des Käufers (DE), Einheiten- und Steuerübersetzung.
-Die Rechnungsbeträge rechnet Fakturafalter selbst aus.
+Ab 1.0.0-rc3 kommen die Beträge aus der Quelle; Fakturafalter rechnet nur gegen, auf den Cent genau, und
+ergänzt weder Summen noch Steuer. Fehlt der Positionsbetrag, entsteht er aus Menge × Einzelpreis ÷ Preiseinheit.
+Zusätzlich zu den Spalten unten braucht jede Rechnung einen **Steuerbetrag** aus der Quelle (Summe USt,
+USt-Betrag je Zeile, Steuerblock je Steuersatz oder Brutto bzw. Zahlbetrag); sonst kommt sie nach „Zu prüfen“.
+Ausnahmen: Kleinunternehmer und Rechnungen nur mit 0 %. Details:
+[Handbuch, Neu in 1.0.0-rc3](handbuch.md#neu-in-100-rc3).
 
 | Spalte (Beispielname) | Bedeutung | BT | Beispiel |
 |---|---|---|---|
@@ -88,7 +100,7 @@ Die Rechnungsbeträge rechnet Fakturafalter selbst aus.
 | Datum | Rechnungsdatum | BT-2 | `02.10.2026` |
 | Lieferdatum | Tag der Lieferung/Leistung – **oder** stattdessen zwei Spalten Leistung von/bis (BT-73/BT-74) **oder** eine Spalte Leistungsmonat (`10/2026`, § 31 Abs. 4 UStDV) | BT-72 | `01.10.2026` |
 | Kundenbezeichnung 1 (oder Kunde) | Name des Käufers, Zeile 1 (Zeilen 2 und 3 optional, siehe unten) | BT-44 | `Café Morgenrot` |
-| Strasse | Straße und Hausnummer des Käufers | BT-50 | `Lindenplatz 2` |
+| Strasse | Straße und Hausnummer des Käufers (oder Straße plus Spalte Hausnummer, siehe unten) | BT-50 | `Lindenplatz 2` |
 | PLZ | Postleitzahl des Käufers | BT-53 | `31134` |
 | Ort | Ort des Käufers | BT-52 | `Hildesheim` |
 | Artikel | Bezeichnung der Leistung | BT-153 | `Dinkelbrötchen` |
@@ -109,7 +121,15 @@ Kundenstamm mehr. Straße, PLZ und Ort bleiben empfohlene Angaben in der Quelle.
 - USt-IdNr. (BT-48) und E-Mail (BT-49) des Käufers, Land (BT-55)
 - **Adresszusatz** des Käufers (BT-51, Adresszeile 2, z. B. Abteilung oder Gebäude; im XML `ram:LineTwo`).
   Im Profil: `BT-51: {spalte: Adresszusatz}`
-- Netto-, USt- und Bruttosumme laut Warenwirtschaft (BT-109/BT-110/BT-112) – nur zur Kontrolle
+- Netto-, USt- und Bruttosumme laut Warenwirtschaft (BT-109/BT-110/BT-112). Ab 1.0.0-rc3 werden sie
+  übernommen und exakt gegengeprüft; mindestens ein Steuerbetrag ist Pflicht (siehe oben).
+- **Zahlbetrag** (BT-115, ab 1.0.0-rc3): Betrag nach Abzug von Anzahlungen, nur zum Abgleich.
+- **USt-Betrag** je Zeile (ab 1.0.0-rc3): Umsatzsteuer dieser Zeile in Euro; je Steuersatz addiert und je
+  Zeile auf den Cent genau geprüft.
+- **Positionsbetrag** (BT-131): wird ab 1.0.0-rc3 übernommen und nachgerechnet.
+- **Hausnummer** und **Liefer-Hausnummer** (ab 1.0.0-rc3): eigene Spalte, wird an die Straße gehängt, nie
+  doppelt. Steht in der Straße schon eine andere Nummer, kommt die Rechnung nach „Zu prüfen“. Spalten wie
+  „Straße und Hausnummer“ oder „Straße + Nr.“ gelten als Straße.
 - **Preiseinheit** (BT-149): auf wie viele Einheiten sich der Einzelpreis bezieht, z. B. `100` für
   „Preis pro 100 Stk“. Fehlt die Spalte oder ist die Zelle leer, gilt `1`. Gesamt = Menge × Einzelpreis
   ÷ Preiseinheit (500 Stk zu 4,80 € pro 100 Stk = 24,00 €). Im Profil: `BT-149: {spalte: Preiseinheit, typ: zahl}`
@@ -385,5 +405,6 @@ Beispiel: `beispiele/industrie/absender-normteile.csv` (erfunden).
 
 - *unterstützt:* eine Zeile je Position, Blöcke mit eigener Kopfzeile, Satzart-Spalte, Festbreite, Skonto in zwei Stufen (maschinenlesbar in BT-20), Excel `.xlsx` und LibreOffice `.ods` (ab 1.0.0-rc2), BT-Nummern als Spaltennamen (ab 1.0.0-rc2).
 - *geplant:* Anlagen aus der CSV, Abschlags-, Teil- und Schlussrechnungen.
+- *nicht unterstützt:* Bruttopreise umrechnen (auch nicht geplant), Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, weitere XML-Formate.
 - *nicht unterstützt:* OCR, Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
 
