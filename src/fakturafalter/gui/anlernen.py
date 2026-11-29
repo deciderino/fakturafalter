@@ -7,6 +7,7 @@ Klicks in die PDF (Wort wählen, Rahmen ziehen) und Knöpfe."""
 from __future__ import annotations
 
 import logging
+from decimal import Decimal
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
@@ -1903,6 +1904,8 @@ class AnlernAssistent(QDialog):
                 it.setFont(f_)
             for f in frei:
                 w.addItem("   " + _feldname(f), f)
+                if f in anlernen.ZUSATZ_TIPPS:  # ab rc5: Summenblock-Felder brauchen eine kurze Erklärung
+                    w.setItemData(w.count() - 1, _(anlernen.ZUSATZ_TIPPS[f]), Qt.ItemDataRole.ToolTipRole)
         w.setCurrentIndex(0)
         w.blockSignals(False)
         self.l_zusatz.setVisible(bool(self.s.zusatz))
@@ -1918,6 +1921,8 @@ class AnlernAssistent(QDialog):
             lambda f=f: self.zusatzfeld_entfernen(f),
         )
         z.setProperty("feld", f)
+        if f in anlernen.ZUSATZ_TIPPS:
+            z.setToolTip(_(anlernen.ZUSATZ_TIPPS[f]))
         z.e.installEventFilter(self)
         self.zeilen[f] = z
         self.zusatz_box.addWidget(z)
@@ -2641,6 +2646,14 @@ class AnlernAssistent(QDialog):
             else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         summe, netto, ok = s.summenpruefung()
+        s_text = anlernen._de(summe)
+        zas = s.summenblock_zu_abschlaege()  # ab rc5: Abzug/Zuschlag aus dem Summenblock
+        if zas:
+            ab = sum((z.betrag for z in zas if not z.zuschlag), Decimal(0))
+            zu = sum((z.betrag for z in zas if z.zuschlag), Decimal(0))
+            s_text = _("{p} − Abzug {a} + Zuschlag {z}").format(
+                p=anlernen._de(summe + ab - zu), a=anlernen._de(ab), z=anlernen._de(zu)
+            )
         c = self.c
         if pos:
             self.summe.setVisible(True)
@@ -2655,19 +2668,19 @@ class AnlernAssistent(QDialog):
             if ok:
                 self.l_summe.setText(
                     _("Summe Positionen {s} = Netto {n}").format(
-                        s=anlernen._de(summe), n=anlernen._de(netto)
+                        s=s_text, n=anlernen._de(netto)
                     )
                 )
             elif netto is None:
                 self.l_summe.setText(
                     _("Summe Positionen {s} – Nettobetrag fehlt noch (Schritt 3)").format(
-                        s=anlernen._de(summe)
+                        s=s_text
                     )
                 )
             else:
                 self.l_summe.setText(
                     _("Summe Positionen {s} ≠ Netto {n} – Rahmen oder Spalten prüfen").format(
-                        s=anlernen._de(summe), n=anlernen._de(netto)
+                        s=s_text, n=anlernen._de(netto)
                     )
                 )
         else:

@@ -96,6 +96,14 @@ ZUSATZFELDER: dict[str, tuple[str, str, bool]] = {
 ZUSATZ_GRUPPEN = pdferkennung.FREIE_GRUPPEN
 # ab rc5: Summenblock-Felder (mehrere Zeilen in einem Rahmen, ohne Beschriftungs-Logik)
 SUMMEN_TYPEN = ("steuerzeilen", "abschlag", "zuschlag")
+ZUSATZ_TIPPS = {
+    "BG-23": "Rahmen um alle Steuerzeilen im Summenblock ziehen, z. B. „USt 19 % auf 300,00: 57,00“. Jede Zeile wird "
+    "auf den Cent genau mit den Positionen verglichen.",
+    "BG-20": "Rahmen um die Rabatt- oder Abzugszeile unter der Tabelle ziehen, z. B. „abzgl. 3 % Rabatt −12,00“. Bei "
+    "mehreren Steuersätzen muss klar sein, zu welchem Satz der Betrag gehört, sonst kommt die Rechnung in „Zu prüfen“.",
+    "BG-21": "Rahmen um die Zuschlagszeile unter der Tabelle ziehen, z. B. „Fracht 8,50“. Bei mehreren Steuersätzen "
+    "muss klar sein, zu welchem Satz der Betrag gehört, sonst kommt die Rechnung in „Zu prüfen“.",
+}
 SUMMEN_HINWEIS = {
     "steuerzeilen": "Nicht lesbar: je Steuersatz der Satz mit % und danach USt (oder Netto und USt), "
     "z. B. „USt 19 % auf 100,00: 19,00“.",

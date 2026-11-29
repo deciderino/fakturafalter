@@ -2077,3 +2077,41 @@ EN.update(
         ),
     }
 )
+
+
+# ab 1.0.0-rc5: PDF-Anlernen – Summenblock (USt je Steuersatz, Abzug, Zuschlag)
+_RC5_SUMMENBLOCK = {
+    "Summenblock": "Totals block",
+    "USt-Zeilen je Steuersatz": "VAT lines per rate",
+    "Abzug auf die ganze Rechnung (Rabatt)": "Deduction on the whole invoice (discount)",
+    "Zuschlag auf die ganze Rechnung (z. B. Fracht)": "Charge on the whole invoice (e.g. freight)",
+    "Rahmen um alle Steuerzeilen im Summenblock ziehen, z. B. „USt 19 % auf 300,00: 57,00“. Jede Zeile wird auf den "
+    "Cent genau mit den Positionen verglichen.": (
+        "Draw a frame around all VAT lines in the totals block, e.g. “USt 19 % auf 300,00: 57,00”. Each line is "
+        "compared with the line items to the cent."
+    ),
+    "Rahmen um die Rabatt- oder Abzugszeile unter der Tabelle ziehen, z. B. „abzgl. 3 % Rabatt −12,00“. Bei mehreren "
+    "Steuersätzen muss klar sein, zu welchem Satz der Betrag gehört, sonst kommt die Rechnung in „Zu prüfen“.": (
+        "Draw a frame around the discount or deduction line below the table, e.g. “abzgl. 3 % Rabatt −12,00”. With "
+        "several VAT rates it must be clear which rate the amount belongs to, otherwise the invoice goes to “To review”."
+    ),
+    "Rahmen um die Zuschlagszeile unter der Tabelle ziehen, z. B. „Fracht 8,50“. Bei mehreren Steuersätzen muss klar "
+    "sein, zu welchem Satz der Betrag gehört, sonst kommt die Rechnung in „Zu prüfen“.": (
+        "Draw a frame around the charge line below the table, e.g. “Fracht 8,50”. With several VAT rates it must be "
+        "clear which rate the amount belongs to, otherwise the invoice goes to “To review”."
+    ),
+    "Nicht lesbar: je Steuersatz der Satz mit % und danach USt (oder Netto und USt), z. B. „USt 19 % auf 100,00: "
+    "19,00“.": (
+        "Not readable: for each rate the rate with % followed by the VAT (or net and VAT), e.g. “USt 19 % auf "
+        "100,00: 19,00”."
+    ),
+    "Nicht lesbar: je Zeile ein Text und ein Betrag, z. B. „abzgl. 3 % Rabatt −12,00“.": (
+        "Not readable: one text and one amount per line, e.g. “abzgl. 3 % Rabatt −12,00”."
+    ),
+    "Nicht lesbar: je Zeile ein Text und ein Betrag, z. B. „Fracht 8,50“.": (
+        "Not readable: one text and one amount per line, e.g. “Fracht 8,50”."
+    ),
+    "{p} − Abzug {a} + Zuschlag {z}": "{p} − deduction {a} + charge {z}",
+}
+EN.update(_RC5_SUMMENBLOCK)
+DYNAMISCH += tuple(_RC5_SUMMENBLOCK)
