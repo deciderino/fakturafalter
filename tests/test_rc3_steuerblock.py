@@ -111,8 +111,10 @@ def test_leere_steuerzeile_wird_uebersprungen(konfig, tmp_path):
 def test_profil_mit_steuerblock_datei_ohne_block_und_summen(konfig, tmp_path):
     text = OHNE_SUMMEN.split("\n#Steuer")[0] + "\n"
     r = _lesen(konfig, tmp_path, text)
-    assert r.status == "pruefen"
-    assert any("Steuerbetrag fehlt" in t for t in _pruefen(r)), _pruefen(r)
+    # rc4 (Summenregel): Steuerblock fehlt in der Datei und Summen fehlen → die vollständig gelesene CSV wird je
+    # Steuersatz berechnet (rc3: „Zu prüfen“), als Warnung gekennzeichnet
+    assert r.status == "ok", _pruefen(r)
+    assert r.steuer_berechnet and any(h.stufe == "warnung" and "berechnet" in h.text for h in r.hinweise)
 
 
 def test_ein_satz_nur_summe_ust_ohne_steuerblock_bleibt(konfig):
@@ -146,8 +148,10 @@ def test_steuerblockfelder_nur_in_nicht_wiederholenden_bloecken():
 
 
 def test_steuerblock_zaehlt_als_steuerquelle():
-    assert ce.fehlende_steuer({"steuerblock_ust": "USt"}) == []
-    assert ce.STEUER_FEHLT in ce.fehlende_steuer({"steuerblock_satz": "Satz"})
+    # rc4: kein Pflichtfeld mehr; der Hinweis erscheint nur, wenn keine Quelle zugeordnet ist
+    assert ce.steuer_hinweis({"steuerblock_ust": "USt"}) == ""
+    assert ce.steuer_hinweis({"steuerblock_satz": "Satz"}) == ce.STEUER_BERECHNET_HINWEIS
+    assert ce.fehlende_steuer({"steuerblock_satz": "Satz"}) == []
     assert "„USt-Betrag je Steuersatz“" in ce.STEUER_FEHLT
 
 

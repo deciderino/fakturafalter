@@ -505,6 +505,13 @@ def xrechnung_vorpruefen(r: Rechnung, k: Konfig) -> bool:
                 r.hinweis(stufe, text, feld)
             vorhanden.add((stufe, feld, text))
 
+    if str(r.art) == "386":  # ab rc4 (Q-D): KoSIT meldet BR-DE-17 hier nur als Warnung
+        melden(
+            "warnung",
+            "Belegart 386 (Anzahlungsrechnung) gehört nicht zu den Codes der XRechnung (BR-DE-17: 326, 380, 381, 384, "
+            "389, 875, 876, 877). Der Prüfer meldet eine Warnung; Empfänger können die Rechnung ablehnen.",
+            "BT-3",
+        )
     if not (r.kaeufer.elektronische_adresse or "").strip():
         # ohne BT-49 wäre die XRechnung ungültig – Hinweis aus der Liste (aufbau) reicht, sonst eigener
         if not any(getattr(h, "feld", None) == "BT-49" for h in r.hinweise):

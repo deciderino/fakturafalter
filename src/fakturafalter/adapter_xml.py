@@ -831,5 +831,5 @@ def _kontrolle(r: Rechnung, werte: dict[str, str], vorausbezahlt: str, rundung: 
         d = _dez(s)
         if d is not None:
             r.kontrolle[feld] = d
-    r.vorausbezahlt = _dez(vorausbezahlt) or Decimal("0")  # BT-113
-    r.rundung = _dez(rundung) or Decimal("0")  # BT-114
+    r.vorausbezahlt = _dez(vorausbezahlt)  # BT-113 (ab rc4: None = nicht in der Datei)
+    r.rundung = _dez(rundung)  # BT-114

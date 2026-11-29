@@ -793,6 +793,8 @@ def textzeile_erkennen(row: dict, felder: dict, tz: dict) -> tuple[str, str] | N
         return None
     if not csv_zeilen.wert_ist_leer(preis):
         return ("preis_ohne_menge", _text_aus_zeile(row, felder, tz))
+    if csv_zeilen.betrag_belegt(row, felder):  # rc4: belegter Positionsbetrag = Position, nie still verlieren
+        return None
     text = _text_aus_zeile(row, felder, tz)
     modus = str(tz.get("leerzeile_modus") or "beides")
     platz = tz.get("platzhalter")

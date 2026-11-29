@@ -17,7 +17,15 @@ import yaml
 
 from . import codelisten, steuerfaelle, tabellen
 from .pdferkennung import einheit_code
-from .werte import betrag_zerlegen, csv_lesen, dekodieren, eindeutige_namen, ohne_uhrzeit, trennzeichen_erkennen
+from .werte import (
+    betrag_zerlegen,
+    csv_lesen,
+    dekodieren,
+    eindeutige_namen,
+    kodierung_unsicher,
+    ohne_uhrzeit,
+    trennzeichen_erkennen,
+)
 
 # (Feld, Anzeige, Teil, Typ, Pflicht)
 FELDER: list[tuple[str, str, str, str, bool]] = [
@@ -642,8 +650,10 @@ _SYNONYME = {
     "BT-49": "email emailadresse erechnungsadresse",
     "BT-10": "leitwegid leitweg buyerreference käuferreferenz kaeuferreferenz",
     "BT-13": "bestellnummer bestellnr ihrebestellung bestellung ordernumber order",
-    "BT-112": "summebrutto bruttosumme gesamtbrutto rechnungsbetrag endbetrag brutto gesamtbetrag total",
-    "BT-109": "summenetto nettosumme gesamtnetto nettototal",
+    "BT-112": ("summebrutto bruttosumme gesamtbrutto rechnungsbetrag endbetrag brutto gesamtbetrag total "
+               "bruttobetrag rechnungssummebrutto betragbrutto"),  # ab rc4 (Fall G)
+    "BT-109": ("summenetto nettosumme gesamtnetto nettototal nettobetrag rechnungsbetragnetto gesamtbetragnetto "
+               "rechnungssummenetto betragnetto"),
     "BT-110": "summeust ustsumme gesamtust mwstsumme",
     "BT-115": "zahlbetrag zahlungsbetrag zuzahlen offenerbetrag faelligerbetrag fälligerbetrag amountdue duepayable",
     "ust_position": "ustbetrag ustbetragjezeile mwstbetrag steuerbetrag ustzeile zeilenust positionsust "
@@ -764,6 +774,8 @@ class Format:
     blatt: str = ""
     startzeile: int = 1
     blaetter: list[str] = field(default_factory=list)
+    # ab rc4 (Befund 2): Die Zeichensatz-Erkennung hat nur geraten (z. B. „Novák“: Windows-1252 oder DOS?)
+    kodierung_unsicher: bool = False
 
     @property
     def ist_tabelle(self) -> bool:
@@ -817,7 +829,8 @@ def format_erkennen(
             "utf-8", tabellen.TRENNZEICHEN, dez, "." if dez == "," else "", dfmt, kopf, daten,
             blatt=t.blatt, startzeile=start, blaetter=list(t.blaetter),
         )
-    text, kod = dekodieren(Path(datei).read_bytes(), kodierung)
+    roh_bytes = Path(datei).read_bytes()
+    text, kod = dekodieren(roh_bytes, kodierung)
     trenn = trennzeichen_erkennen(text) if trennzeichen in ("auto", "", None) else trennzeichen
     roh = csv_lesen(text, trenn)
     # ab rc3 (S3.1): Titelzeilen über der Kopfzeile („Rechnungsexport Oktober“) – Zeile vorschlagen oder vorgeben
@@ -840,7 +853,8 @@ def format_erkennen(
     tau = "." if dez == "," else ""
     treffer = {f: sum(_ist_datum(w, f) for w in werte) for f in DATUMSFORMATE}
     datum = max(DATUMSFORMATE, key=lambda f: treffer[f]) if any(treffer.values()) else "%d.%m.%Y"
-    return Format(kod if kod != "utf-8-sig" else "utf-8-sig", trenn, dez, tau, datum, kopf, daten, startzeile=start)
+    return Format(kod, trenn, dez, tau, datum, kopf, daten, startzeile=start,
+                  kodierung_unsicher=kodierung_unsicher(roh_bytes, kodierung))
 
 
 AUFFUELLEN_HINWEIS = (
@@ -848,21 +862,27 @@ AUFFUELLEN_HINWEIS = (
 )
 
 
-def auffuellen_zeilen(fmt: Format, spalte: str | None) -> dict[int, str]:
+def auffuellen_zeilen(fmt: Format, spalte: str | None, zuordnung: dict[str, str] | None = None) -> dict[int, str]:
     """Ab rc3 (S3.2): Datenzeilen (Index in ``fmt.zeilen``) ohne Rechnungsnummer unter einer Zeile mit Nummer ->
-    übernommene Nummer. Leer, wenn jede Zeile ihre Nummer trägt."""
+    übernommene Nummer. Leer, wenn jede Zeile ihre Nummer trägt. Mit ``zuordnung`` (rc4, Befund 1) zählt eine Zeile
+    mit Summenwort, aber Menge und Einzelpreis, als Folgezeile (sie wird eine Position, nie überspringen)."""
     if not spalte or spalte not in fmt.kopf:
         return {}
     i = fmt.kopf.index(spalte)
     aus: dict[int, str] = {}
     letzte = ""
+    from . import csv_zeilen
     from .werte import ist_summenzeile
 
+    felder_pos = {n: {"spalte": zuordnung[n]} for n in ("BT-129", "BT-130", "BT-146") if zuordnung and zuordnung.get(n)}
     for n, z in enumerate(fmt.zeilen):
         w = z[i].strip() if i < len(z) else ""
-        if ist_summenzeile(z, w):  # ab rc3 (S3.3): „Summe“/„Seite 1 von 1“ ist keine Folgezeile
-            continue
-        if w:
+        summe = ist_summenzeile(z, w)
+        if summe:  # ab rc3 (S3.3): „Summe“/„Seite 1 von 1“ ist keine Folgezeile – außer mit Menge und Preis (rc4)
+            art = csv_zeilen.summenzeile_art(dict(zip(fmt.kopf, z)), felder_pos)[0] if felder_pos else "summe"
+            if art not in ("position", "unsicher"):
+                continue
+        if w and not summe:
             letzte = w
         elif letzte:
             aus[n] = letzte
@@ -870,7 +890,7 @@ def auffuellen_zeilen(fmt: Format, spalte: str | None) -> dict[int, str]:
 
 
 def auffuellen_noetig(fmt: Format, zuordnung: dict[str, str]) -> bool:
-    return bool(auffuellen_zeilen(fmt, zuordnung.get("BT-1")))
+    return bool(auffuellen_zeilen(fmt, zuordnung.get("BT-1"), zuordnung))
 
 
 def _belegt(z: list[str]) -> int:
@@ -1052,6 +1072,16 @@ BRUTTO_WARNUNG = (
 )
 
 
+def klingt_netto(spalte: str) -> bool:
+    """Ab rc4 (Fall G): „Rechnungsbetrag netto“, „Gesamtbetrag (netto)“ -> True; Gegenstück zu ``klingt_brutto``."""
+    n = _norm(str(spalte or ""))
+    return "netto" in n and not klingt_brutto(n)
+
+
+# ab rc4 (Fall G): Felder, die Bruttobeträge erwarten – „Rechnungsbetrag netto“ wird nie als Brutto vorgeschlagen
+BRUTTOFELDER = ("BT-112", "BT-115")
+
+
 def klingt_brutto(spalte: str) -> bool:
     """„Preis brutto“, „Einzelpreis inkl. MwSt“, „Price incl. VAT“ -> True."""
     return bool(re.search(r"brutto|inkl|incl", _norm(str(spalte or ""))))
@@ -1071,6 +1101,8 @@ BT_ZU_FELD = {
     "BT-131": "gesamtpreis_position",  # Nettobetrag der Rechnungsposition (nur Kontrolle)
     "BT-152": "steuer",  # Umsatzsteuersatz der Position
     "BT-81": "zahlungsart",  # Code für die Zahlungsart
+    "BT-3": "belegart",  # ab rc4 (L03): Belegart (Code oder Wort)
+    "BT-120": "steuerhinweis",  # ab rc4 (L03): Grund der Steuerbefreiung
 }
 
 _BT_IM_KOPF = re.compile(r"(?<![0-9a-z])bt[\s_\-.]*0*([0-9]{1,3})(?![0-9])", re.IGNORECASE)
@@ -1164,6 +1196,7 @@ def _spalten_nach_namen(
                     if (n == w if genau else len(w) >= 4 and n.startswith(w) and _endung_passt(f, n[len(w) :]))
                     # ab rc3 (A1): „Preis brutto“, „Einzelpreis inkl. MwSt“ nie still als Nettobetrag
                     and not (f in NETTOFELDER and klingt_brutto(n))
+                    and not (f in BRUTTOFELDER and klingt_netto(n))  # ab rc4 (Fall G)
                 ]
                 if treffer:
                     aus[f] = frei.pop(treffer[0])
@@ -1185,12 +1218,23 @@ STEUER_FEHLT = (
 )
 
 
+STEUER_BERECHNET_HINWEIS = (
+    "Ohne Steuerbetrag rechnet Fakturafalter die Umsatzsteuer je Steuersatz selbst (EN 16931) und vermerkt das im "
+    "Protokoll. Das geht nur, wenn die Datei vollständig gelesen wurde. Wer streng prüfen will, ordnet „Summe USt“ zu."
+)
+
+
 def fehlende_steuer(zuordnung: dict[str, str], ohne_steuer: bool = False) -> list[str]:
-    """[STEUER_FEHLT], wenn keine Spalte die Umsatzsteuer liefert. ``ohne_steuer``: Kleinunternehmer oder nur 0 %
-    in der Steuerspalte – dann gibt es keinen Steuerbetrag."""
+    """Ab rc4 immer leer: Der Steuerbetrag ist keine Pflicht mehr (fehlt er, berechnet ihn die App, siehe
+    ``steuer_hinweis``). Die Funktion bleibt für ältere Aufrufer."""
+    return []
+
+
+def steuer_hinweis(zuordnung: dict[str, str], ohne_steuer: bool = False) -> str:
+    """Ab rc4: Hinweistext für den Assistenten, wenn keine Spalte die Umsatzsteuer liefert, sonst leer."""
     if ohne_steuer or any(zuordnung.get(f) for f in STEUERQUELLEN):
-        return []
-    return [STEUER_FEHLT]
+        return ""
+    return STEUER_BERECHNET_HINWEIS
 
 
 def nur_ohne_steuer(werte: list[str]) -> bool:

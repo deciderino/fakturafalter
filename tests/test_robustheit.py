@@ -248,12 +248,23 @@ def test_nur_pdf_schiedsrichter():
         h = pe.summen_schiedsrichter(kopf, ps, {}, zeilen, None)
     finally:
         pe.summenblock = orig
-    assert (
-        h
-        and h[0] == "info"
-        and kopf["BT-109"][0] == D("100.00")
-        and kopf["BT-110"][0] == D("19.00")
-    )
+    # rc4 (Fall A): gelesene Werte werden nie ersetzt; Widerspruch -> „pruefen“ mit Vorschlag, kopf bleibt
+    assert h and h[0] == "pruefen" and "Vorschlag" in h[1]
+    assert kopf["BT-109"][0] == D("19.00") and kopf["BT-110"][0] == D("100.00")
+
+
+def test_nur_pdf_schiedsrichter_ergaenzt_nur_fehlende_werte():
+    kopf = {"BT-109": (D("100.00"), None), "BT-112": (D("119.00"), None)}
+    ps = [pdferkennung.PosRoh(**{**_posroh_leer(), "menge": D(1), "einzelpreis": D("100.00"), "gesamt": D("100.00"), "preiseinheit": D(1)})]
+    import fakturafalter.pdferkennung as pe
+
+    orig = pe.summenblock
+    try:
+        pe.summenblock = lambda pv, z: [(D("100.00"), []), (D("19.00"), []), (D("119.00"), [])]
+        h = pe.summen_schiedsrichter(kopf, ps, {}, [], None)
+    finally:
+        pe.summenblock = orig
+    assert h is None  # gelesene Werte gehen auf, die fehlende USt wird nicht erfunden (die rechnet rechnen.berechnen)
 
 
 def _posroh_leer():

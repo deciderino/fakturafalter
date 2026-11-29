@@ -633,6 +633,12 @@ class CsvAssistent(_Assistent):
 
     def _kodierung_zeigen(self) -> None:
         kod = self.fmt.kodierung if self.fmt and not self.fmt.ist_tabelle else ""
+        if kod == "cp1252" and self.fmt.kodierung_unsicher:  # ab rc4 (Befund 2): nur geraten
+            self.l_kod.setText(_(
+                "Zeichensatz vermutet: Windows-1252. Die Datei enthält Zeichen, die auch aus einer alten DOS-Datei "
+                "stammen könnten. Stimmen Namen oder Umlaute in der Vorschau nicht, oben „DOS (cp850)“ wählen."))
+            self.l_kod.setVisible(True)
+            return
         if kod not in SELTENE_KODIERUNG:
             self.l_kod.setVisible(False)
             return
@@ -1023,7 +1029,7 @@ class CsvAssistent(_Assistent):
         self._aufgefuellt = []
         if self.art == "bloecke" or not self.fmt or not spalte:
             return False
-        zeilen = ce.auffuellen_zeilen(self.fmt, spalte)
+        zeilen = ce.auffuellen_zeilen(self.fmt, spalte, self.zuordnung())
         kopf = getattr(self, "_map_kopf", None) or []
         if not zeilen or spalte not in kopf:
             return bool(zeilen)
@@ -1165,6 +1171,9 @@ class CsvAssistent(_Assistent):
         warnungen = [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto]
         if self._auffuellen_zeigen(z.get("BT-1")):
             warnungen.append(_(ce.AUFFUELLEN_HINWEIS))
+        st_hinweis = ce.steuer_hinweis(self._alle_zuordnungen(), self._ohne_steuer(self._alle_zuordnungen()))
+        if st_hinweis:  # ab rc4: Steuerbetrag ist keine Pflicht mehr
+            warnungen.append(_(st_hinweis))
         unsicher = self._unsichere_spalten()
         if unsicher:
             warnungen.append(_(UNSICHER_HINWEIS).format(spalten=", ".join(f"„{s}“" for s in unsicher)))

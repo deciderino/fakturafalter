@@ -317,6 +317,9 @@ class Rechnung:
     kontrolle: dict[str, Decimal] = field(default_factory=dict)  # z.B. {"BT-112": ...} laut Quelle
     steuer_quelle: list[SteuerQuelle] = field(default_factory=list)  # Steuerblock je Satz laut Quelle (ab rc3)
     # ab rc3: die Quelle muss die Umsatzsteuer liefern (CSV/Excel/PDF). Ohne Steuerbetrag -> „prüfen“.
+    steuer_berechnen: bool = False  # ab rc4: fehlt die Steuer in der Quelle, darf die App sie berechnen (CSV/Excel)
+    steuer_berechnet: bool = False  # ab rc4: Merker – die Umsatzsteuer stammt von der App (Weg A), nicht aus der Quelle
+    einlesung_luecken: list[str] = field(default_factory=list)  # ab rc4: Gründe, warum die Einlesung nicht vollständig ist
     steuer_pflicht: bool = False
     rechenweg: str = ""  # erkannter Rechenweg der Steuer: A (je Satz), B (je Zeile gerundet), C, block, brutto
     ausgabeformat: str = "ZUGFERD_EN16931"
@@ -327,8 +330,9 @@ class Rechnung:
     sicht: dict = field(default_factory=dict)  # Darstellung Sichtseite (Profil, nicht XML)
     profil: str = ""  # Name des CSV-Profils (für Gegenprüfung/Anlernen)
     zu_abschlaege: list[ZuAbschlag] = field(default_factory=list)  # BG-20/BG-21
-    vorausbezahlt: Decimal = Decimal("0")  # BT-113 laut Quelle (geht in die Summen)
-    rundung: Decimal = Decimal("0")  # BT-114
+    # ab rc4 (Summenregel): None = die Quelle liefert den Wert nicht (die App nimmt 0,00 an), 0 = ausdrücklich geliefert
+    vorausbezahlt: Decimal | None = None  # BT-113 laut Quelle (geht in die Summen)
+    rundung: Decimal | None = None  # BT-114
     bezuege: list[Rechnungsbezug] = field(default_factory=list)  # BG-3
     lieferung: Lieferung = field(default_factory=Lieferung)  # BG-13
     referenzen: Referenzen = field(default_factory=Referenzen)

@@ -23,7 +23,7 @@ def _bis_zuordnung(d, qapp, datei):
     assert d.i == 2
 
 
-def test_ohne_steuerspalte_kein_weiter_mit_hinweis(fenster, qapp, tmp_path):
+def test_ohne_steuerspalte_weiter_mit_hinweis_steuer_wird_berechnet(fenster, qapp, tmp_path):
     from fakturafalter.gui.datenassistent import CsvAssistent
 
     zeilen = (BEISPIELE / "variante-a_positionen_utf8.csv").read_text(encoding="utf-8").splitlines()
@@ -31,8 +31,10 @@ def test_ohne_steuerspalte_kein_weiter_mit_hinweis(fenster, qapp, tmp_path):
     alt.write_text("\n".join(z.rsplit(",", 1)[0] for z in zeilen) + "\n", encoding="utf-8")
     d = CsvAssistent(fenster, fenster)
     _bis_zuordnung(d, qapp, alt)
-    assert not d.b_weiter.isEnabled()
-    assert "Steuerbetrag" in d.l_fehlt.text() and "eins davon genügt" in d.l_fehlt.text()
+    # rc4 (Summenregel): kein Pflichtfeld mehr – „Weiter“ geht, ein Hinweis sagt, dass die App die Steuer selbst rechnet
+    assert d.b_weiter.isEnabled()
+    assert "Steuerbetrag" not in d.l_fehlt.text()
+    assert "rechnet Fakturafalter die Umsatzsteuer je Steuersatz selbst" in d.l_warnung.text()
     d.reject()
 
 
@@ -95,8 +97,9 @@ def test_block_assistent_steuerblock_erfuellt_pflicht(qapp):
 
 def test_block_assistent_ohne_steuerbetrag_hinweis(qapp):
     s = _spalten_je_block(qapp, None)
-    assert "○  Steuerbetrag – fehlt noch" in s.l_pflicht.text()
-    assert "eins davon genügt" in s.l_pflicht_status.text()
+    # rc4: Steuerbetrag ist optional (rc3: Pflicht, „eins davon genügt“)
+    assert "○  Steuerbetrag – optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst" in s.l_pflicht.text()
+    assert s.l_pflicht_status.text() == "Alle Pflichtangaben der Rechnung sind zugeordnet."
     s.close()
 
 
@@ -117,5 +120,18 @@ def test_englische_texte_fuer_steuerquellen_und_gruppen():
         assert texte._(ce.FELD["BT-115"][1]) == "Amount due"
         assert texte._(ce.GRUPPE_TITEL["summen"]) == "Totals and VAT"
         assert "one of them is enough" in texte._(ce.STEUER_FEHLT)
+    finally:
+        texte.sprache_setzen("de")
+
+
+def test_rc4_hinweis_steuer_wird_berechnet_hat_englische_fassung():
+    from fakturafalter import csv_einrichtung as ce
+    from fakturafalter.gui import texte
+
+    texte.sprache_setzen("en")
+    try:
+        t = texte._(ce.STEUER_BERECHNET_HINWEIS)
+        assert t != ce.STEUER_BERECHNET_HINWEIS and "calculates the VAT per tax rate itself" in t
+        assert "optional" in texte._("optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst")
     finally:
         texte.sprache_setzen("de")

@@ -62,6 +62,11 @@ class Info(str):
     """Hinweistext der Stufe „info“ in der Fehlerliste einer Rechnung (ab rc3, S3.2)."""
 
 
+class Unvollstaendig(Info):
+    """Eine übersprungene Zeile trug Zahlen (ab rc4, Summenregel): die Einlesung gilt nicht als vollständig, die App
+    berechnet dann keine fehlende Umsatzsteuer."""
+
+
 def _trennzeichen_zweifel(roh: str, dezimal: str, tausender: str) -> bool:
     """Steht das „andere“ Trennzeichen im Wert, ohne dass es eine gültige Tausendergruppe bildet?
     Beispiel Profil „,“/„.“: „1.234,50“ ist eindeutig, „2.5“ nicht (2,5 oder 25?)."""
@@ -298,8 +303,11 @@ def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
         r.spalten = {  # Platzhalter im Layout (rc2): nur Kopfwerte, keine Positionsspalten
             k: v for k, v in (spalten.get(nr) or {}).items() if k not in pos_spalten
         }
+        r.steuer_berechnen = True  # ab rc4: CSV/Excel – fehlt die Steuer in der Quelle, darf die App sie berechnen
         for f in fehler:
             r.hinweis("pruefen" if isinstance(f, Pruefen) else "info" if isinstance(f, Info) else "fehler", f)
+            if isinstance(f, Unvollstaendig):
+                r.einlesung_luecken.append(str(f))
         r.herkunft.setdefault("_kodierung", Herkunft(f"erkannt: {kod}", 1.0))
         r.profil = str(
             profil.get("profil") or profil.get("name") or Path(profil.get("_datei", "profil")).stem
@@ -501,8 +509,39 @@ def _csv(text: str, profil: dict, pfad: Path):
         sa, art_sa = _satzart(row) if satzart else ("", None)
         if (not satzart or art_sa is None) and ist_summenzeile(werte, "" if fortlaufend else row.get(schl) or ""):
             text = " ".join(w.strip() for w in werte if w.strip())
-            _hinweis_an_letzte(Info(f"Zeile {zeile}: Summen- oder Seitenzeile übersprungen („{text[:60]}“)"))
-            continue
+            from . import csv_zeilen
+
+            art_s, zahlen = csv_zeilen.summenzeile_art(row, felder.get("position", {}))
+            if art_s == "unsicher":
+                _hinweis_an_letzte(
+                    Pruefen(f"Zeile {zeile}: „{text[:60]}“ sieht wie eine Summenzeile aus, hat aber Menge und Preis "
+                            "und keine Einheit – wurde als Position gelesen. Bitte prüfen (Summenzeile oder echte Position?)")
+                )
+            elif art_s == "summe":
+                laufend = csv_zeilen.laufende_summen(gruppen[letzter][1] if letzter in gruppen else [])
+                typ_roh = feldsatz(row, {n: felder["position"][n] for n in zahlen}, zeile, [])
+                typ = {n: typ_roh[n][0] for n in zahlen if n in typ_roh}
+                if len(typ) < len(zahlen):
+                    _hinweis_an_letzte(Pruefen(f"Zeile {zeile}: Summenzeile „{text[:60]}“ mit nicht lesbaren Zahlen – "
+                                               "nicht als Position gelesen. Bitte prüfen"))
+                else:
+                    ok, abw = csv_zeilen.summenzeile_bestaetigt(typ, laufend)
+                    if ok:
+                        _hinweis_an_letzte(Info(f"Zeile {zeile}: Summenzeile bestätigt („{text[:60]}“, "
+                                                "Beträge entsprechen der laufenden Summe der Positionen)"))
+                    else:
+                        teile = "; ".join(
+                            f"{n}: {w} statt {' bzw. '.join(map(str, m)) if m else 'keine Vergleichssumme'}"
+                            for n, w, m in abw
+                        )
+                        _hinweis_an_letzte(Pruefen(
+                            f"Zeile {zeile}: Summenzeile „{text[:60]}“ (nicht als Position gelesen) passt nicht zur "
+                            f"laufenden Summe der Positionen ({teile}). Fehlt eine Position? Bitte prüfen"))
+            if art_s in ("summe", "leer"):
+                if art_s == "leer":
+                    _hinweis_an_letzte(Info(f"Zeile {zeile}: Summen- oder Seitenzeile übersprungen („{text[:60]}“)"))
+                continue
+            # „position“/„unsicher“: weiter wie eine normale Zeile (nichts geht verloren)
         if not satzart and i > letzte_mit_nummer >= 0 and not (row.get(schl) or "").strip():
             from . import csv_zeilen
 
@@ -544,7 +583,11 @@ def _csv(text: str, profil: dict, pfad: Path):
                 )
                 g[1].append(roh)
             elif art_sa in ("skip", "ignorieren", "leer"):
-                pass
+                from . import csv_zeilen as _cz
+
+                if _cz.position_hat_zahlen(row, felder.get("position", {})):
+                    g[2].append(Unvollstaendig(f"Zeile {zeile}: übersprungen (Satzart „{sa}“), enthält aber Zahlen "
+                                               "in Menge, Preis oder Betrag"))
             else:
                 g[2].append(f"Zeile {zeile}: unbekannte Satzart „{sa}“")
         else:  # zeile_je_position
@@ -566,6 +609,7 @@ def _csv(text: str, profil: dict, pfad: Path):
                         )
             for f in gleich:
                 g[0].setdefault("_roh_" + f, (row.get(f), None))
+            _kopfwerte_nachtragen(g, k, felder, gleich, pos_spalten, zeile, pfad)
             _zeile_je_position(g, feldsatz, row, felder, zeile, pfad, tz)
     if vorab and gruppen:
         next(iter(gruppen.values()))[2].extend(vorab)
@@ -633,6 +677,31 @@ def _spalten_merken(sp: dict, row: dict) -> None:
     for k, v in row.items():
         if k and v is not None and str(v).strip():
             sp.setdefault(str(k).strip(), str(v).strip())
+
+
+def _kopfwerte_nachtragen(g, k: dict, felder: dict, gleich: list, pos_spalten: set, zeile: int, pfad: Path) -> None:
+    """Ab rc4 (Fall B): Kopfwerte stehen nicht immer in der ersten Zeile (Anzahlung nur in Zeile 2, Summen in der
+    letzten Zeile). Für jede zugeordnete reine Kopfspalte gilt der erste nicht leere Wert (Info „aus Zeile n“);
+    zwei verschiedene nicht leere Werte -> „prüfen“; derselbe Wert in jeder Zeile zählt einmal. Spalten in
+    ``kopf_muss_gleich_sein`` prüft schon der Aufruf davor, Spalten, die auch ein Positionsfeld füllen, dürfen je Zeile
+    verschieden sein."""
+    erste = g[0]
+    for f, d in (felder.get("kopf") or {}).items():
+        if not isinstance(d, dict) or not d.get("spalte") or f not in k:
+            continue
+        sp = str(d["spalte"]).strip()
+        if sp in pos_spalten or sp in {str(x).strip() for x in gleich}:
+            continue
+        neu, herkunft = k[f]
+        if neu is None or neu == "":
+            continue
+        alt = erste.get(f, (None, None))[0]
+        if alt is None or alt == "":
+            erste[f] = (neu, Herkunft(f"csv:{pfad.name} Zeile {zeile} Spalte {sp}", 1.0))
+            g[2].append(Info(f"Kopfwert „{sp}“ steht erst in Zeile {zeile}: {neu} – übernommen"))
+        elif neu != alt:
+            g[2].append(Pruefen(f"Zeile {zeile}: Kopfwert „{sp}“ weicht innerhalb der Rechnung ab "
+                                f"({neu} statt {alt}) – bitte in der Quelle klären"))
 
 
 def _zeile_je_position(g, feldsatz, row, felder, zeile, pfad, tz) -> None:

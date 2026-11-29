@@ -525,10 +525,22 @@ BELEG_NAMEN = {"BT-3": "Belegart", "BT-25": "Bezugsrechnung"}
 _GUTSCHRIFT = re.compile(r"\bgutschrift\b", re.I)
 
 
+# ab rc4 (Fall F, Q8): Titel, die weder „Rechnung“ noch „Gutschrift“ sind, leitet die App nicht ab (384 nie automatisch)
+BELEG_UNKLAR = "unklar"
+_BELEG_ANDERS = re.compile(
+    r"korrektur|storno|berichtigung|abschlag|teilrechnung|schlussrechnung|pro[\s\-]?forma|angebot|lieferschein",
+    re.I,
+)
+
+
 def belegart_code(text: str) -> str:
-    """Titel im Druck -> BT-3: enthält er das Wort „Gutschrift“, 381 (Credit Note), sonst 380. Self-Billing
-    (389) und Korrektur (384) werden nicht aus dem Druck abgeleitet."""
-    return "381" if _GUTSCHRIFT.search(str(text or "")) else "380"
+    """Titel im Druck -> BT-3: enthält er das Wort „Gutschrift“, 381 (Credit Note); Korrektur, Storno, Berichtigung,
+    Abschlag, Teil-/Schlussrechnung, Proforma, Angebot, Lieferschein -> „unklar“ (ab rc4: Zu prüfen, 384 wird nie aus
+    dem Druck abgeleitet); sonst 380."""
+    t = str(text or "")
+    if _GUTSCHRIFT.search(t):
+        return "381"
+    return BELEG_UNKLAR if _BELEG_ANDERS.search(t) else "380"
 
 
 def bezug_zerlegen(text: str) -> tuple[str, date | None]:
@@ -630,7 +642,7 @@ def soll_wert(r: Rechnung, feld: str):
             "BT-70": r.lieferung.name or None,
             "BT-22": "\n".join(t for t, _c in r.bemerkungen) or None,
             "BT-115": r.kontrolle.get("BT-115"),
-            "BT-113": r.vorausbezahlt or None,
+            "BT-113": r.vorausbezahlt if r.vorausbezahlt else None,  # 0,00 wird im Druck nicht gesucht
             "BT-83": r.zahlung.verwendungszweck or None,
         }.get(feld)
     if feld in KAEUFER_FELDER:
@@ -3426,6 +3438,10 @@ def lernen(
         v["erkennung"] = {"texte": list(dict.fromkeys(texte)), "kennungen": kennungen}
         roh = v["profil"] + "|" + "|".join(sorted(texte + kennungen))
         v["kennung"] = hashlib.sha1(roh.encode("utf-8")).hexdigest()[:8]
+    try:  # ab rc4 (Fall C, F): was im Druck steht, ohne gelesen zu werden – die Kontrolle darf das Lernen nie verhindern
+        layout_kontrolle_lernen(v, r, zeilen)
+    except Exception:  # noqa: BLE001
+        log.exception("Layout-Kontrolle konnte nicht gelernt werden")
     return v, quote
 
 
@@ -3811,6 +3827,196 @@ BELEGART_FEHLT = (
     "Gutschrift? Bitte prüfen."
 )
 
+BELEGART_UNKLAR = (
+    "Belegart unklar: Der Titel „{titel}“ ist weder Rechnung noch Gutschrift (z. B. Korrektur, Storno, Abschlag, "
+    "Proforma). Fakturafalter leitet die Belegart nicht aus dem Druck ab – bitte prüfen und die Rechnung "
+    "bei Bedarf mit der richtigen Belegart neu anlegen."
+)
+
+
+# ---------------------------------------------------------------- Layout-Kontrolle (ab rc4, Fälle C und F)
+# Beim Anlernen merkt sich die Vorlage, was im Druck steht (Titel und Wörter ohne Rahmen). Beim Lesen von „Nur PDF“
+# prüft die App, ob der Druck Wörter trägt, die das gelernte Layout nicht kennt: ein anderer Belegtitel, Abzüge ohne
+# Rahmen („Anzahlung“, „Zuschlag“ …) und gedruckte Beträge, die nicht zur Rechnung passen. Keine Oberfläche, kein Schalter.
+LAYOUT_KONTROLLE = "layout_kontrolle"
+# Titelwörter, die die Belegart ändern (auch mit Nummer in der Titelzeile) bzw. nur Bezüge sein können (ohne Ziffern)
+_TITEL_ART = (
+    ("korrektur", re.compile(r"korrektur", re.I)),
+    ("storno", re.compile(r"storno", re.I)),
+    ("berichtigung", re.compile(r"berichtigung", re.I)),
+    ("gutschrift", re.compile(r"gutschrift", re.I)),
+    ("abschlag", re.compile(r"abschlag", re.I)),
+    ("teilrechnung", re.compile(r"teilrechnung", re.I)),
+    ("schlussrechnung", re.compile(r"schlussrechnung", re.I)),
+    ("proforma", re.compile(r"pro[\s\-]?forma", re.I)),
+)
+_TITEL_BEZUG = (
+    ("angebot", re.compile(r"^angebot", re.I)),
+    ("lieferschein", re.compile(r"^lieferschein", re.I)),
+)
+# Zahlungswörter: Abzüge, die nirgends gelesen werden, und Betragswörter, die zur Rechnung passen müssen
+_ABZUG_WOERTER = (
+    ("anzahlung", re.compile(r"anzahlung|vorauszahlung|abschlagszahlung|abschlag|bereits\s+gezahlt", re.I)),
+    ("zuschlag", re.compile(r"zuschlag", re.I)),
+    ("rundung", re.compile(r"rundung", re.I)),
+)
+_BETRAG_WOERTER = (
+    ("zahlbetrag", re.compile(r"(?:offene[rn]?\s+)?zahlbetrag|zahlungsbetrag", re.I)),
+    ("offener betrag", re.compile(r"offene[rn]?\s+betrag|restbetrag|zu\s+zahlen", re.I)),
+    ("bruttosumme", re.compile(r"bruttosumme", re.I)),
+    ("endbetrag", re.compile(r"endbetrag", re.I)),
+    ("gesamtbetrag", re.compile(r"gesamtbetrag", re.I)),
+)
+_KEIN_TITEL = re.compile(r"\b(nr|nummer|vom|zu|zum|zur|gemäß|laut|nach|und|für)\b|[:@]", re.I)
+
+
+def _vor_der_tabelle(pv: dict | None, zeilen: list[Zeile]) -> list[Zeile]:
+    """Zeilen der ersten Seite über der Positionstabelle (Kopf, Anschrift, Titel)."""
+    if not zeilen:
+        return []
+    erste = zeilen[0].seite
+    out = []
+    for z in zeilen:
+        if z.seite != erste:
+            break
+        if pv and pv.get("kopf") and _passt_zeile(pv["kopf"], z):
+            break
+        out.append(z)
+    return out
+
+
+def titel_begriffe(zeilen: list[Zeile], pv: dict | None) -> list[tuple[str, str]]:
+    """Belegtitel-Wörter über der Tabelle -> [(Begriff, Zeilentext)]. Nur kurze Titelzeilen (höchstens fünf Wörter);
+    „Angebot“/„Lieferschein“ nur am Zeilenanfang und ohne Ziffern (sonst ist es ein Bezug, kein Titel)."""
+    out: list[tuple[str, str]] = []
+    for z in _vor_der_tabelle(pv, zeilen):
+        t = z.text.strip()
+        if not t or len(z.woerter) > 5:
+            continue
+        for name, rx in _TITEL_ART:
+            if rx.search(t):
+                out.append((name, t))
+        if not any(c.isdigit() for c in t) and not _KEIN_TITEL.search(t):
+            for name, rx in _TITEL_BEZUG:
+                if rx.search(t):
+                    out.append((name, t))
+    return out
+
+
+def titel_im_druck(zeilen: list[Zeile], pv: dict | None) -> str:
+    """Belegtitel (Zeile mit „Rechnung“ oder einem Titelwort über der Tabelle), sonst leer – für die Vorlage."""
+    for z in _vor_der_tabelle(pv, zeilen):
+        t = z.text.strip()
+        if t and len(z.woerter) <= 5 and re.search(r"rechnung|gutschrift|korrektur|storno|angebot|lieferschein", t, re.I) \
+                and not _KEIN_TITEL.search(t.replace("Rechnungs", "").replace("rechnungs", "")):
+            return norm(t)
+    return ""
+
+
+def _nach_tabellenende(prot: list) -> tuple[int, float] | None:
+    for z, grund in prot:
+        if grund.startswith("Tabellenende"):
+            return z.seite, z.top
+    return None
+
+
+def _zahlungswoerter(zeilen: list[Zeile], ab: tuple[int, float]) -> list[dict]:
+    """Zahlungs- und Betragswörter mit Betrag unter dem Tabellenende -> [{art, wort, betrag, seite, text}]."""
+    out = []
+    for z in zeilen:
+        if (z.seite, z.top) < ab:
+            continue
+        bs = [b for w in z.woerter for b in betraege(w.t)]  # betraege() liest ein einzelnes Wort
+        if not bs:
+            continue
+        betrag = bs[-1][0]
+        for art, liste in (("abzug", _ABZUG_WOERTER), ("betrag", _BETRAG_WOERTER)):
+            for wort, rx in liste:
+                m = rx.search(z.text)
+                if m and betrag != 0:
+                    beginn = z.text.rfind(" ", 0, m.start()) + 1  # ab dem Wortanfang („Mindermengenzuschlag“)
+                    out.append({"art": art, "wort": wort, "betrag": betrag, "seite": z.seite,
+                                "text": z.text[beginn:].strip()})
+    return out
+
+
+def _gelesene_betraege(r: Rechnung, art: str, wort: str) -> set[Decimal]:
+    s = r.summen
+    if art == "abzug":
+        if wort == "anzahlung":
+            return {abs(r.vorausbezahlt or Decimal(0))}
+        if wort == "rundung":
+            return {abs(r.rundung or Decimal(0))}
+        return {abs(za.betrag) for za in r.zu_abschlaege if za.betrag} | {
+            abs(za.betrag) for p in r.positionen for za in p.zu_abschlaege if za.betrag
+        }
+    return {s.netto, s.ust, s.brutto, s.zahlbar, s.vorausbezahlt, s.brutto - (s.vorausbezahlt or Decimal(0))}
+
+
+def layout_funde(r: Rechnung, zeilen: list[Zeile], pv: dict | None, prot: list) -> tuple[list, list, object]:
+    """Was im Druck steht und die Rechnung nicht erklärt -> (Titel-Funde, Zahlungs-Funde). Zahlungs-Funde nur unter dem
+    Tabellenende (die Positionen selbst heißen auch einmal „Zuschlag“); ohne erkanntes Tabellenende keine."""
+    titel = titel_begriffe(zeilen, pv)
+    ab = _nach_tabellenende(prot)
+    zahl: list[dict] = []
+    summen = None
+    if ab is not None:
+        rr = copy.deepcopy(r)
+        rechnen.berechnen(rr)
+        summen = rr.summen
+        for f in _zahlungswoerter(zeilen, ab):
+            if abs(f["betrag"]) not in {abs(x) for x in _gelesene_betraege(rr, f["art"], f["wort"]) if x is not None}:
+                zahl.append(f)
+    return titel, zahl, summen
+
+
+def layout_kontrolle_lernen(v: dict, r: Rechnung, zeilen: list[Zeile], prot: list | None = None) -> None:
+    """Beim Anlernen: Titel und die Zahlungswörter ohne Rahmen als „so ist das Layout“ in die Vorlage schreiben."""
+    pv = v.get("positionen")
+    if prot is None and pv:
+        prot = []
+        positionen_auslesen(pv, zeilen, prot)
+    titel, zahl, _s = layout_funde(r, zeilen, pv, prot or [])
+    alt = v.get(LAYOUT_KONTROLLE) or {}
+    titel_alt = [t for t in alt.get("titel", []) if isinstance(t, str)]
+    t_neu = titel_im_druck(zeilen, pv)
+    woerter = sorted({*(w for w in alt.get("woerter", []) if isinstance(w, str)), *(f["wort"] for f in zahl),
+                      *(f"titel:{b}" for b, _t in titel)})
+    v[LAYOUT_KONTROLLE] = {"titel": list(dict.fromkeys([*titel_alt, *([t_neu] if t_neu else [])]))[-5:],
+                           "woerter": woerter}
+
+
+LAYOUT_NEU = "Layout im Anlernen neu lernen oder Beleg prüfen."
+
+
+def layout_kontrolle_pruefen(v: dict, r: Rechnung, zeilen: list[Zeile], prot: list) -> list[tuple[str, str, str | None]]:
+    """Beim Lesen (Nur PDF): Hinweise „prüfen“ für Titel, Zahlungswörter ohne Rahmen und unpassende gedruckte Beträge.
+    Alte Vorlagen ohne Block ``layout_kontrolle`` gelten mit leerer Liste (feste Wortliste, nichts ist gelernt)."""
+    gelernt = set((v.get(LAYOUT_KONTROLLE) or {}).get("woerter") or [])
+    titel, zahl, s = layout_funde(r, zeilen, v.get("positionen"), prot)
+    out: list[tuple[str, str, str | None]] = []
+    for begriff, text in dict.fromkeys(titel):
+        if f"titel:{begriff}" in gelernt:
+            continue
+        if begriff == "gutschrift" and r.art == "381":
+            continue
+        out.append(("pruefen", f"Layout-Kontrolle: Der Beleg trägt den Titel „{text}“ ({begriff}); die gelernte Vorlage kennt "
+                    f"nur „Rechnung“. {LAYOUT_NEU}", "BT-3"))
+        break  # höchstens ein Hinweis je Prüfung
+    abzug = [f for f in zahl if f["art"] == "abzug" and f["wort"] not in gelernt]
+    if abzug:
+        f = abzug[0]
+        feld = {"anzahlung": "BT-113", "rundung": "BT-114", "zuschlag": "BT-99"}[f["wort"]]
+        out.append(("pruefen", f"Layout-Kontrolle: Im Druck steht „{f['text']}“ (Seite {f['seite'] + 1}), aber kein Rahmen der "
+                    f"Vorlage liest diesen Betrag – er fehlt in der Rechnung ({_betrag_de(f['betrag'])}). {LAYOUT_NEU}", feld))
+    betrag = [f for f in zahl if f["art"] == "betrag" and f["wort"] not in gelernt]
+    if betrag:
+        f = betrag[0]
+        out.append(("pruefen", f"Layout-Kontrolle: Im Druck steht „{f['text']}“ (Seite {f['seite'] + 1}), die Rechnung ergibt "
+                    f"Brutto {_betrag_de(s.brutto)} und Zahlbetrag {_betrag_de(s.zahlbar)}. {LAYOUT_NEU}", "BT-115"))
+    return out
+
+
 
 # ---------------------------------------------------------------- Steuer-Sonderfälle und Fremdwährung (ab 0.9.7)
 _WZ = r"US\$|SFr\.|sFr\.|Fr\.|[€$£¥]|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])"
@@ -3993,6 +4199,7 @@ def nur_pdf(
     kopf: dict = {}
     brueche: dict[str, str] = {}
     bezug = None
+    belegart_unklar = ""
     for f, regel in v["felder"].items():
         if f == ANSCHRIFT_BLOCK:
             block = vorlage_anschrift_lesen(v, regel, zeilen, brueche)
@@ -4017,7 +4224,11 @@ def nur_pdf(
         if f == "BG-14":
             kopf["BT-73"], kopf["BT-74"] = (w[0], h), (w[1], h)
         elif f == "BT-3":
-            kopf["BT-3"] = (belegart_code(w), h)
+            code = belegart_code(w)
+            if code == BELEG_UNKLAR:  # ab rc4 (Fall F): nichts raten, Zu prüfen
+                belegart_unklar = str(w)
+            else:
+                kopf["BT-3"] = (code, h)
         elif f == "BT-25":
             bezug = (bezug_zerlegen(w), h)
         elif (
@@ -4067,7 +4278,8 @@ def nur_pdf(
     steuer_meld = steuer_kopf_ergaenzen(kopf, zeilen, _herkunft(v, "Druck"))
     pv = v["positionen"]
     pos = []
-    gelesen_pos = positionen_auslesen(pv, zeilen)
+    prot: list = []
+    gelesen_pos = positionen_auslesen(pv, zeilen, prot)
     schiedsrichter = summen_schiedsrichter(
         kopf, gelesen_pos, pv, zeilen, _herkunft(v, "Summenzeile")
     )
@@ -4118,8 +4330,12 @@ def nur_pdf(
         r.hinweis(*schiedsrichter)
     for bf, text in brueche.items():
         r.hinweis("pruefen", "Anschrift: " + text.split(": ", 1)[-1], bf)
-    if "BT-3" in v["felder"] and "BT-3" not in kopf:
+    if belegart_unklar:
+        r.hinweis("pruefen", BELEGART_UNKLAR.format(titel=belegart_unklar), "BT-3")
+    elif "BT-3" in v["felder"] and "BT-3" not in kopf:
         r.hinweis("pruefen", BELEGART_FEHLT, "BT-3")
+    for art_, text_, feld_ in layout_kontrolle_pruefen(v, r, zeilen, prot):  # ab rc4 (Fall C, F)
+        r.hinweis(art_, text_, feld_)
     for f, text in beschaedigt_hinweise(v):
         r.hinweis("pruefen", text, f if f != "felder" else None)
     r.profil = profil_name(prof)
@@ -4154,24 +4370,42 @@ def _pos_summe(ps: list[PosRoh], pv: dict) -> Decimal | None:
 def summen_schiedsrichter(
     kopf: dict, ps: list[PosRoh], pv: dict, zeilen: list[Zeile], h
 ) -> tuple | None:
-    """Nur-PDF: gelesene Summen gegen die Positionen prüfen; geht eine andere Lesart aus den Summenzeilen auf,
-    gewinnt sie (``kopf`` wird angepasst). -> Hinweis (Art, Text, Feld) oder None."""
+    """Nur-PDF: gelesene Summen gegen die Positionen prüfen (ab rc4, Fall A).
+
+    Ein gelesener Wert hat Vorrang und wird **nie** ersetzt. Gehen die gelesenen Werte nicht auf, bleiben sie stehen;
+    ``rechnen.berechnen`` meldet dann „Zu prüfen“ (Kontrollwert ≠ Positionen). Passt eine Summenzeile des Drucks
+    zu den Positionen, steht sie als Vorschlag im Hinweis (nicht im XML). Nur **fehlende** Werte (z. B. die USt, die der
+    Rahmen nicht gelesen hat) werden aus der Lesart ergänzt, wenn die gelesenen Werte zu ihr passen.
+    -> Hinweis (Art, Text, Feld) oder None."""
     gelesen = {f: (kopf[f][0] if f in kopf else None) for f in ("BT-109", "BT-110", "BT-112")}
     if gelesen["BT-109"] is None and gelesen["BT-112"] is None:
         return None
     kand = [b for b, _ in summenblock(pv, zeilen)]
-    neu, art = summen_lesart(_pos_summe(ps, pv), gelesen, kand)
+    pos_summe = _pos_summe(ps, pv)
+    neu, art = summen_lesart(pos_summe, gelesen, kand)
     if art != "gewählt":
         return None  # „ok“ – oder geht nicht auf: rechnen.berechnen meldet „prüfen“
-    for f, w in neu.items():
-        if w is not None and w != gelesen[f]:
-            log.info("Nur-PDF: %s rechnerisch gewählt: %s statt %s", feldname(f), w, gelesen[f])
-            kopf[f] = (w, h)
+    abweichend = [f for f, w in neu.items() if w is not None and gelesen[f] is not None and w != gelesen[f]]
+    if not abweichend:
+        # die gelesenen Werte passen zur Lesart; nur Fehlendes ergänzen
+        for f, w in neu.items():
+            if w is not None and gelesen[f] is None:
+                log.info("Nur-PDF: %s aus der Summenzeile ergänzt: %s", feldname(f), w)
+                kopf[f] = (w, h)
+        return None
+    f0 = abweichend[0]
+    teile = "; ".join(f"{feldname(f)} gelesen {_betrag_de(gelesen[f])}, Vorschlag {_betrag_de(neu[f])}" for f in abweichend)
+    log.info("Nur-PDF: gelesene Summe geht nicht auf, nichts ersetzt (%s)", teile)
     return (
-        "info",
-        "Summen rechnerisch gewählt (Summe Positionen = Netto, Netto + USt = Brutto)",
-        "BT-109",
+        "pruefen",
+        f"Gelesene Summe passt nicht zu den Positionen ({teile}); eine Summenzeile im Druck passt zu den "
+        "Positionen. Es wurde nichts ersetzt – bitte Beleg prüfen oder das Layout neu anlernen.",
+        f0,
     )
+
+
+def _betrag_de(w: Decimal | None) -> str:
+    return "–" if w is None else f"{w:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def summen_pruefen(r: Rechnung) -> None:

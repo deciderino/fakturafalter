@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -165,17 +166,69 @@ def _utf16_ohne_bom(raw: bytes) -> str | None:
     return None
 
 
-# Umlaute in DOS (cp850): ü Ä Ö Ü ß – in Windows-1252 wären das „Ž ™ š á“ bzw. ungültig
-_CP850_UMLAUTE = frozenset(b"\x81\x8e\x99\x9a\xe1")
-_CP1252_UMLAUTE = frozenset(b"\xe4\xf6\xfc\xc4\xd6\xdc\xdf")
+# ab rc4 (Befund 2): Windows-1252 oder DOS (cp850)? Früher genügte ein einziges „á“ (0xE1 = ß in DOS) für cp850 –
+# „Novák“ wurde „Novßk“. Jetzt wird beides gelesen und verglichen: Welche Lesart erzeugt Zeichen, die in einem Wort nichts
+# zu suchen haben (Rahmenlinien, Anführungszeichen mitten im Wort, nicht darstellbare Bytes)? Bei Gleichstand gilt
+# Windows-1252 – nur „ß nach Vokal“ (Straße, weiß, Fuß) reicht als DOS-Beleg – und der Assistent warnt.
+_AUSNAHMEN = frozenset("\u2019\u2018\u00b7\u00b0\u20ac\u2122\u2013\u2014\u2026\u2022\u00a0\u00ad\u00b1\u00b5\u00b6"
+                       "\u00bc\u00bd\u00be\u00aa\u00ba\u00bb\u00ab\u00a1\u00bf\u00a7\u00a2\u00a3\u00a5\u00a4\u00a8"
+                       "\u00b4\u00b8\u00b2\u00b3\u00b9\u00ac\u00af\u00a9\u00ae\u00a6\u2020\u2021\u2030\u02c6\u02dc")
+_WIN_UMLAUTE = frozenset(b"\xe4\xf6\xfc\xc4\xd6\xdc\xdf")  # in cp850 õ ÷ ³ ─ ╓ ▄ ▀ – kein Text
+_VOKALE = frozenset(b"aeiouAEIOU\x81\x84\x94")  # a e i o u ü ä ö (cp850)
 
 
-def _sieht_nach_cp850_aus(raw: bytes) -> bool:
-    dos = sum(1 for b in raw if b in _CP850_UMLAUTE)
-    if 0x84 not in raw and 0x93 not in raw:  # ä/ö in cp850 sind in cp1252 „ und ” – nur ohne deutsche Anführungszeichen
-        dos += raw.count(0x94)
-    win = sum(1 for b in raw if b in _CP1252_UMLAUTE)
-    return dos > 0 and win == 0
+def _unplausibel(text: str) -> int:
+    """Zeichen, die in dieser Lesart nach Fehlgriff aussehen."""
+    n = 0
+    for i, c in enumerate(text):
+        if ord(c) < 128 or c in "\u2019\u2018\u00b7":  # Apostroph (l’homme), Mittelpunkt (col·lecte) stehen im Wort
+            continue
+        davor = text[i - 1] if i else " "
+        danach = text[i + 1] if i + 1 < len(text) else " "
+        im_wort = davor.isascii() and davor.isalpha() and danach.isascii() and danach.isalpha()
+        if c in _AUSNAHMEN and not im_wort:
+            continue
+        kat = unicodedata.category(c)
+        if kat.startswith("L") and c != "\ufffd":
+            continue
+        if kat in ("So", "Cc", "Cs", "Co", "Cn") or c == "\ufffd" or "\u2500" <= c <= "\u259f":
+            n += 1
+            continue
+        if im_wort:
+            n += 1  # „ ” ‚ ° mitten im Wort: in DOS ä ö é ø
+    return n
+
+
+def _ss_nach_vokal(raw: bytes) -> bool:
+    return any(b == 0xE1 and i and raw[i - 1] in _VOKALE for i, b in enumerate(raw))
+
+
+def _kodierung_wahl(raw: bytes) -> tuple[str, bool]:
+    """(„cp850“ | „cp1252“, unsicher) für Bytes, die kein UTF-8 sind."""
+    win = _unplausibel(raw.decode("cp1252", errors="replace"))
+    dos = _unplausibel(raw.decode("cp850", errors="replace"))
+    if dos < win:
+        return "cp850", False
+    if win < dos or any(b in _WIN_UMLAUTE for b in raw):
+        return "cp1252", False
+    if _ss_nach_vokal(raw):
+        return "cp850", False
+    return "cp1252", any(b > 127 for b in raw)
+
+
+def kodierung_unsicher(raw: bytes, kodierung: str = "auto") -> bool:
+    """True, wenn die Zeichensatz-Erkennung nur geraten hat (z. B. „Novák“: Windows-1252 oder DOS?). Der Assistent
+    zeigt dann einen Hinweis; bei fest gewählter Kodierung, UTF-8, BOM oder UTF-16 gibt es nichts zu raten."""
+    if (kodierung or "auto").lower() not in ("", "auto"):
+        return False
+    if raw.startswith((b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")) or _utf16_ohne_bom(raw):
+        return False
+    try:
+        raw.decode("utf-8")
+        return False
+    except UnicodeDecodeError:
+        pass
+    return _kodierung_wahl(raw)[1]
 
 
 def _dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
@@ -216,10 +269,9 @@ def _dekodieren(raw: bytes, kodierung: str = "auto") -> tuple[str, str]:
         return raw.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
         pass
-    if _sieht_nach_cp850_aus(raw):
-        return raw.decode("cp850"), "cp850"
+    kod, _unsicher = _kodierung_wahl(raw)
     try:
-        return raw.decode("cp1252"), "cp1252"
+        return raw.decode(kod), kod
     except UnicodeDecodeError:  # Bytes, die es in Windows-1252 nicht gibt (z. B. 0x81 = „ü“ in DOS)
         return raw.decode("cp850"), "cp850"
 

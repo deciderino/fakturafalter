@@ -120,6 +120,10 @@ TYP_HINWEIS = {
 BELEGART_HINWEIS = {
     "381": "Gutschrift erkannt (Belegart 381).",
     "380": "Rechnung (Belegart 380).",
+    "unklar": (
+        "Belegart unklar: Der Titel ist weder Rechnung noch Gutschrift (z. B. Korrektur, Storno, Abschlag). "
+        "Fakturafalter leitet die Belegart nicht ab – die Rechnung geht nach „Zu prüfen“."
+    ),
 }
 BEZUG_FEHLT = (
     "Gutschrift: Bitte die Nummer der Ursprungsrechnung angeben (Rahmen um die Bezugszeile ziehen) – "
@@ -2353,7 +2357,7 @@ class Sitzung:
         if "steuerhinweis" not in kopf and self.steuerfall_wirksam() not in ("S", "KU"):
             kopf["steuerhinweis"] = (self.steuerfall_text(), h)
         art = self.belegart()
-        if art:
+        if art and art != pdferkennung.BELEG_UNKLAR:
             kopf["BT-3"] = (art, h)
         if art == "381" and self.werte["BT-25"].wert:  # BG-3 nur bei Gutschrift
             nummer, datum = pdferkennung.bezug_zerlegen(self.werte["BT-25"].wert)
@@ -2392,6 +2396,8 @@ class Sitzung:
         for f, t_ in self._kaeufer_nebenfelder().items():
             kopf.setdefault(f, (t_, h))
         r = rechnung_bauen(kopf, pos, definition, self.k, quelle=str(self.pfad))
+        if art == pdferkennung.BELEG_UNKLAR:  # ab rc4 (Fall F): nichts raten
+            r.hinweis("pruefen", pdferkennung.BELEGART_UNKLAR.format(titel=self.werte["BT-3"].wert), "BT-3")
         zahlungsziel.profiltext_sperren(r, self.volltext())
         druck = pdferkennung.steuerhinweis_im_druck(self.zeilen)
         pdferkennung.steuerfall_abgleichen(r, (druck[1] if druck else "") or self.werte["steuerhinweis"].wert)

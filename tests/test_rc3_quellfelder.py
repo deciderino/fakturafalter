@@ -23,7 +23,7 @@ KOPF_BASIS = {"BT-1": "RE-1", "BT-2": date(2026, 11, 20), "BT-44": "Beispiel Han
 POS = [("10", "19"), ("20", "7")]
 
 
-def _bauen(konfig, kopf=None, pos=POS, ust=None):
+def _bauen(konfig, kopf=None, pos=POS, ust=None, csv=False):
     k = {f: (v, H) for f, v in {**KOPF_BASIS, **(kopf or {})}.items()}
     p = []
     for i, (preis, satz) in enumerate(pos):
@@ -32,6 +32,7 @@ def _bauen(konfig, kopf=None, pos=POS, ust=None):
             z["ust_position"] = D(ust[i])
         p.append({f: (v, H) for f, v in z.items()})
     r = aufbau.rechnung_bauen(k, p, DEF, konfig, "t")
+    r.steuer_berechnen = csv  # rc4: nur bei CSV/Excel darf die App fehlende Steuer berechnen
     rechnen.berechnen(r)
     return r
 
@@ -108,16 +109,30 @@ def test_zahlbetrag_negativ_gutschrift_wird_betrag(konfig):
 
 
 # ------------------------------------------------------------------ Steuer fehlt
-def test_ohne_steuerbetrag_zu_pruefen_mit_klarem_grund(konfig):
+def test_ohne_steuerbetrag_ohne_csv_bleibt_zu_pruefen_mit_klarem_grund(konfig):
+    # rc4 (Summenregel Q3): außerhalb von CSV/Excel (z. B. PDF) bleibt es streng; der Text nennt den Grund
+    # (rc3 nannte die Spalten „Summe USt“/„Zahlbetrag“, die es im PDF nicht gibt)
     r = _bauen(konfig)
     assert r.status == "pruefen"
     (t,) = [t for t in _pruefen(r) if "Steuerbetrag fehlt" in t]
-    assert "„Summe USt“" in t and "„Zahlbetrag“" in t and "eins davon genügt" in t
+    assert "PDF" in t and "Rahmen für die Umsatzsteuer" in t
+
+
+def test_ohne_steuerbetrag_csv_wird_berechnet_und_gekennzeichnet(konfig):
+    # rc4 (Summenregel Q1/Q2): CSV/Excel ohne Steuerquelle: die App rechnet je Steuersatz (Weg A) und sagt es
+    r = _bauen(konfig, csv=True)
+    assert r.status == "ok", _pruefen(r)
+    assert r.summen.ust == D("3.30") and r.summen.zahlbar == D("33.30")
+    assert r.rechenweg == "A" and r.steuer_berechnen and r.steuer_berechnet
+    (h,) = [h for h in r.hinweise if h.stufe == "warnung" and "berechnet" in h.text]
+    assert "keine Steuer in der Quelle" in h.text and h.feld == "BT-110"
 
 
 def test_leere_werte_zaehlen_als_nicht_geliefert(konfig):
     r = _bauen(konfig, {"BT-110": "", "BT-112": None})
     assert r.status == "pruefen" and any("Steuerbetrag fehlt" in t for t in _pruefen(r))
+    r = _bauen(konfig, {"BT-110": "", "BT-112": None}, csv=True)  # rc4: bei CSV gilt „leer“ als „nicht geliefert“ → berechnet
+    assert r.status == "ok" and r.steuer_berechnet
 
 
 def test_nur_null_prozent_braucht_keinen_steuerbetrag(konfig):
@@ -142,14 +157,17 @@ def _alte_variante_a(tmp_path):
     return csv, prof
 
 
-def test_altes_profil_laeuft_weiter_rechnung_zu_pruefen(konfig, tmp_path):
+def test_altes_profil_laeuft_weiter_steuer_wird_berechnet(konfig, tmp_path):
+    # rc4 (Summenregel): rc3 schickte Rechnungen ohne Steuerquelle nach „Zu prüfen“; jetzt rechnet die App je Steuersatz
+    # (vollständig gelesene CSV) und kennzeichnet das als Warnung im Protokoll
     csv, prof = _alte_variante_a(tmp_path)
     rs = lesen(csv, prof, konfig)
     assert len(rs) == 3
     for r in rs:
         rechnen.berechnen(r)
-        assert r.status == "pruefen"
-        assert [t for t in _pruefen(r) if "Steuerbetrag fehlt" in t], _pruefen(r)
+        assert r.status == "ok", _pruefen(r)
+        assert r.steuer_berechnet and r.rechenweg == "A"
+        assert any(h.stufe == "warnung" and "von Fakturafalter berechnet" in h.text for h in r.hinweise)
 
 
 def test_neues_beispielprofil_mit_summe_ust_ok(konfig):
@@ -184,10 +202,13 @@ def test_standardformat_kennt_zahlbetrag_und_ust_betrag():
 # ------------------------------------------------------------------ Assistent: Pflicht-Hinweis
 def test_fehlende_steuer_eine_quelle_genuegt():
     basis = {"BT-1": "a", "BT-2": "b", "BT-44": "c", "BT-153": "d", "BT-129": "e", "BT-146": "f", "steuer": "g"}
-    assert ce.fehlende_steuer(basis) == [ce.STEUER_FEHLT]
+    # rc4: kein Pflichtfeld mehr – fehlende_steuer ist immer leer, der Assistent zeigt stattdessen einen Hinweis
+    assert ce.fehlende_steuer(basis) == []
+    assert ce.steuer_hinweis(basis) == ce.STEUER_BERECHNET_HINWEIS
     for f in ("BT-110", "ust_position", "BT-112", "BT-115"):
         assert ce.fehlende_steuer({**basis, f: "x"}) == []
-    assert ce.fehlende_steuer(basis, ohne_steuer=True) == []
+        assert ce.steuer_hinweis({**basis, f: "x"}) == ""
+    assert ce.steuer_hinweis(basis, ohne_steuer=True) == ""
 
 
 @pytest.mark.parametrize(("werte", "erwartet"), [

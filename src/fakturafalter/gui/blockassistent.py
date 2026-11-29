@@ -1436,8 +1436,8 @@ class SpaltenJeBlock(QWidget):
         steuer = next((f for f in ce.STEUERQUELLEN if zu.get(f)), None)
         if steuer:
             zeilen.append("✓  " + _("Steuerbetrag") + " – " + wo.get(steuer, zu[steuer]))
-        elif not self.ohne_steuer:
-            zeilen.append("○  " + _("Steuerbetrag") + " – " + _("fehlt noch"))
+        elif not self.ohne_steuer:  # ab rc4: kein Pflichtfeld mehr
+            zeilen.append("○  " + _("Steuerbetrag") + " – " + _("optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst"))
         self.l_pflicht.setText("\n".join(zeilen))
         fehlt = ce.fehlende_pflicht(zu) + ce.fehlende_steuer(zu, self.ohne_steuer)
         if fehlt:

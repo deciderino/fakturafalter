@@ -12,14 +12,13 @@ from .test_rc3_csv_still import KOPF, ZEILE, _assistent, _lesen, _schreiben, _te
 FOLGE_UEBERTRAG = ";;;;;;;Übertrag;2;Stück;0,01;19 %;"
 
 
-def test_b1_uebertrag_mit_menge_und_preis_wird_summenzeile(tmp_path, konfig):
+def test_b1_uebertrag_mit_menge_und_preis_ist_position(tmp_path, konfig):
     pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + FOLGE_UEBERTRAG + "\n")
     _f, _z, p = _assistent(pfad)
     (r,) = _lesen(pfad, p, konfig)
-    print(len(r.positionen), r.nummer, [(h.stufe, h.text) for h in r.hinweise])
-    assert len(r.positionen) == 1  # IST rc3 (Soll: 2 Positionen)
-    assert not _texte(r, "pruefen") and not _texte(r, "fehler")  # IST: still ok
-    assert any("Summen- oder Seitenzeile" in t for t in _texte(r, "info"))
+    assert len(r.positionen) == 2  # rc4: Befund 1 behoben (rc3: 1 Position, still 17,85 €)
+    assert r.summen.brutto == D("17.87")
+    assert not _texte(r, "fehler")
 
 
 # ---- Befund 3: vollständiger Steuerblock + eine USt je Zeile
@@ -46,9 +45,9 @@ def _b3(konfig, tmp_path, zeilen_ust):
 
 def test_b3_block_plus_eine_zeilensteuer(konfig, tmp_path):
     r = _b3(konfig, tmp_path, ("24,51", "", ""))
-    print(r.status, r.rechenweg, [(h.stufe, h.text) for h in r.hinweise if h.stufe in ("pruefen", "fehler")])
-    assert r.status == "pruefen"  # IST rc3; Soll: ok (Block genuegt)
-    assert any("USt-Betrag je Zeile fehlt in 1 Zeile(n) mit 19 %" in h.text for h in r.hinweise)
+    assert r.status == "ok" and r.rechenweg == "block", [(h.stufe, h.text) for h in r.hinweise]
+    assert any("geprüft wird gegen den Steuerblock" in h.text for h in r.hinweise)
+    assert r.summen.ust == D("37.31")
 
 
 def test_b3_vergleich_nur_block_ok(konfig, tmp_path):
@@ -58,58 +57,58 @@ def test_b3_vergleich_nur_block_ok(konfig, tmp_path):
 
 def test_b3_alle_zeilensteuern_plus_block_ok(konfig, tmp_path):
     r = _b3(konfig, tmp_path, ("24,51", "9,31", "3,49"))
-    print(r.status, r.rechenweg, [(h.stufe, h.text) for h in r.hinweise if h.stufe in ("pruefen", "fehler")])
+    assert r.status == "ok" and r.rechenweg == "block", [(h.stufe, h.text) for h in r.hinweise]
+
+
+def test_b3_block_plus_falsche_zeilensteuer_geht_nach_zu_pruefen(konfig, tmp_path):
+    r = _b3(konfig, tmp_path, ("24,50", "", ""))  # 129,00 x 19 % = 24,51
+    assert r.status == "pruefen"
+    assert any("USt-Betrag einer Zeile laut Quelle 24.50" in h.text for h in r.hinweise), _texte(r)
+
+
+def test_b3_zeilensteuer_kleiner_als_block_aber_summe_zu_gross(konfig, tmp_path):
+    # drei Zeilen liefern zusammen mehr als der Block: Zu prüfen
+    r = _b3(konfig, tmp_path, ("24,51", "9,31", "9,99"))
+    assert r.status == "pruefen"
 
 
 # ---- Befund 1, Varianten: was mit Summen/Kontrollwerten passiert und weitere stille Verluste
 K2 = KOPF + ";Positionsbetrag"
 
 
-def test_b1_mit_netto_und_brutto_der_quelle_schlaegt_die_pruefung_an(tmp_path, konfig):
-    # Wären „Summe netto/brutto“ geliefert worden, hätte die exakte Gegenprüfung angeschlagen (Zu prüfen).
-    # Der gemeldete Export lieferte nur „Summe USt“ – 15,02 × 19 % = 2,8538 → 2,85 passt auch ohne die zweite Position.
+def test_b1_mit_netto_und_brutto_der_quelle_passt_jetzt(tmp_path, konfig):
+    # Mit Übertrag als Position stimmen Netto 15,02 und Brutto 17,87 der Quelle (rc3: Zu prüfen wegen 15,02 ≠ 15,00).
     pfad = _schreiben(tmp_path, KOPF + ";Summe netto;Summe brutto\n" + ZEILE + ";15,02;17,87\n" + FOLGE_UEBERTRAG + ";;\n")
     _f, _z, p = _assistent(pfad)
     (r,) = _lesen(pfad, p, konfig)
-    assert len(r.positionen) == 1 and r.status == "pruefen"
-    assert any("15.02 ≠ 15.00" in t for t in _texte(r, "pruefen"))
+    assert len(r.positionen) == 2 and r.status == "ok"
 
 
-def test_b1_nur_ust_geliefert_bleibt_ok_obwohl_position_fehlt(tmp_path, konfig):
-    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n" + FOLGE_UEBERTRAG + "\n")
-    _f, _z, p = _assistent(pfad)
-    (r,) = _lesen(pfad, p, konfig)
-    assert r.summen.brutto == D("17.85") and r.status == "ok"  # Soll mit 2 Positionen: 17,87
-
-
-def test_b1_betragszeile_ohne_menge_und_preis_verschwindet_still(tmp_path, konfig):
-    # Zeile (nur Satz/Betrag, kein Text) mit Positionsbetrag 5,00, aber ohne Menge/Preis:
-    # wird Kommentar bzw. (ohne Text) übersprungen; der Betrag geht verloren, höchstens ein Info. Die gelieferte USt (3,42) passt zu den Restpositionen.
+def test_b1_betragszeile_ohne_menge_und_preis_geht_nach_zu_pruefen(tmp_path, konfig):
+    # Zeile (nur Satz/Betrag, mit oder ohne Text) mit Positionsbetrag 5,00, aber ohne Menge/Preis: bleibt Position und
+    # geht nach „Zu prüfen“ (rc3: still verloren, Status ok).
     for mitte in (";;;;;;;;;;;19 %;;5,00", ";;;;;;;;;;;;;5,00"):
         pfad = _schreiben(tmp_path, K2 + "\n" + ZEILE.replace("2,85", "3,42") + ";15,00\n" + mitte
                           + "\n;;;;;;;Mutter M6;2;Stück;1,50;19 %;;3,00\n", name=f"b{len(mitte)}.csv")
         _f, _z, p = _assistent(pfad)
         (r,) = _lesen(pfad, p, konfig)
-        assert len(r.positionen) == 2 and r.summen.netto == D("18.00") and r.status == "ok", (mitte, _texte(r))
+        assert len(r.positionen) == 3 and r.status == "pruefen", (mitte, _texte(r))
 
 
-# ---- Befund 2: Kodierung
-def test_b2_a_akut_in_windows1252_wird_als_cp850_gelesen():
+# ---- Befund 2: Kodierung (rc4 behoben; ausführlich in test_rc4_kodierung.py)
+def test_b2_a_akut_in_windows1252_bleibt_windows1252():
     from fakturafalter import werte
-    t, kod = werte.dekodieren("Novák GmbH".encode("cp1252"))
-    assert (t, kod) == ("Novßk GmbH", "cp850")  # IST rc3
-    t, kod = werte.dekodieren("Café á".encode("cp1252"))
-    assert kod == "cp850"  # IST rc3 (é + á)
-    t, kod = werte.dekodieren("Žižka a Šmíd".encode("cp1252"))
-    assert kod == "cp850"  # IST rc3 (Ž = 0x8E gilt als DOS-Ä)
+    assert werte.dekodieren("Novák GmbH".encode("cp1252")) == ("Novák GmbH", "cp1252")
+    assert werte.dekodieren("Café á".encode("cp1252"))[1] == "cp1252"
+    assert werte.dekodieren("Žižka a Šmíd".encode("cp1252"))[1] == "cp1252"
 
 
-def test_b2_ende_zu_ende_kundenname_novßk_status_ok(tmp_path, konfig):
+def test_b2_ende_zu_ende_kundenname_novak_status_ok(tmp_path, konfig):
     pfad = tmp_path / "n.csv"
     pfad.write_bytes((KOPF + "\n" + ZEILE.replace("Beispiel Handel GmbH", "Novák GmbH").replace("Stück", "Stk") + "\n").replace("Straße", "Strasse").encode("cp1252"))
     _f, _z, p = _assistent(pfad)
     (r,) = _lesen(pfad, p, konfig)
-    assert r.kaeufer.name == "Novßk GmbH" and r.status == "ok"
+    assert r.kaeufer.name == "Novák GmbH" and r.status == "ok"
 
 
 # =====================================================================================================
@@ -219,18 +218,20 @@ def _csv(tmp_path, konfig, kopf, *zeilen, name="x.csv"):
     return r, z
 
 
-def test_b_anzahlung_in_zweiter_zeile_geht_verloren(tmp_path, konfig):
+def test_b_anzahlung_in_zweiter_zeile_zaehlt(tmp_path, konfig):
     r, z = _csv(tmp_path, konfig, KB, ZB1.format(a=""), ZB2.format(a="50,00"))
     assert z["BT-113"] == "Anzahlung"
     s = r.summen
     assert (s.netto, s.ust, s.brutto) == (D("100.00"), D("19.00"), D("119.00"))
-    assert s.vorausbezahlt == 0 and s.zahlbar == D("119.00") and r.status == "ok"  # IST rc3; Soll 69,00
-    assert 'DuePayableAmount>119.00' in cii.erzeugen(r).decode()
+    assert s.vorausbezahlt == D("50.00") and s.zahlbar == D("69.00") and r.status == "ok"  # rc4 (Fall B)
+    assert 'DuePayableAmount>69.00' in cii.erzeugen(r).decode()
+    assert any("Kopfwert „Anzahlung“ steht erst in Zeile 3" in h.text for h in r.hinweise if h.stufe == "info")
 
 
-def test_b_widerspruechliche_anzahlung_je_zeile_nimmt_die_erste(tmp_path, konfig):
+def test_b_widerspruechliche_anzahlung_je_zeile_geht_nach_zu_pruefen(tmp_path, konfig):
     r, _z = _csv(tmp_path, konfig, KB, ZB1.format(a="30,00"), ZB2.format(a="50,00"))
-    assert r.summen.vorausbezahlt == D("30.00") and r.status == "ok"  # IST: still die erste; Soll Zu prüfen
+    assert r.status == "pruefen"  # rc4: zwei verschiedene Werte -> Zu prüfen (rc3: still die erste)
+    assert any("Kopfwert „Anzahlung“ weicht innerhalb der Rechnung ab (50.00 statt 30.00)" in h.text for h in r.hinweise)
 
 
 def test_b_gleiche_anzahlung_in_jeder_zeile_zaehlt_einmal(tmp_path, konfig):
@@ -240,9 +241,12 @@ def test_b_gleiche_anzahlung_in_jeder_zeile_zaehlt_einmal(tmp_path, konfig):
 
 # ---- D: Vorzeichen der Anzahlung
 @pytest.mark.parametrize("wert", ["-10,00", "10,00"])
-def test_d_negative_anzahlung_wird_positiv(tmp_path, konfig, wert):
+def test_d_negative_anzahlung_geht_nach_zu_pruefen(tmp_path, konfig, wert):
     r, _z = _csv(tmp_path, konfig, KB, ZB1.format(a=wert), ZB2.format(a=wert), name=f"d{wert}.csv")
-    assert r.summen.vorausbezahlt == D("10.00") and r.summen.zahlbar == D("109.00") and r.status == "ok"  # IST
+    if wert.startswith("-"):  # rc4 (Fall D, Q11): nie still umdrehen
+        assert r.status == "pruefen" and any("Vorzeichen unklar" in h.text for h in r.hinweise)
+    else:
+        assert r.summen.vorausbezahlt == D("10.00") and r.summen.zahlbar == D("109.00") and r.status == "ok"
 
 
 # ---- E: Fälligkeitsdatum als Spalte
@@ -254,15 +258,7 @@ def test_e_faelligkeitsdatum_spalte_hat_kein_ziel(tmp_path, konfig):
     assert str(r.zahlung.faellig) == "2026-10-16" and r.zahlung.ziel_tage == 14 and r.status == "ok"  # IST (Profil: 14 Tage)
 
 
-# ---- G: Zuordnungsvorschlag netto/brutto
-@pytest.mark.parametrize("netto, brutto", [("Rechnungsbetrag netto", "Rechnungsbetrag brutto"),
-                                           ("Gesamtbetrag netto", "Gesamtbetrag brutto"),
-                                           ("Rechnungsbetrag (netto)", "Rechnungsbetrag (brutto)")])
-def test_g_nettospalte_wird_als_brutto_vorgeschlagen(netto, brutto):
-    z = ce.spalten_vorschlagen(["Rechnungsnummer", netto, brutto])
-    assert z.get("BT-112") == netto and "BT-109" not in z  # IST rc3: Nettospalte als BT-112, BT-109 leer
-
-
+# ---- G: Zuordnungsvorschlag netto/brutto (rc4 behoben, siehe unten)
 _G_PAARE = [("Rechnungsbetrag netto", "Rechnungsbetrag brutto"), ("Gesamtbetrag netto", "Gesamtbetrag brutto"),
             ("Rechnungsbetrag (netto)", "Rechnungsbetrag (brutto)"), ("Nettobetrag", "Bruttobetrag"),
             ("Betrag netto", "Betrag brutto"), ("Rechnungssumme netto", "Rechnungssumme brutto"),
@@ -270,8 +266,7 @@ _G_PAARE = [("Rechnungsbetrag netto", "Rechnungsbetrag brutto"), ("Gesamtbetrag 
 
 
 @pytest.mark.parametrize("netto, brutto", [
-    pytest.param(n, b, marks=pytest.mark.xfail(strict=True, reason="rc4: Spaltenvorschlag netto/brutto (Befund G)"))
-    if n != "Summe netto" else (n, b) for n, b in _G_PAARE])
+    (n, b) for n, b in _G_PAARE])  # rc4: Fall G behoben (vorher xfail(strict) für alle außer „Summe netto“)
 def test_g_soll_netto_ist_bt109_brutto_ist_bt112(netto, brutto):
     for kopf in (["Rechnungsnummer", netto, brutto], ["Rechnungsnummer", brutto, netto]):
         z = ce.spalten_vorschlagen(kopf)
@@ -291,8 +286,8 @@ def test_f_pdf_titel_im_rahmen_korrektur_wird_380(k, tmp_path):
     pdf = tmp_path / "f2.pdf"
     zeichnen(pdf, POS1, _summen_normal, titel="RECHNUNGSKORREKTUR")
     r = nur_pdf(k, s.profil, pdf)
-    assert pdferkennung.belegart_code("RECHNUNGSKORREKTUR") == "380"
-    assert r.art == "380" and r.status == "ok"  # IST rc3: gelesen, aber „Korrektur“ wird nie erkannt
+    assert pdferkennung.belegart_code("RECHNUNGSKORREKTUR") == "unklar"  # rc4 (Fall F): 380/381 oder „unklar“
+    assert r.status == "pruefen" and any("Belegart unklar" in t for t in _texte(r, "pruefen"))  # rc3: still 380
 
 
 # ---- Die Fälle des Reviews mit den mitgelieferten (minimierten, fiktiven) Dateien aus tests/daten_rc4
@@ -311,8 +306,8 @@ def test_z_b_csv_9011_anzahlung_zweite_zeile(konfig):
     r = _csv_review(9011, konfig)
     s = r.summen
     assert (s.netto, s.ust, s.brutto) == (D("100.00"), D("19.00"), D("119.00"))
-    assert s.vorausbezahlt == 0 and s.zahlbar == D("119.00") and r.status == "ok"  # IST rc3; Soll 69,00
-    # Ursache: „Anzahlung“ steht nicht in kopf_muss_gleich_sein, Folgezeilen werden für sie nie gelesen
+    assert s.vorausbezahlt == D("50.00") and s.zahlbar == D("69.00") and r.status == "ok"  # rc4 (Fall B)
+    # Ursache war: „Anzahlung“ steht nicht in kopf_muss_gleich_sein, Folgezeilen wurden für sie nie gelesen
     prof = yaml.safe_load((DATEN / "csv" / "test-RE-2026-9011.yaml").read_text(encoding="utf-8"))
     assert "Anzahlung" not in prof["aufbau"]["kopf_muss_gleich_sein"]
 
@@ -320,7 +315,7 @@ def test_z_b_csv_9011_anzahlung_zweite_zeile(konfig):
 def test_z_d_csv_9012_vorzeichen_der_anzahlung(konfig):
     r = _csv_review(9012, konfig)
     assert "BT-115" not in r.kontrolle  # keine Zahlbetrag-Quelle
-    assert r.summen.vorausbezahlt == D("10.00") and r.summen.zahlbar == D("109.00") and r.status == "ok"  # IST
+    assert r.status == "pruefen" and any("Anzahlung −10,00: Vorzeichen unklar" in h.text for h in r.hinweise)  # rc4 (Fall D)
 
 
 def test_z_e_csv_9013_faelligkeitsdatum(konfig):
@@ -343,26 +338,38 @@ def _pdf_review(datei, tmp_path, caplog=None):
     return r
 
 
-def test_z_a_pdf_summe_516_87_wird_515_87(tmp_path, caplog):
+def test_z_a_pdf_summe_516_87_bleibt_stehen_und_geht_nach_zu_pruefen(tmp_path, caplog):
+    """Fall A (rc4): Der Rahmen hat 516,87 richtig gelesen. Der Schiedsrichter darf den gelesenen Wert nicht mehr durch eine
+    Summenzeile ersetzen; er bleibt Sollwert, die Positionen ergeben 515,87 -> Zu prüfen mit beiden Werten und dem Gegenkandidaten."""
     with caplog.at_level("INFO"):
         r = _pdf_review("summe.pdf", tmp_path)
-    # Ursache: pdferkennung.summen_schiedsrichter (~L4154) ersetzt den gelesenen Wert durch eine Summenzeile
-    assert any("Bruttosumme rechnerisch gewählt: 515.87 statt 516.87" in m for m in caplog.messages)
-    assert r.summen.brutto == D("515.87") and r.kontrolle["BT-112"] == D("515.87")
-    assert r.status == "ok" and any("rechnerisch gewählt" in t for t in _texte(r, "info"))
-    x = cii.erzeugen(r).decode()
-    assert "GrandTotalAmount>515.87" in x and "516.87" not in x
+    assert not any("rechnerisch gewählt" in m for m in caplog.messages)
+    assert r.kontrolle["BT-112"] == D("516.87")  # gelesen, nicht ersetzt
+    assert r.summen.brutto == D("515.87")  # die Positionen
+    assert r.status == "pruefen"
+    pruef = " ".join(_texte(r, "pruefen"))
+    assert "516" in pruef and "515" in pruef
+    assert not any("rechnerisch gewählt" in t for t in _texte(r, "info"))
 
 
 def test_z_c_pdf_anzahlung_ohne_rahmen(tmp_path):
     r = _pdf_review("anzahlung.pdf", tmp_path)
-    assert r.summen.vorausbezahlt == 0 and r.summen.zahlbar == D("515.87") and r.status == "ok"  # IST; gedruckt 415,87
-    x = cii.erzeugen(r).decode()
-    assert "DuePayableAmount>515.87" in x and "415.87" not in x
+    # rc4 (Fall C): „Anzahlung EUR 100,00“ und „Offener Zahlbetrag EUR 415,87“ stehen im Druck, kein Rahmen liest sie
+    assert r.summen.vorausbezahlt == 0 and r.summen.zahlbar == D("515.87") and r.status == "pruefen"
+    pruef = _texte(r, "pruefen")
+    assert any("Anzahlung EUR 100,00" in t and "Layout-Kontrolle" in t for t in pruef), pruef
+    assert any("Offener Zahlbetrag EUR 415,87" in t and "Zahlbetrag 515,87" in t for t in pruef), pruef
 
 
 def test_z_f_pdf_rechnungskorrektur(tmp_path):
     r = _pdf_review("korrektur.pdf", tmp_path)
-    assert r.art == "380" and r.status == "ok"  # IST rc3
+    # rc4 (Fall F, Q8): kein Rahmen für den Titel in der Vorlage, aber die Layout-Kontrolle sieht „Rechnungskorrektur“
     assert "BT-3" not in pdferkennung.vorlagen_laden({"profil": "normteile"})[0]["felder"]
-    assert "TypeCode>380<" in cii.erzeugen(r).decode()
+    assert r.status == "pruefen"
+    assert any("Layout-Kontrolle" in t and "korrektur" in t.lower() for t in _texte(r, "pruefen")), _texte(r, "pruefen")
+
+
+@pytest.mark.parametrize("name", ["Rechnungsbetrag netto", "Gesamtbetrag (netto)", "Betrag netto", "Zahlbetrag netto"])
+def test_g_nettospalte_allein_nie_brutto_oder_zahlbetrag(name):
+    z = ce.spalten_vorschlagen(["Rechnungsnummer", name])
+    assert z.get("BT-112") != name and z.get("BT-115") != name

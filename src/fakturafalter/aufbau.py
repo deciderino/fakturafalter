@@ -74,6 +74,15 @@ BELEGART = {
     "teilrechnung": "326",
     "326": "326",
     "schlussrechnung": "380",
+    # ab rc4 (L03): weitere Codes der UNTDID 1001, die XRechnung zulässt (BR-DE-17). „Gutschrift“ bleibt 381 (Q-C):
+    # wer das Gutschriftverfahren (389) meint, trägt „389“ oder „Gutschriftverfahren“ ein.
+    "389": "389",
+    "gutschriftverfahren": "389",
+    "selbstfakturierung": "389",
+    "self-billing": "389",
+    "875": "875",
+    "876": "876",
+    "877": "877",
 }
 # Zahlungsart in der Quelle -> BT-81 (UNTDID 4461)
 ZAHLUNGSART = {
@@ -139,6 +148,22 @@ def _code(
         return eingebaut[t.lower()]
     r.hinweis("pruefen", f"{was} „{t}“ ist nicht zugeordnet", feld)
     return None
+
+
+def _de(d: Decimal) -> str:
+    """−5,00 (deutsche Schreibweise, Minuszeichen) – für Hinweistexte."""
+    t = f"{abs(d):.2f}".replace(".", ",")
+    return ("−" if d < 0 else "") + t
+
+
+def _vorzeichen_info(r: Rechnung, art: str, wert, feld: str, ist_betrag: bool = True) -> None:
+    """Ab rc4 (Fall D, Q14): Rabatt/Zuschlag werden als Betrag gelesen, das Vorzeichen der Quelle zählt nicht. Ein negativer
+    Wert ist üblich („Rabatt −5,00“) und bleibt – wird aber gemeldet, damit nichts still umgedreht wird."""
+    if wert is None or wert >= 0:
+        return
+    einheit = "" if ist_betrag else " %"
+    r.hinweis("info", f"{art} {_de(wert)}{einheit} in der Quelle: als {art} von {_de(abs(wert))}{einheit} gelesen "
+              "(das Vorzeichen der Quelle zählt nicht)", feld)
 
 
 def _dez(v) -> Decimal | None:
@@ -341,14 +366,19 @@ def rechnung_bauen(
         r.anhaenge.append(
             Anhang(kennung="Anlage", beschreibung="Unterlage", uri=str(wert("BT-124")).strip())
         )
-    if wert("BT-113") is not None:
-        r.vorausbezahlt = abs(Decimal(str(wert("BT-113"))))
+    if wert("BT-113") is not None:  # ab rc4 (Fall D, Q11): nie still umdrehen – negativ ist unklar
+        r.vorausbezahlt = Decimal(str(wert("BT-113")))
+        if r.vorausbezahlt < 0:
+            r.hinweis("pruefen", f"Anzahlung {_de(r.vorausbezahlt)}: Vorzeichen unklar (Abzug oder Rückzahlung?) – "
+                      "bitte in der Quelle klären", "BT-113")
     for zu, k_proz, k_betrag, k_grund in (
         (False, "BT-94", "BT-92", "BT-97"),
         (True, "BT-101", "BT-99", "BT-104"),
     ):
         proz, betrag = _dez(wert(k_proz)), _dez(wert(k_betrag))
         if proz or betrag:
+            _vorzeichen_info(r, "Zuschlag" if zu else "Rabatt", betrag if betrag else proz, k_betrag if betrag else k_proz,
+                             bool(betrag))
             grund = str(wert(k_grund, "") or "") or ("Zuschlag" if zu else "Rabatt")
             r.zu_abschlaege.append(
                 ZuAbschlag(
@@ -435,7 +465,7 @@ def rechnung_bauen(
                     "Steuerfall nicht bestimmbar: kein Steuerhinweis im Druck und kein Steuersatz",
                     f"Pos {pos.nr} BT-151",
                 )
-        _position_ergaenzen(pos, g)
+        _position_ergaenzen(pos, g, r)
         davor = p.get("_zeilen_davor")
         if isinstance(davor, tuple):
             davor = davor[0]
@@ -697,16 +727,24 @@ MERKMAL_ZEICHNUNG = "Zeichnungsnummer"
 MERKMAL_INDEX = "Index"
 
 
-def _position_ergaenzen(pos: Position, g) -> None:
+def _position_ergaenzen(pos: Position, g, r: Rechnung) -> None:
     """Freiwillige Positionsfelder (BT-127 … BT-161, BG-27/28) aus der Quelle."""
     pos.notiz = str(g("BT-127", "") or "")
     pos.beschreibung = str(g("BT-154", "") or "")
     pos.kaeufer_artikelnummer = str(g("BT-156", "") or "")
     if g("BT-157"):
-        pos.standard_id, pos.standard_schema = (
-            str(g("BT-157")).strip(),
-            str(g("BT-157-1", "0160")),
-        )  # 0160 = GTIN
+        # ab rc4 (L04, Q-E): Das Schema 0160 (GTIN) gilt nur für eine Kennung im GTIN-Format (8/12/13/14 Ziffern); die
+        # Prüfziffer meldet die Pflichtprüfung als Warnung. Alles andere ohne Schema (BT-157-1) geht nach „Zu prüfen“.
+        kennung = str(g("BT-157")).strip()
+        schema = str(g("BT-157-1", "") or "").strip()
+        if not schema and re.fullmatch(r"\d{8}|\d{12,14}", re.sub(r"\s", "", kennung)):
+            schema = "0160"  # GTIN
+        if schema:
+            pos.standard_id, pos.standard_schema = kennung, schema
+        else:
+            r.hinweis("pruefen", f"Position {pos.nr}: „{kennung}“ ist keine GTIN (8, 12, 13 oder 14 Ziffern) – ohne "
+                      "Schema (BT-157-1) nicht übernommen. Bitte als Artikelnummer (BT-155) zuordnen oder eine gültige "
+                      "GTIN liefern", f"Pos {pos.nr} BT-157")
     pos.ursprungsland = str(g("BT-159", "") or "").strip().upper()
     pos.bestellposition = str(g("BT-132", "") or "")
     pos.objektkennung = str(g("BT-128", "") or "")
@@ -728,6 +766,8 @@ def _position_ergaenzen(pos: Position, g) -> None:
         pos.preisrabatt = abs(Decimal(str(g("BT-147"))))
     proz, betrag = _dez(g("BT-138")), _dez(g("BT-136"))
     if proz or betrag:
+        _vorzeichen_info(r, "Rabatt", betrag if betrag else proz, f"Pos {pos.nr} BT-136" if betrag else f"Pos {pos.nr} BT-138",
+                         bool(betrag))
         pos.zu_abschlaege.append(
             ZuAbschlag(
                 betrag=abs(betrag) if betrag else None,
@@ -738,6 +778,8 @@ def _position_ergaenzen(pos: Position, g) -> None:
         )
     zb, zp = _dez(g("BT-141")), _dez(g("BT-143"))
     if zb or zp:
+        _vorzeichen_info(r, "Zuschlag", zb if zb else zp, f"Pos {pos.nr} BT-141" if zb else f"Pos {pos.nr} BT-143",
+                         bool(zb))
         pos.zu_abschlaege.append(
             ZuAbschlag(
                 zuschlag=True,
@@ -777,6 +819,8 @@ def _zeile_als_zu_abschlag(r: Rechnung, g, art: str, mappings: dict, nr: int) ->
         )
         return
     zu = art == "zuschlag"
+    _vorzeichen_info(r, "Zuschlag" if zu else "Rabatt", betrag if betrag is not None else proz, f"Pos {nr}",
+                     betrag is not None)
     code = ("FC" if any(w in text.lower() for w in FRACHT) else "ABL") if zu else "95"
     ust = _dez(g("ust_position"))  # ab rc3: USt-Betrag der Zeile laut Quelle; Vorzeichen wie beim Betrag egal
     r.zu_abschlaege.append(

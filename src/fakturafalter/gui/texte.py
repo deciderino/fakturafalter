@@ -972,6 +972,11 @@ EN.update(
         "Rechnungsbetrag netto": "Invoice total net",
         "Zahlbetrag": "Amount due",
         "Steuerbetrag": "VAT amount",
+        "optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst": "optional – if missing, Fakturafalter calculates the VAT itself",
+        "Ohne Steuerbetrag rechnet Fakturafalter die Umsatzsteuer je Steuersatz selbst (EN 16931) und vermerkt das im Protokoll. Das geht nur, wenn die Datei vollständig gelesen wurde. Wer streng prüfen will, ordnet „Summe USt“ zu.": (
+            "Without a VAT amount, Fakturafalter calculates the VAT per tax rate itself (EN 16931) and notes this in the "
+            "log. This only works if the file was read completely. To check strictly, assign “Summe USt” (VAT total)."
+        ),
         "Steuerbetrag: „Summe USt der Rechnung“, „USt-Betrag je Zeile“, „USt-Betrag je Steuersatz“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ (eins davon genügt)": "VAT amount: “Invoice VAT total”, “VAT amount per line”, “VAT amount per rate”, “Invoice total gross” or “Amount due” (one of them is enough)",
         "Steuersatz im Steuerblock": "VAT rate in the VAT block",
         "Nettobetrag je Steuersatz": "Net amount per VAT rate",
@@ -994,6 +999,10 @@ EN.update(
         "DOS (cp850)": "DOS (cp850)",
         "Zeichensatz erkannt: {name}. Stimmen die Umlaute in der Vorschau nicht, oben einen anderen wählen.": (
             "Character set detected: {name}. If umlauts look wrong in the preview, choose another one above."
+        ),
+        "Zeichensatz vermutet: Windows-1252. Die Datei enthält Zeichen, die auch aus einer alten DOS-Datei stammen könnten. Stimmen Namen oder Umlaute in der Vorschau nicht, oben „DOS (cp850)“ wählen.": (
+            "Character set assumed: Windows-1252. The file contains characters that could also come from an old DOS file. "
+            "If names or umlauts look wrong in the preview, choose “DOS (cp850)” above."
         ),
         "Vorschlag geraten – bitte prüfen.": "Suggestion is a guess – please check.",
         "Gelb markiert = Vorschlag geraten, bitte prüfen: {spalten}": "Marked yellow = suggestion is a guess, please check: {spalten}",
@@ -1416,6 +1425,10 @@ _FORTSCHRITT = {
     "Belegart: Titel im Druck (freiwillig)": "Document type: title on the printout (optional)",
     "Bezug: Nummer der Ursprungsrechnung (bei Gutschrift)": "Reference: number of the original invoice (for credit notes)",
     "Gutschrift erkannt (Belegart 381).": "Credit note recognised (document type 381).",
+    "Belegart unklar: Der Titel ist weder Rechnung noch Gutschrift (z. B. Korrektur, Storno, Abschlag). Fakturafalter leitet die Belegart nicht ab – die Rechnung geht nach „Zu prüfen“.": (
+        "Document type unclear: the title is neither invoice nor credit note (e.g. correction, cancellation, "
+        "advance invoice). Fakturafalter does not guess the document type – the invoice goes to “To check”."
+    ),
     "Rechnung (Belegart 380).": "Invoice (document type 380).",
     "Gutschrift: Bitte die Nummer der Ursprungsrechnung angeben (Rahmen um die Bezugszeile ziehen) – "
     "ohne Bezug kann die Gutschrift nicht gespeichert werden (§ 31 Abs. 5 UStDV).": "Credit note: Please enter the number of the original invoice (draw a frame around the reference line) – "

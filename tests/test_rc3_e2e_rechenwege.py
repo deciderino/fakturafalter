@@ -71,6 +71,9 @@ OK = {
     "RE-2026-7110": ({"Summe USt": "34,20"},
                      [_pos("Stuhl", "10", "20,00", **{"Rabatt Prozent": "10", "Positionsbetrag": "180,00"})],
                      {"weg": None, "steuer": [("19", "180.00", "34.20")], "brutto": "214.20", "rabatt": "20.00"}),
+    # rc4 (Summenregel): keine Steuerquelle in der CSV → die App rechnet je Steuersatz (Weg A, 1,88) und vermerkt das als
+    # Warnung; rc3 schickte diese Rechnung nach „Zu prüfen“ (früher ABGELEHNT „Steuerbetrag fehlt“)
+    "RE-2026-7204": ({}, ZEHN, {"weg": None, "steuer": [("19", "9.90", "1.88")], "brutto": "11.78"}),
 }
 
 ZEHN_SIEBEN_FUENF = ZEHN + [_pos(f"Clip {i}", "1", "0,07", "7 %") for i in range(1, 6)]
@@ -79,7 +82,6 @@ ABGELEHNT = {
     "RE-2026-7201": ({"Summe USt": "1,89"}, ZEHN, "Umsatzsteuer laut Quelle 1.89"),            # 1 Cent daneben
     "RE-2026-7202": ({"Summe USt": "1,885"}, ZEHN, "mehr als 2 Nachkommastellen"),
     "RE-2026-7203": ({"Summe USt": "1,90"}, ZEHN_SIEBEN_FUENF, "mehrdeutig"),                 # A und B je 1,90
-    "RE-2026-7204": ({}, ZEHN, "Steuerbetrag fehlt"),
     "RE-2026-7205": ({"Summe USt": "1,88", "Zahlbetrag": "11,79"}, ZEHN, "Kontrollwert der Quelle 11.79"),
     "RE-2026-7206": ({}, [_pos("Buch", "1", "10,00", "7 %", **{"USt-Betrag": "1,90"}),          # Sätze vertauscht
                           _pos("Lampe", "1", "10,00", "19 %", **{"USt-Betrag": "0,70"})], "USt-Betrag einer Zeile"),
@@ -195,6 +197,13 @@ def test_validierung_kosit_und_mustang_alle_ok(lauf):
     assert ergebnisse and all(e.gueltig and not e.fehler for e in ergebnisse), [e.zeile() for e in ergebnisse]
     werkzeuge = {("KoSIT" if "KoSIT" in e.werkzeug else e.werkzeug) for e in ergebnisse}
     assert "KoSIT" in werkzeuge and len(werkzeuge) >= 2, werkzeuge
+
+
+def test_steuer_von_der_app_berechnet_ist_im_protokoll(lauf):
+    # rc4: die berechnete Steuer ist als Warnung gekennzeichnet (Protokoll), die Rechnung selbst ist „ok“
+    _k, erg = lauf
+    e = erg["RE-2026-7204"]
+    assert any(h.startswith("WARNUNG: [BT-110] Umsatzsteuer von Fakturafalter berechnet") for h in e.hinweise)
 
 
 @pytest.mark.parametrize("nummer", list(ABGELEHNT))

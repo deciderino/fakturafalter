@@ -201,7 +201,7 @@ def test_s32_fortlaufend_nur_mit_satzart(tmp_path, konfig):
 
 # ------------------------------------------------------------------ S3.3 Fuß- und Summenzeilen
 @pytest.mark.parametrize("fuss", [
-    "Summe;;;;;;;;;;;;2,85", ";;;;;;;Gesamt;;;;;2,85", ";;;;;;;Gesamt:;10;;15,00;;2,85", "Seite 1 von 1",
+    "Summe;;;;;;;;;;;;2,85", ";;;;;;;Gesamt;;;;;2,85", "Seite 1 von 1",
     "Total;;;;;;;;;;;;2,85", ";;;;;;;Summe netto;;;;;15,00",
 ])
 def test_s33_summenzeile_am_ende_wird_uebersprungen(tmp_path, konfig, fuss):
@@ -214,6 +214,16 @@ def test_s33_summenzeile_am_ende_wird_uebersprungen(tmp_path, konfig, fuss):
     assert r.positionen[0].bezeichnung == "Schraube M6" and not getattr(r.positionen[0], "beschreibung", None)
     assert not _texte(r, "fehler") and not _texte(r, "pruefen"), _texte(r)
     assert any("übersprungen" in t for t in _texte(r, "info"))
+
+
+def test_s33_summenzeile_mit_menge_und_preis_ohne_einheit_wird_position_zu_pruefen(tmp_path, konfig):
+    # rc4 (Q6, Befund 1): Menge und Preis belegt = Position, nie still überspringen. Fehlt die Einheit, sieht die Zeile wie
+    # eine Excel-Summenzeile aus: sie wird als Position gelesen und geht nach „Zu prüfen“ (rc3 übersprang sie still).
+    pfad = _schreiben(tmp_path, KOPF + "\n" + ZEILE + "\n;;;;;;;Gesamt:;10;;15,00;;2,85\n")
+    fmt, z, p = _assistent(pfad)
+    (r,) = _lesen(pfad, p, konfig)
+    assert len(r.positionen) == 2 and r.status == "pruefen"
+    assert any("sieht wie eine Summenzeile aus" in t for t in _texte(r, "pruefen"))
 
 
 def test_s33_summenzeile_in_der_mitte(tmp_path, konfig):

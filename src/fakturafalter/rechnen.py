@@ -205,6 +205,7 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
     b_ = {g: _steuer_je_zeile([x for x, _u in z], st.satz) for g, (st, _b, z) in gruppen.items()}
     # C: USt je Zeile aus der Quelle – jede Zeile wird exakt gegengeprüft (Netto der Zeile × Satz, gerundet)
     c: dict[tuple, Decimal] = {}
+    teil: dict[tuple, Decimal] = {}  # ab rc4 (Befund 3): gelieferte Zeilen-USt je Gruppe, wenn nur ein Teil der Zeilen liefert
     zeilen_ust = any(u is not None for _st, _b, z in gruppen.values() for _x, u in z)
     if zeilen_ust:
         for g, (st, _b, z) in gruppen.items():
@@ -221,7 +222,16 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
             if fehlt:
                 # z. B. Belegrabatt aus dem Kopf ohne eigene Zeilensteuer: liefert die Quelle eine Summe (USt oder
                 # Brutto), entscheidet diese exakt (Weg A/B); sonst fehlt die Steuer -> „prüfen“
-                if _steuer_gesamt_quelle(r, s)[0] is not None:
+                if r.steuer_quelle:  # ab rc4 (Befund 3): der Steuerblock je Satz entscheidet und prüft exakt
+                    r.hinweis("info", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}: "
+                              "geprüft wird gegen den Steuerblock der Quelle", "BT-117")
+                    teil[g] = sum((u for _x, u in z if u is not None), Decimal("0"))
+                elif _steuer_gesamt_quelle(r, s)[0] is None and _darf_berechnen(r):
+                    # ab rc4 (Summenregel): nichts anderes geliefert – gelieferte Zeilen exakt geprüft, Rest nach Weg A
+                    r.hinweis("info", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}: die "
+                              "gelieferten Zeilen sind geprüft, der Rest wird je Steuersatz berechnet", "BT-117")
+                    teil[g] = sum((u for _x, u in z if u is not None), Decimal("0"))
+                elif _steuer_gesamt_quelle(r, s)[0] is not None:
                     r.hinweis("info", f"USt-Betrag je Zeile fehlt in {len(fehlt)} Zeile(n) mit {_satz_text(st)}: "
                               "geprüft wird gegen die Summe der Quelle", "BT-117")
                 else:
@@ -241,6 +251,9 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
                 r.hinweis("pruefen", f"Steuerblock der Quelle: Netto {_satz_text(st)} {sq.basis} ≠ Summe der "
                           f"Positionen {runden(basis)}", "BT-116")
             quelle[g] = sq.betrag
+            if g in teil and teil[g] > sq.betrag:
+                r.hinweis("pruefen", f"USt {_satz_text(st)}: die gelieferten Zeilen-USt ergeben {teil[g]} und sind "
+                          f"damit größer als der Steuerblock {sq.betrag}", "BT-117")
             if g in c and c[g] != sq.betrag:
                 r.hinweis("pruefen", f"USt {_satz_text(st)}: Steuerblock {sq.betrag} ≠ Summe der USt je Zeile "
                           f"{c[g]}", "BT-117")
@@ -262,9 +275,16 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
     gesamt, woher = _steuer_gesamt_quelle(r, s)
     if gesamt is None:
         if r.steuer_pflicht:
-            r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle. Bitte im Profil „Summe USt“, „USt-Betrag je "
-                      "Zeile“, „USt-Betrag je Steuersatz“, „Rechnungsbetrag brutto“ oder „Zahlbetrag“ zuordnen (eins "
-                      "davon genügt) – Fakturafalter legt die Umsatzsteuer nicht selbst fest", "BT-110")
+            if _darf_berechnen(r):  # ab rc4 (Summenregel): fehlt die Steuer, rechnet die App – und sagt es
+                return _steuer_berechnet(r, gruppen, a, c, teil)
+            if r.steuer_berechnen:  # CSV/Excel, aber nicht vollständig gelesen (Q2)
+                r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle, und die Datei ist nicht vollständig gelesen ("
+                          + "; ".join(r.einlesung_luecken) + "). Fakturafalter berechnet die Umsatzsteuer nur bei "
+                          "vollständiger Einlesung – bitte die Quelle prüfen oder „Summe USt“ zuordnen", "BT-110")
+            else:  # PDF allein (Q3): bleibt streng
+                r.hinweis("pruefen", "Steuerbetrag fehlt in der Quelle. Beim Lesen eines PDF ohne CSV kann "
+                          "Fakturafalter nicht unterscheiden, ob die Steuer fehlt oder nicht gelesen wurde – bitte "
+                          "den Rahmen für die Umsatzsteuer prüfen", "BT-110")
         return a
     if not _cent_genau(r, gesamt, woher, "BT-110"):
         return a
@@ -275,6 +295,38 @@ def _steuer_ermitteln(r: Rechnung, s: Summen, gruppen: "OrderedDict[tuple, list]
             r.hinweis("pruefen", f"USt {_satz_text(st)}: Summe der USt je Zeile {wert} ≠ {wahl[g]} aus der "
                       f"Umsatzsteuer laut Quelle ({woher})", "BT-117")
     return wahl
+
+
+def _darf_berechnen(r: Rechnung) -> bool:
+    """Ab rc4 (Summenregel, Q2/Q3): Die App berechnet die Umsatzsteuer nur bei CSV/Excel und nur, wenn die Datei
+    vollständig gelesen wurde (keine übersprungene Zeile mit Zahlen, keine unsichere Zuordnung)."""
+    return bool(r.steuer_berechnen and not r.einlesung_luecken)
+
+
+def _de2(d: Decimal) -> str:
+    return f"{d:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _steuer_berechnet(r: Rechnung, gruppen, a: dict, c: dict, teil: dict) -> dict:
+    """Nichts geliefert: USt je Steuersatz nach EN 16931 (Weg A). Vollständig gelieferte Zeilen-USt einer Gruppe gilt
+    für diese Gruppe (und wird exakt geprüft), bei teilweise gelieferten Zeilen darf die Summe den Wert nach Weg A
+    nicht übersteigen."""
+    erg = {g: c.get(g, a[g]) for g in gruppen}
+    for g, wert in c.items():
+        if wert != a[g]:
+            r.hinweis("pruefen", f"USt {_satz_text(gruppen[g][0])}: Summe der USt je Zeile {wert} ≠ {a[g]} nach "
+                      "EN 16931 (je Steuersatz gerechnet)", "BT-117")
+    for g, wert in teil.items():
+        if wert > a[g]:
+            r.hinweis("pruefen", f"USt {_satz_text(gruppen[g][0])}: die gelieferten Zeilen-USt ergeben {wert} und sind "
+                      f"damit größer als die ganze Steuer nach EN 16931 ({a[g]})", "BT-117")
+    teile = "; ".join(f"{_satz_text(st)} von {_de2(runden(b))} = {_de2(erg[g])}"
+                      for g, (st, b, _z) in gruppen.items() if st.satz != 0)
+    r.rechenweg = "A"
+    r.steuer_berechnet = True
+    r.hinweis("warnung", f"Umsatzsteuer von Fakturafalter berechnet (keine Steuer in der Quelle): {teile} "
+              "(EN 16931, je Steuersatz)", "BT-110")
+    return erg
 
 
 def _steuer_aus_summe(r: Rechnung, gesamt: Decimal, woher: str, a: dict, b_: dict) -> dict:
@@ -382,7 +434,14 @@ def berechnen(r: Rechnung) -> Summen:
         if r.kontrolle.get(feld) is not None:
             ist = Decimal(str(r.kontrolle[feld]))
             if ist != soll:
-                r.hinweis("pruefen", f"Kontrollwert der Quelle {ist} ≠ {soll} (aus den übernommenen Werten)", feld)
+                zusatz = ""
+                if feld == "BT-115":  # ab rc4 (Q9): die Anzahlung wird nie aus der Differenz abgeleitet
+                    zusatz = (" – Zahlbetrag = Brutto − Anzahlung (BT-113) + Rundung (BT-114); "
+                              + ("eine Anzahlung steht nicht in der Quelle (0,00 angenommen)"
+                                 if r.vorausbezahlt is None else f"Anzahlung laut Quelle {r.vorausbezahlt}")
+                              + ". Fakturafalter leitet sie nicht aus der Differenz ab")
+                r.hinweis("pruefen", f"Kontrollwert der Quelle {ist} ≠ {soll} (aus den übernommenen Werten){zusatz}",
+                          feld)
             else:
                 r.hinweis("info", f"Kontrollwert {ist} stimmt", feld)
     for z in s.steuerzeilen:
