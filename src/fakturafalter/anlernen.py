@@ -88,6 +88,14 @@ FELDER: dict[str, tuple[str, str, bool]] = {
 STEUERFAELLE = ("S", *steuerfaelle.REIHENFOLGE)
 STEUERFELDER = ("steuerhinweis", "BT-48", "BT-47", "BT-55", "BT-80", "BT-10", "BT-5", "kurs", "BT-111")
 PFLICHT = [f for f, (_, _, p) in FELDER.items() if p]
+# ab rc3 (S6): Zusatzfelder, die der Nutzer selbst hinzufügt („Weiteres Feld hinzufügen …“) – freiwillig, die
+# Vorlage merkt sich ihren Rahmen. Gruppen für die Auswahl wie in ``pdferkennung.FREIE_GRUPPEN``.
+ZUSATZFELDER: dict[str, tuple[str, str, bool]] = {
+    f: (name, typ, False) for f, (name, typ) in pdferkennung.FREIE_FELDER.items()
+}
+ZUSATZ_GRUPPEN = pdferkennung.FREIE_GRUPPEN
+FELD_ALLE: dict[str, tuple[str, str, bool]] = {**FELDER, **ZUSATZFELDER}
+ZUSATZ_NUR_HIER = "Gilt nur für diese Rechnung. Rahmen ziehen, damit die Vorlage es sich merkt."
 ZONEN_FELDER = pdferkennung.BEREICHE  # Bereich -> Felder (siehe „Bereiche festlegen“)
 ZONEN = tuple(pdferkennung.BEREICHE)
 KAEUFER_FELDER_ANLERNEN = (
@@ -246,7 +254,7 @@ def lesen(feld: str, text: str):
     t = " ".join(str(text or "").split()).strip(" ,;:")
     if not t:
         return None
-    typ = FELDER[feld][1]
+    typ = FELD_ALLE[feld][1]
     if typ == "datum":
         d = daten(t)
         return d[0] if d else None
@@ -284,7 +292,7 @@ def anzeigen(feld: str, w) -> str:
     if isinstance(w, date):
         return f"{w:%d.%m.%Y}"
     if isinstance(w, Decimal):
-        if FELDER[feld][1] == "satz":
+        if FELD_ALLE[feld][1] == "satz":
             return f"{pdferkennung._satz(w)} %"
         return _de(w)
     return str(w)
@@ -302,6 +310,8 @@ class Vorschlag:
         default_factory=list
     )  # angeklickte Beschriftung, Wert steht daneben/darunter
     bereich: tuple | None = None  # vom Nutzer gezogener Rahmen: (Seite, (x0, top, x1, bottom))
+    # ab rc3 (S6): Rahmen, wie ihn die Vorlage gelesen hat – unverändert wird er nicht neu gelernt
+    bereich_vorlage: tuple | None = None
     geklickt: bool = (
         False  # Fundstelle per Klick in die PDF bestätigt (Vorlage lernt genau diese Stelle)
     )
@@ -405,6 +415,14 @@ class Sitzung:
         self.zonen: dict[str, dict] = pdferkennung.bereiche_laden(v)
         self.zonen_seite: dict[str, int] = {}
         self.werte: dict[str, Vorschlag] = self.vorschlagen()
+        # ab rc3 (S6): vom Nutzer hinzugefügte Zusatzfelder (Reihenfolge wie hinzugefügt); Felder, deren Regel beim
+        # Speichern aus der Vorlage fällt (Zusatzfeld entfernt, Rahmen gelöscht)
+        self.zusatz: list[str] = []
+        self._regel_weg: set[str] = set()
+        self._rahmen_aus_vorlage()
+        for f in ZUSATZFELDER:
+            if f in ((v or {}).get("felder") or {}):
+                self.zusatzfeld_hinzufuegen(f)
         # Steuerfall der Vorlage: "" = Vorschlag aus dem Hinweistext; sonst S/AE/K/G/O/KU (Auswahl im Assistenten)
         self.steuerfall: str = self._steuerfall_aus_vorlage()
         self.tabelle: Tabelle = self.tabelle_vorschlagen()
@@ -455,7 +473,7 @@ class Sitzung:
     def fundstelle(self, text: str, feld: str | None = None) -> list[Wort]:
         """Wo steht dieser Wert in der PDF? Erste passende Wortfolge innerhalb eines Abschnitts."""
         wert = lesen(feld, text) if feld else None
-        typ = FELDER[feld][1] if feld else "text"
+        typ = FELD_ALLE[feld][1] if feld else "text"
         ziel = norm(text)
         if not ziel:
             return []
@@ -628,7 +646,7 @@ class Sitzung:
                 log.info(
                     "Anlernen %s: gelesener Wert für %s passt nicht zum Feldtyp – nicht übernommen",
                     self.pfad.name,
-                    FELDER[feld][0],
+                    FELD_ALLE[feld][0],
                 )
                 out[feld] = Vorschlag(
                     feld, hinweis=TYP_HINWEIS.get(feld, "Gelesener Wert passt nicht zum Feld.")
@@ -939,7 +957,7 @@ class Sitzung:
     def _beschriftet(self, feld: str) -> str:
         """Wert hinter oder unter einer Beschriftung („Rechnungsdatum: 05.10.2026“ / Kopfzeile mit Werten darunter)."""
         rx = _BESCHRIFTUNG[feld]
-        typ = FELDER[feld][1]
+        typ = FELD_ALLE[feld][1]
         for zi, z in enumerate(self.zeilen):
             for si, seg in enumerate(z.abschnitte):
                 if not re.search(rx, norm(_text(seg))):
@@ -1041,7 +1059,7 @@ class Sitzung:
                     if not ws:
                         continue
                     if (
-                        FELDER[feld][1] == "text"
+                        FELD_ALLE[feld][1] == "text"
                     ):  # Text: ganzer Abschnitt, aber keine weitere Beschriftung
                         t = _text(ws)
                         if ist_beschriftung(feld, t) or (
@@ -1115,12 +1133,12 @@ class Sitzung:
             if t == pdferkennung.NICHT_GEFUNDEN:
                 return "", ""
             t = t.replace("\u00a0", " ")
-            if FELDER[feld][1] == "betrag":
+            if FELD_ALLE[feld][1] == "betrag":
                 try:
                     return _de(Decimal(t)), ""
                 except InvalidOperation:
                     return t, ""
-            if FELDER[feld][1] == "datum":
+            if FELD_ALLE[feld][1] == "datum":
                 d = daten(t) or [None]
                 if d[0] is None:
                     try:
@@ -1389,8 +1407,8 @@ class Sitzung:
                 text = _text(woerter)
                 w = lesen(feld, text)
         if woerter and (
-            (w is None and FELDER[feld][1] != "text")
-            or (FELDER[feld][1] == "text" and ist_beschriftung(feld, text))
+            (w is None and FELD_ALLE[feld][1] != "text")
+            or (FELD_ALLE[feld][1] == "text" and ist_beschriftung(feld, text))
         ):
             neben = self.wert_neben(feld, woerter)
             if neben:
@@ -1404,7 +1422,7 @@ class Sitzung:
                 vs.hinweis = f"Neben „{name}“ steht in dieser PDF kein Wert. " + {
                     "datum": "Bitte das Datum eintippen.",
                     "leistung": "Bitte Datum oder Zeitraum eintippen (z. B. 01.10.2026 – 31.10.2026).",
-                }.get(FELDER[feld][1], "Bitte eintippen oder leer lassen.")
+                }.get(FELD_ALLE[feld][1], "Bitte eintippen oder leer lassen.")
                 return vs
         if not text:
             vs.wert, vs.status, vs.woerter = "", "fehlt", []
@@ -1416,13 +1434,20 @@ class Sitzung:
                 "leistung": "Kein Datum oder Zeitraum erkannt (z. B. 01.10.2026 – 31.10.2026).",
                 "betrag": "Kein Betrag erkannt (z. B. 1.075,28).",
                 "satz": "Kein Steuersatz erkannt (z. B. 19 %).",
-            }.get(FELDER[feld][1], "")
+            }.get(FELD_ALLE[feld][1], "")
         else:
             vs.wert, vs.status = anzeigen(feld, w), "erkannt"
-            if FELDER[feld][1] == "satz" and w == 0:
+            if FELD_ALLE[feld][1] == "satz" and w == 0:
                 vs.status = "pruefen"
                 vs.hinweis = "Steuerfreie Rechnungen kommen erst in Version 2.0."
         vs.woerter = woerter if woerter else self.fundstelle(text, feld)
+        self._regel_weg.discard(feld)
+        if feld in ZUSATZFELDER and vs.status == "erkannt":
+            # Zusatzfelder lernt die Vorlage nur über einen Rahmen: Klick oder gefundener Wert -> Rahmen darum
+            ws = [w for w in vs.woerter if w.seite == vs.woerter[0].seite] if vs.woerter else []
+            vs.bereich = (ws[0].seite, pdferkennung.rahmen_um(ws)) if ws else None
+            vs.hinweis = "" if ws else ZUSATZ_NUR_HIER
+            return vs
         if not vs.woerter and vs.status == "erkannt":
             vs.hinweis = "Nicht in der PDF gefunden. Der Wert gilt nur für diese Rechnung."
         elif not vs.geklickt and vs.status == "erkannt" and self._ausserhalb_zone(feld, vs.woerter):
@@ -2301,6 +2326,7 @@ class Sitzung:
         h = Herkunft(HERKUNFT, 1.0)
         kopf: dict = {}
         for f in (
+            *self.zusatz,  # ab rc3 (S6)
             "BT-1",
             "BT-2",
             "BT-109",
@@ -2457,6 +2483,7 @@ class Sitzung:
             except Exception:  # noqa: BLE001 – die Kontrolle darf das Speichern nie verhindern
                 log.exception("Anlernen %s: Selbstkontrolle fehlgeschlagen", self.pfad.name)
                 kontrolle = {}
+            self._regeln_entfernen(v)
             pdferkennung.kontrolle_setzen(v, self._kontrolle_neu(kontrolle))
             pdferkennung.vorlage_speichern(v, prof)
             pipeline._protokoll(Lauf(ergebnisse=[erg]), self.k)
@@ -2504,7 +2531,9 @@ class Sitzung:
         """Offene Selbstkontrolle nach dem Speichern: bisher offene Felder bleiben offen, außer sie sind in dieser PDF
         bestätigt und werden mit der neuen Vorlage richtig gelesen; neue Abweichungen kommen dazu."""
         bestaetigt = {
-            f for f in FELDER if self.werte[f].status == "erkannt" and self.wert(f) is not None
+            f
+            for f in (*FELDER, *self.zusatz)
+            if self.werte[f].status == "erkannt" and self.wert(f) is not None
         }
         if self.positionen():
             bestaetigt.add("positionen")
@@ -2525,7 +2554,7 @@ class Sitzung:
         v = self.vorlage or {}
         regeln = v.get("felder") or {}
         out: dict[str, tuple[str, str]] = {}
-        for feld in FELDER:
+        for feld in (*FELDER, *self.zusatz):
             kand = ["BG-14", "BT-72"] if feld == "leistung" else [feld]
             if feld in pdferkennung.BLOCKFELDER and pdferkennung.ANSCHRIFT_BLOCK in regeln:
                 kand = [pdferkennung.ANSCHRIFT_BLOCK]
@@ -2560,7 +2589,7 @@ class Sitzung:
             log.warning(
                 "Anlernen %s: Selbstkontrolle %s: bestätigt „%s“, mit der neuen Vorlage gelesen „%s“",
                 self.pfad.name,
-                FELDER.get(feld, ("Positionen",))[0],
+                FELD_ALLE.get(feld, ("Positionen",))[0],
                 soll,
                 ist or "–",
             )
@@ -2716,11 +2745,99 @@ class Sitzung:
             ):
                 out[pdferkennung.ANSCHRIFT_BLOCK] = (seite, rahmen, True)
         for f, vs in self.werte.items():
-            if vs.bereich and vs.status == "erkannt":
+            if vs.bereich and vs.status == "erkannt" and vs.bereich != vs.bereich_vorlage:
                 if f == "leistung":
                     f = "BG-14" if isinstance(self.wert(f), tuple) else "BT-72"
                 out[f] = (vs.bereich[0], vs.bereich[1], False)
         return out
+
+    # -- Zusatzfelder und Feldrahmen (ab rc3, S6) -----------------------------------------------------
+    def zusatzfeld_hinzufuegen(self, feld: str) -> Vorschlag:
+        """„Weiteres Feld hinzufügen …“: freiwilliges Feld aus ``ZUSATZFELDER``. Kennt die Vorlage es schon, steht
+        der gelesene Wert gleich drin (mit Rahmen)."""
+        if feld not in ZUSATZFELDER:
+            raise ValueError(f"Kein Zusatzfeld: {feld}")
+        if feld in self.zusatz:
+            return self.werte[feld]
+        self.zusatz.append(feld)
+        vs = Vorschlag(feld)
+        self.werte[feld] = vs
+        erg = self._aus_vorlage(feld)
+        if erg:
+            vs.wert = anzeigen(feld, lesen(feld, erg[0]))
+            vs.woerter = list(erg[1])
+            vs.status = "erkannt"
+            self._rahmen_aus_regel(feld, vs)
+        return vs
+
+    def zusatzfeld_entfernen(self, feld: str) -> None:
+        """Zusatzfeld wieder weg (auch aus der Vorlage beim nächsten Speichern)."""
+        if feld in self.zusatz:
+            self.zusatz.remove(feld)
+            self.werte.pop(feld, None)
+            self._regel_weg.add(feld)
+
+    def rahmen_entfernen(self, feld: str) -> Vorschlag:
+        """Feldrahmen löschen (Entf): Wert leer, die Vorlage vergisst die Stelle. Pflichtfelder bleiben Pflicht."""
+        vs = self.werte[feld]
+        vs.bereich = vs.bereich_vorlage = None
+        vs.wert, vs.status, vs.woerter, vs.beschriftung, vs.geklickt, vs.hinweis = "", "fehlt", [], [], False, ""
+        self._regel_weg.add(feld)
+        return vs
+
+    def feldrahmen(self, seite: int | None = None) -> list[tuple[str, tuple[float, float, float, float]]]:
+        """Felder mit Rahmen -> [(Feld, (x0, top, x1, bottom))], in Zeichenreihenfolge (später = weiter oben)."""
+        return [
+            (f, tuple(vs.bereich[1]))
+            for f, vs in self.werte.items()
+            if vs.bereich and (seite is None or vs.bereich[0] == seite)
+        ]
+
+    def gleicher_text(self, feld: str) -> list[str]:
+        """Andere Felder, deren Rahmen (ganz oder teilweise) denselben Text liest – nur ein Hinweis, kein Fehler."""
+        vs = self.werte.get(feld)
+        if not vs or not vs.bereich or not vs.woerter:
+            return []
+        ids = {id(w) for w in vs.woerter}
+        return [
+            f
+            for f, x in self.werte.items()
+            if f != feld and x.bereich and x.woerter and ids & {id(w) for w in x.woerter}
+        ]
+
+    def _rahmen_aus_regel(self, feld: str, vs: Vorschlag) -> None:
+        """Wert aus einer Vorlagenregel „bereich“ (ohne Bereich festlegen): Rahmen auf dieser Seite zum Anzeigen."""
+        regeln = (self.vorlage or {}).get("felder") or {}
+        kand = ["BG-14", "BT-72"] if feld == "leistung" else [feld]
+        regel = next((regeln[f] for f in kand if f in regeln), None)
+        if not isinstance(regel, dict) or regel.get("lage") != "bereich" or not vs.woerter:
+            return
+        if self._zone_von(feld) and not regel.get("ohne_bereich"):
+            return  # liest im festgelegten Bereich (wandert mit) – Rahmen nicht als festen anzeigen
+        seite = vs.woerter[0].seite
+        try:
+            r = pdferkennung._bereich_rahmen(regel, [z for z in self.zeilen if z.seite == seite])
+        except (KeyError, TypeError, ValueError):
+            return
+        if r:
+            vs.bereich = vs.bereich_vorlage = (seite, tuple(round(x, 1) for x in r))
+
+    def _rahmen_aus_vorlage(self) -> None:
+        for f, vs in self.werte.items():
+            if vs.status == "erkannt" and not vs.bereich:
+                self._rahmen_aus_regel(f, vs)
+
+    def _regeln_entfernen(self, v: dict) -> None:
+        """Beim Speichern: Regeln entfernter Zusatzfelder und gelöschter Rahmen aus der Vorlage nehmen."""
+        for f in self._regel_weg:
+            if f in self.werte and self.werte[f].status != "fehlt":
+                continue  # inzwischen wieder gesetzt
+            for k in (["BG-14", "BT-72"] if f == "leistung" else [f]):
+                v.get("felder", {}).pop(k, None)
+                if k in (v.get("nicht_im_druck") or []):
+                    v["nicht_im_druck"].remove(k)
+        if "nicht_im_druck" in v and not v["nicht_im_druck"]:
+            v.pop("nicht_im_druck")
 
     def stellen(self) -> dict[str, list[Wort]]:
         """Werte, die der Nutzer angeklickt hat (über ihre Beschriftung oder direkt) -> Fundstelle des Werts. Die

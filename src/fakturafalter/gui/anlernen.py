@@ -141,7 +141,7 @@ PREISEINHEIT = (
 
 
 def _feldname(feld: str) -> str:
-    return _(anlernen.FELDER[feld][0])
+    return _(anlernen.FELD_ALLE[feld][0])
 
 
 # ======================================================================================== PDF-Ansicht
@@ -184,6 +184,9 @@ class PdfSeite(QWidget):
         self._bereiche_schl = None
         self._bereiche: dict[int, tuple[float, float]] = {}
         self._wortflaechen: tuple[int, list[QRectF]] | None = None
+        # ab rc3 (S6): Feldrahmen auf dieser Seite [(Feld, Etikett, (x0, top, x1, bottom), Zustand)], gewählter Rahmen
+        self.feldrahmen: list[tuple[str, str, tuple, str]] = []
+        self.gewaehlt: str | None = None
         self.setMouseTracking(True)
 
     def laden(self, s: anlernen.Sitzung) -> None:
@@ -891,7 +894,9 @@ class PdfBereich(QWidget):
 class Feldzeile(QFrame):
     """Bezeichnung über dem Feld, Zustandssymbol links, „Passt“ und Ziel-Knopf rechts, Hinweis darunter."""
 
-    def __init__(self, c: dict, name: str, bei_ziel, bei_text, bei_passt=None, bei_bereich=None):
+    def __init__(
+        self, c: dict, name: str, bei_ziel, bei_text, bei_passt=None, bei_bereich=None, bei_entfernen=None
+    ):
         super().__init__()
         self.c = c
         self.setObjectName("zeile")
@@ -902,7 +907,7 @@ class Feldzeile(QFrame):
         self.sym = Zustand(c, "fehlt")
         g.addWidget(self.sym, 1, 0, Qt.AlignmentFlag.AlignVCenter)
         self.l_name = lbl(name, umbruch=True)
-        g.addWidget(self.l_name, 0, 1, 1, 4)
+        g.addWidget(self.l_name, 0, 1, 1, 5)
         self.e = QLineEdit()
         self.e.setPlaceholderText(_("In der PDF anklicken oder eintippen"))
         self.e.setAccessibleName(name)
@@ -925,9 +930,16 @@ class Feldzeile(QFrame):
         self.b_bereich.setAccessibleName(_("Bereich ziehen"))
         self.b_bereich.setVisible(bei_bereich is not None)
         g.addWidget(self.b_bereich, 1, 4)
+        # ab rc3 (S6): selbst hinzugefügte Felder lassen sich wieder entfernen
+        self.b_entfernen = None
+        if bei_entfernen is not None:
+            self.b_entfernen = knopf("✕", tip=_("Feld entfernen"), klick=lambda: bei_entfernen())
+            self.b_entfernen.setFixedWidth(48)
+            self.b_entfernen.setAccessibleName(_("Feld entfernen"))
+            g.addWidget(self.b_entfernen, 1, 5)
         self.l_hilfe = lbl("", "hinweis", umbruch=True)
         self.l_hilfe.setVisible(False)
-        g.addWidget(self.l_hilfe, 2, 1, 1, 4)
+        g.addWidget(self.l_hilfe, 2, 1, 1, 5)
         g.setColumnStretch(1, 1)
         self.aktiv(False)
 
@@ -1547,6 +1559,22 @@ class AnlernAssistent(QDialog):
                 v.addLayout(h)
             for f in felder:
                 v.addWidget(z[f])
+        # ab rc3 (S6): selbst gewählte Zusatzfelder, darunter die Auswahl für weitere
+        v.addSpacing(6)
+        self.l_zusatz = lbl(_("Zusatzfelder (freiwillig)"), "sektion")
+        v.addWidget(self.l_zusatz)
+        self.zusatz_box = QVBoxLayout()
+        self.zusatz_box.setSpacing(6)
+        v.addLayout(self.zusatz_box)
+        self.zusatz_wahl = Auswahl()
+        self.zusatz_wahl.setObjectName("zusatz_wahl")
+        self.zusatz_wahl.setAccessibleName(_("Weiteres Feld hinzufügen …"))
+        self.zusatz_wahl.setToolTip(_("Ein Feld wählen und dann in der PDF einen Rahmen um den Wert ziehen."))
+        self.zusatz_wahl.activated.connect(self._zusatz_gewaehlt)
+        v.addWidget(self.zusatz_wahl)
+        for f in list(self.s.zusatz):
+            self._zusatz_zeile(f)
+        self._zusatz_liste()
         v.addStretch(1)
         self.daten_scroll = rollen(inhalt)
         rv.addWidget(self.daten_scroll, 1)
@@ -1572,9 +1600,87 @@ class AnlernAssistent(QDialog):
                     self._ziel_setzen("feld", f, fokus=False)
         return False
 
+    # -- Zusatzfelder (ab rc3, S6) ----------------------------------------------------------------------
+    def _zusatz_liste(self) -> None:
+        """Auswahl „Weiteres Feld hinzufügen …“ nach Gruppen; schon gewählte Felder fehlen darin."""
+        from PySide6.QtGui import QStandardItemModel
+
+        w = self.zusatz_wahl
+        w.blockSignals(True)
+        w.clear()
+        w.addItem(_("Weiteres Feld hinzufügen …"), "")
+        for gruppe, felder in anlernen.ZUSATZ_GRUPPEN:
+            frei = [f for f in felder if f not in self.s.zusatz]
+            if not frei:
+                continue
+            w.addItem(_(gruppe), None)
+            m = w.model()
+            if isinstance(m, QStandardItemModel):
+                it = m.item(w.count() - 1)
+                it.setEnabled(False)
+                f_ = it.font()
+                f_.setBold(True)
+                it.setFont(f_)
+            for f in frei:
+                w.addItem("   " + _feldname(f), f)
+        w.setCurrentIndex(0)
+        w.blockSignals(False)
+        self.l_zusatz.setVisible(bool(self.s.zusatz))
+
+    def _zusatz_zeile(self, f: str) -> Feldzeile:
+        z = Feldzeile(
+            self.c,
+            _feldname(f),
+            lambda _c=False, f=f: self._ziel_setzen("feld", f),
+            lambda t, f=f: self._feld_text(f, t),
+            lambda f=f: self._passt(f),
+            lambda f=f: self._ziel_setzen("bereich", f),
+            lambda f=f: self.zusatzfeld_entfernen(f),
+        )
+        z.setProperty("feld", f)
+        z.e.installEventFilter(self)
+        self.zeilen[f] = z
+        self.zusatz_box.addWidget(z)
+        self._feld_anzeigen(f)
+        return z
+
+    def _zusatz_gewaehlt(self, i: int) -> None:
+        f = self.zusatz_wahl.itemData(i)
+        if f:
+            self.zusatzfeld_hinzufuegen(f)
+        else:
+            self.zusatz_wahl.setCurrentIndex(0)
+
+    def zusatzfeld_hinzufuegen(self, f: str) -> None:
+        """Feld dazu; hat es noch keinen Wert, wartet die PDF gleich auf den Rahmen darum."""
+        vs = self.s.zusatzfeld_hinzufuegen(f)
+        z = self.zeilen.get(f) or self._zusatz_zeile(f)
+        self._zusatz_liste()
+        if not vs.wert:
+            self._ziel_setzen("bereich", f)
+        QTimer.singleShot(0, lambda: self.daten_scroll.ensureWidgetVisible(z))
+        self._markieren()
+        self._fuss()
+
+    def zusatzfeld_entfernen(self, f: str) -> None:
+        if self.ziel and self.ziel[1] == f:
+            self._ziel_setzen(None)
+        if self.pdf.seite.gewaehlt == f:
+            self.pdf.seite.gewaehlt = None
+        self.s.zusatzfeld_entfernen(f)
+        z = self.zeilen.pop(f, None)
+        if z is not None:
+            self.zusatz_box.removeWidget(z)
+            z.setParent(None)
+            z.deleteLater()
+        self._zusatz_liste()
+        self._markieren()
+        self._fuss()
+        self.toast("ok", _("Feld entfernt: {name}").format(name=_feldname(f)), "")
+
     def _feld_anzeigen(self, f: str, *, _kette: bool = False) -> None:
         vs = self.s.werte[f]
-        pflicht = anlernen.FELDER[f][2] and not (
+        pflicht = anlernen.FELD_ALLE[f][2] and not (
             f == "BT-119" and self.s.steuerfall_wirksam() != "S"
         )
         zust = vs.status if vs.status != "fehlt" or pflicht else "aus"

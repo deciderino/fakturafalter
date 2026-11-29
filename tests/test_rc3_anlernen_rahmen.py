@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Fakturafalter-Mitwirkende
+"""rc3 S6: PDF-Anlernen – Zusatzfelder frei wählen, Feldrahmen, überlappende Rahmen (Kern, ohne Qt).
+
+Fiktive Belege aus ``beispiele/industrie`` (Normteile Brückner GmbH, erzeugt mit erzeuge_beispiele.py)."""
+
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+import yaml
+
+from fakturafalter import adapter_pdf, anlernen, cii, konfig, pdferkennung, rechnen
+
+IND = Path(__file__).resolve().parents[1] / "beispiele" / "industrie"
+
+# Lage auf NB-26-1001 (pt): Vorbemerkung, „Ihre Bestellung: B-4500“, Rechnungsbetrag
+R_BEMERKUNG = (48, 240, 280, 252)
+R_BESTELLZEILE = (345, 170, 550, 184)
+R_BESTELLNR = (505, 170, 550, 186)
+R_ZAHLBETRAG = (505, 419, 550, 430)
+
+
+@pytest.fixture
+def k(tmp_path):
+    roh = yaml.safe_load((IND / "konfiguration-nur-pdf.yaml").read_text(encoding="utf-8"))
+    roh["arbeitsordner"] = str(tmp_path / "lauf")
+    pfad = tmp_path / "konfiguration.yaml"
+    pfad.write_text(yaml.safe_dump(roh, allow_unicode=True), encoding="utf-8")
+    k = konfig.lade_konfig(pfad)
+    k.ordner_anlegen()
+    k.pfad_datei = pfad
+    return k
+
+
+def sitzung(k, nr="NB-26-1001"):
+    return anlernen.Sitzung(shutil.copy(IND / "eingang" / f"{nr}.pdf", k.eingang), k)
+
+
+def _mit_zusatz(s):
+    s.zusatzfeld_hinzufuegen("BT-22")
+    s.bereich_setzen("BT-22", 0, *R_BEMERKUNG)
+    s.zusatzfeld_hinzufuegen("BT-14")
+    s.bereich_setzen("BT-14", 0, *R_BESTELLZEILE)
+    s.zusatzfeld_hinzufuegen("BT-115")
+    s.bereich_setzen("BT-115", 0, *R_ZAHLBETRAG)
+    for f in s.fehlende():
+        s.bestaetigen(f)
+    return s
+
+
+# ---------------------------------------------------------------- S6.1 Zusatzfelder
+def test_s61_vorher_kein_weg_fuer_zusatzfelder():
+    """Beleg des Befunds: die festen Felder kennen weder Bemerkung noch Auftrags-/Zahlbetrag."""
+    assert not {"BT-22", "BT-14", "BT-115"} & set(anlernen.FELDER)
+    assert {"BT-22", "BT-14", "BT-115", "BT-113", "BT-11", "BT-12", "BT-75"} <= set(anlernen.ZUSATZFELDER)
+    assert all(not p for _n, _t, p in anlernen.ZUSATZFELDER.values())  # alle freiwillig
+    gruppiert = [f for _g, fs in anlernen.ZUSATZ_GRUPPEN for f in fs]
+    assert sorted(gruppiert) == sorted(anlernen.ZUSATZFELDER)
+
+
+def test_s61_zusatzfeld_bis_ins_xml(k):
+    s = _mit_zusatz(sitzung(k))
+    assert s.werte["BT-22"].wert == "Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen"
+    assert s.werte["BT-115"].wert == "1.075,28" and s.werte["BT-115"].status == "erkannt"
+    assert s.fertig()
+    r = s.rechnung()
+    assert r.bemerkungen == [("Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen", "")]
+    assert r.referenzen.auftrag == "Ihre Bestellung: B-4500"
+    assert r.kontrolle["BT-115"] == Decimal("1075.28")  # Zahlbetrag wird exakt gegengeprüft
+    x = cii.erzeugen(r).decode()
+    assert "Wir liefern Ihnen zu unseren Verkaufs- und Lieferbedingungen" in x
+    assert "<ram:SellerOrderReferencedDocument>" in x and "Ihre Bestellung: B-4500" in x
+
+
+def test_s61_vorlage_lernt_und_liest_zusatzfelder(k):
+    s = _mit_zusatz(sitzung(k))
+    erg, v = s.speichern(k.pfad_datei)
+    assert erg.status == "ok", erg.hinweise
+    for f, r in (("BT-22", R_BEMERKUNG), ("BT-14", R_BESTELLZEILE), ("BT-115", R_ZAHLBETRAG)):
+        assert v["felder"][f]["lage"] == "bereich" and v["felder"][f]["rahmen"] == list(r)
+    assert v["felder"]["BT-115"]["typ"] == "betrag"
+    # nächste Rechnung im Assistenten: Zusatzfelder sind da, mit Rahmen (wandert mit der Beschriftung)
+    s2 = sitzung(k, "NB-26-1003")
+    assert s2.zusatz == ["BT-14", "BT-115", "BT-22"]
+    assert s2.werte["BT-14"].wert == "Ihre Bestellung: B-4534"
+    assert s2.werte["BT-115"].status == "erkannt" and s2.werte["BT-115"].bereich
+    # ohne Assistent (Nur PDF)
+    v["statistik"]["folge_treffer"] = 1
+    pdferkennung.vorlage_speichern(v, s.profil)
+    s.profil["pdf_erkennung"] = {"nur_pdf": True, "nur_pdf_ab": 1}
+    pdf = IND / "eingang" / "NB-26-1002.pdf"
+    r, grund = pdferkennung.nur_pdf(pdf, pdferkennung.zeilen_aus(adapter_pdf.seiten_lesen(pdf)), [s.profil], k)
+    assert r is not None, grund
+    assert r.status == "ok", [str(h) for h in r.hinweise]
+    assert r.referenzen.auftrag == "Ihre Bestellung: B-4517" and r.bestellnummer == "B-4517"
+    assert r.bemerkungen and r.bemerkungen[0][0].startswith("Wir liefern Ihnen")
+    rechnen.berechnen(r)
+    assert r.kontrolle["BT-115"] == r.summen.zahlbar == Decimal("676.52")
+    assert r.status == "ok", [str(h) for h in r.hinweise]
+
+
+def test_s61_klick_und_eingabe_ergeben_rahmen(k):
+    s = sitzung(k)
+    s.zusatzfeld_hinzufuegen("BT-16")
+    (w,) = [w for w in s.woerter(0) if w.t == "B-4500"]
+    text, ws = s.wort_an(0, (w.x0 + w.x1) / 2, w.top + 2)
+    vs = s.setzen("BT-16", text, ws)
+    assert vs.status == "erkannt" and vs.bereich[0] == 0
+    x0, top, x1, bottom = vs.bereich[1]
+    assert x0 < w.x0 and x1 > w.x1 and top < w.top and bottom > w.bottom
+    vs = s.setzen("BT-16", "LS-irgendwas")  # nicht in der PDF: gilt nur hier, kein Rahmen
+    assert vs.bereich is None and vs.hinweis == anlernen.ZUSATZ_NUR_HIER
+    with pytest.raises(ValueError):
+        s.zusatzfeld_hinzufuegen("BT-1")  # festes Feld ist kein Zusatzfeld
+
+
+def test_s61_entfernen_und_pflicht_bleibt(k):
+    s = _mit_zusatz(sitzung(k))
+    erg, v = s.speichern(k.pfad_datei)
+    assert "BT-22" in v["felder"]
+    s2 = sitzung(k, "NB-26-1002")
+    assert "BT-22" in s2.zusatz
+    s2.zusatzfeld_entfernen("BT-22")
+    assert "BT-22" not in s2.werte and "BT-22" not in s2.zusatz
+    s2.rahmen_entfernen("BT-14")  # optional: leer, aus der Vorlage
+    assert s2.werte["BT-14"].status == "fehlt" and s2.werte["BT-14"].bereich is None
+    s2.rahmen_entfernen("BT-1")  # Pflicht bleibt Pflicht
+    assert "BT-1" in s2.fehlende() and not s2.fertig()
+    s2.bestaetigen("BT-1")
+    s2.setzen("BT-1", "NB-26-1002")
+    for f in s2.fehlende():
+        s2.bestaetigen(f)
+    erg, v2 = s2.speichern(k.pfad_datei)
+    assert erg.status == "ok", erg.hinweise
+    assert "BT-22" not in v2["felder"] and "BT-14" not in v2["felder"] and "BT-115" in v2["felder"]
+    assert "BT-1" in v2["felder"]

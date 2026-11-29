@@ -97,13 +97,45 @@ ZUSATZFELDER = {
     "kurs": "Umrechnungskurs",
     "BT-111": "Umsatzsteuer in EUR",
 }
+# ab rc3 (S6): Felder, die der Nutzer im Anlern-Assistenten zusätzlich wählt („Weiteres Feld hinzufügen …“) und
+# mit einem Rahmen festlegt. Feld: (Name, Typ) – Typ wie beim Lesen (text, betrag). Gruppen für die Auswahl.
+FREIE_FELDER: dict[str, tuple[str, str]] = {
+    "BT-14": ("Auftragsnummer", "text"),
+    "BT-11": ("Projektnummer", "text"),
+    "BT-12": ("Vertragsnummer", "text"),
+    "BT-16": ("Lieferscheinnummer", "text"),
+    "BT-15": ("Wareneingangsnummer", "text"),
+    "BT-17": ("Vergabe-/Losnummer", "text"),
+    "BT-18": ("Objektkennung", "text"),
+    "BT-19": ("Buchungsreferenz des Kunden (Kostenstelle)", "text"),
+    "BT-115": ("Zahlbetrag", "betrag"),
+    "BT-113": ("Bereits gezahlt (Anzahlung)", "betrag"),
+    "BT-83": ("Verwendungszweck", "text"),
+    "BT-70": ("Lieferanschrift – Name", "text"),
+    "BT-75": ("Lieferanschrift – Straße", "text"),
+    "BT-78": ("Lieferanschrift – PLZ", "text"),
+    "BT-77": ("Lieferanschrift – Ort", "text"),
+    "BT-22": ("Bemerkung zur Rechnung", "text"),
+    "BT-49": ("E-Rechnungsadresse des Kunden", "text"),
+}
+FREIE_GRUPPEN: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Bezüge", ("BT-14", "BT-11", "BT-12", "BT-16", "BT-15", "BT-17", "BT-18", "BT-19")),
+    ("Zahlung", ("BT-115", "BT-113", "BT-83")),
+    ("Lieferanschrift", ("BT-70", "BT-75", "BT-78", "BT-77")),
+    ("Sonstiges", ("BT-22", "BT-49")),
+)
+_REFERENZ = {"BT-11": "projekt", "BT-12": "vertrag", "BT-14": "auftrag", "BT-15": "wareneingang",
+             "BT-16": "lieferschein", "BT-17": "ausschreibung", "BT-18": "objekt", "BT-19": "buchung"}
+_LIEFER = {"BT-75": "strasse", "BT-78": "plz", "BT-77": "ort"}
+
 # Typ der Zusatzfelder, die keine Texte sind (Vergleich beim Lernen/Bewerten, Lesen im Nur-PDF-Lauf)
-ZUSATZ_TYP = {"BT-111": "betrag", "kurs": "kurs", "BT-55": "land", "BT-80": "land"}
+ZUSATZ_TYP = {"BT-111": "betrag", "kurs": "kurs", "BT-55": "land", "BT-80": "land", "BT-115": "betrag", "BT-113": "betrag"}
 # Freiwillige Kopffelder, die ein Nur-PDF-Lauf aus der Vorlage übernimmt (zusätzlich zu den Käuferfeldern)
 NUR_PDF_ZUSATZ = ("steuerhinweis", "BT-10", "BT-80", "BT-5", "kurs", "BT-111")
 # Freiwillige Felder: eine Abweichung setzt den Freigabe-Zähler („N Rechnungen in Folge ohne Korrektur“)
 # nicht zurück – nur Pflichtfelder, Beträge, Zahlungsbedingung und Positionen zählen.
-ZAEHLER_FREIWILLIG = ("BT-13", "kundennummer", "BT-51")
+ZAEHLER_FREIWILLIG = ("BT-13", "kundennummer", "BT-51",
+                      *(f for f, (_n, typ) in FREIE_FELDER.items() if typ == "text"))
 
 LUECKE = 8.0  # Abstand in pt, ab dem zwei Wörter zu verschiedenen Abschnitten gehören
 NICHT_GEFUNDEN = "fehlt"  # Druck-Wert in Meldungen, wenn nichts gefunden wurde (ohne Leerzeichen)
@@ -589,6 +621,18 @@ def kommt_vor(zeilen: list[Zeile], typ: str, soll, tol: Decimal) -> bool:
 # ---------------------------------------------------------------- Soll-Werte aus der CSV-Rechnung
 def soll_wert(r: Rechnung, feld: str):
     s = r.summen
+    if feld in _REFERENZ:
+        return getattr(r.referenzen, _REFERENZ[feld]) or None
+    if feld in _LIEFER:
+        return getattr(r.lieferung.anschrift, _LIEFER[feld]) or None
+    if feld in FREIE_FELDER and feld not in KAEUFER_FELDER:
+        return {
+            "BT-70": r.lieferung.name or None,
+            "BT-22": "\n".join(t for t, _c in r.bemerkungen) or None,
+            "BT-115": r.kontrolle.get("BT-115"),
+            "BT-113": r.vorausbezahlt or None,
+            "BT-83": r.zahlung.verwendungszweck or None,
+        }.get(feld)
     if feld in KAEUFER_FELDER:
         obj = r.kaeufer
         for teil in KAEUFER_FELDER[feld].split("."):
@@ -636,7 +680,9 @@ def feldname(feld: str) -> str:
         return "Anschrift des Kunden"
     if feld in BELEG_NAMEN:
         return BELEG_NAMEN[feld]
-    return PRUEFFELDER[feld][1] if feld in PRUEFFELDER else ZUSATZFELDER.get(feld, feld)
+    if feld in PRUEFFELDER:
+        return PRUEFFELDER[feld][1]
+    return ZUSATZFELDER.get(feld) or FREIE_FELDER.get(feld, (feld,))[0]
 
 
 # ---------------------------------------------------------------- Einstellungen und Ablage
@@ -3862,6 +3908,7 @@ def nur_pdf(
                 *NUR_PDF_ZUSATZ,
             )
             or f in KAEUFER_FELDER
+            or f in FREIE_FELDER  # ab rc3 (S6): vom Nutzer gewählte Zusatzfelder
         ):
             kopf[f] = (w, h)
     if bezug and kopf.get("BT-3", ("380",))[0] == "381":  # BG-3 nur bei Gutschrift

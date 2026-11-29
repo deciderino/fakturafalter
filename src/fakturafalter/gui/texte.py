@@ -1892,3 +1892,42 @@ _LAYOUT2 = {
 }
 EN.update({k: v for k, v in _LAYOUT2.items() if k not in EN})
 DYNAMISCH += tuple(_LAYOUT2)
+
+# ab rc3 (S6): PDF-Anlernen – Zusatzfelder und Feldrahmen
+EN.update(
+    {
+        "Bezüge": "References",
+        "Sonstiges": "Other",
+        "Gilt nur für diese Rechnung. Rahmen ziehen, damit die Vorlage es sich merkt.": (
+            "Applies to this invoice only. Draw a frame so the template remembers it."
+        ),
+        "Feld entfernen": "Remove field",
+        "Zusatzfelder (freiwillig)": "Extra fields (optional)",
+        "Weiteres Feld hinzufügen …": "Add another field …",
+        "Ein Feld wählen und dann in der PDF einen Rahmen um den Wert ziehen.": (
+            "Choose a field, then draw a frame around the value in the PDF."
+        ),
+        "Feld entfernt: {name}": "Field removed: {name}",
+    }
+)
+DYNAMISCH += (
+    "Bezüge",
+    "Zahlung",
+    "Sonstiges",
+    "Lieferanschrift",
+    "Zahlbetrag",
+    "E-Rechnungsadresse des Kunden",
+    "Gilt nur für diese Rechnung. Rahmen ziehen, damit die Vorlage es sich merkt.",
+    *(
+        "Auftragsnummer Projektnummer Vertragsnummer Lieferscheinnummer Wareneingangsnummer Objektkennung "
+        "Verwendungszweck"
+    ).split(),
+    "Vergabe-/Losnummer",
+    "Buchungsreferenz des Kunden (Kostenstelle)",
+    "Bereits gezahlt (Anzahlung)",
+    "Lieferanschrift – Name",
+    "Lieferanschrift – Straße",
+    "Lieferanschrift – PLZ",
+    "Lieferanschrift – Ort",
+    "Bemerkung zur Rechnung",
+)
