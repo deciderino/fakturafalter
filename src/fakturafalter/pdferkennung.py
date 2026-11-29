@@ -28,7 +28,7 @@ from pathlib import Path
 
 import yaml
 
-from . import adapter_pdf, rechnen, steuerfaelle, zahlungsziel
+from . import adapter_pdf, feldkatalog, rechnen, steuerfaelle, zahlungsziel
 from .anschrift import (  # noqa: F401
     _LAND,
     _NUR_HAUSNR,
@@ -118,18 +118,23 @@ FREIE_FELDER: dict[str, tuple[str, str]] = {
     "BT-22": ("Bemerkung zur Rechnung", "text"),
     "BT-49": ("E-Rechnungsadresse des Kunden", "text"),
 }
+# ab rc4: die Felder des Feldkatalogs, die im Druck stehen können (Fälligkeitsdatum, Rundungsbetrag, Handelsname, …)
+FREIE_FELDER.update(feldkatalog.pdf_felder())
 FREIE_GRUPPEN: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Bezüge", ("BT-14", "BT-11", "BT-12", "BT-16", "BT-15", "BT-17", "BT-18", "BT-19")),
-    ("Zahlung", ("BT-115", "BT-113", "BT-83")),
-    ("Lieferanschrift", ("BT-70", "BT-75", "BT-78", "BT-77")),
+    ("Zahlung", ("BT-9", "BT-115", "BT-113", "BT-114", "BT-83", "BT-82")),
+    ("Lieferanschrift", ("BT-70", "BT-75", "BT-78", "BT-77", "BT-76", "BT-165", "BT-79", "BT-71")),
+    ("Kunde", ("BT-45", "BT-54", "BT-57", "BT-58")),
     ("Sonstiges", ("BT-22", "BT-49")),
 )
+assert {f for _g, fs in FREIE_GRUPPEN for f in fs} == set(FREIE_FELDER), "jedes freie Feld steht in genau einer Gruppe"
 _REFERENZ = {"BT-11": "projekt", "BT-12": "vertrag", "BT-14": "auftrag", "BT-15": "wareneingang",
              "BT-16": "lieferschein", "BT-17": "ausschreibung", "BT-18": "objekt", "BT-19": "buchung"}
 _LIEFER = {"BT-75": "strasse", "BT-78": "plz", "BT-77": "ort"}
 
 # Typ der Zusatzfelder, die keine Texte sind (Vergleich beim Lernen/Bewerten, Lesen im Nur-PDF-Lauf)
 ZUSATZ_TYP = {"BT-111": "betrag", "kurs": "kurs", "BT-55": "land", "BT-80": "land", "BT-115": "betrag", "BT-113": "betrag"}
+ZUSATZ_TYP.update({f: typ for f, (_n, typ) in feldkatalog.pdf_felder().items() if typ != "text"})  # BT-9, BT-114
 # Freiwillige Kopffelder, die ein Nur-PDF-Lauf aus der Vorlage übernimmt (zusätzlich zu den Käuferfeldern)
 NUR_PDF_ZUSATZ = ("steuerhinweis", "BT-10", "BT-80", "BT-5", "kurs", "BT-111")
 # Freiwillige Felder: eine Abweichung setzt den Freigabe-Zähler („N Rechnungen in Folge ohne Korrektur“)
@@ -508,6 +513,8 @@ _TYP_JE_FELD = {
     "BT-53": "plz",
     "BT-2": "datum",
     "BT-72": "datum",
+    "BT-9": "datum",
+    "BT-114": "betrag",
     "BT-109": "betrag",
     "BT-110": "betrag",
     "BT-112": "betrag",
@@ -638,12 +645,17 @@ def soll_wert(r: Rechnung, feld: str):
     if feld in _LIEFER:
         return getattr(r.lieferung.anschrift, _LIEFER[feld]) or None
     if feld in FREIE_FELDER and feld not in KAEUFER_FELDER:
+        kat = feldkatalog.NACH_BT.get(feld)
+        if kat and kat.ziel not in ("", "rundung"):  # ab rc4: einfache Katalogfelder über ihren Attributpfad
+            return feldkatalog.attribut_lesen(r, kat.ziel) or None
         return {
             "BT-70": r.lieferung.name or None,
             "BT-22": "\n".join(t for t, _c in r.bemerkungen) or None,
             "BT-115": r.kontrolle.get("BT-115"),
             "BT-113": r.vorausbezahlt if r.vorausbezahlt else None,  # 0,00 wird im Druck nicht gesucht
             "BT-83": r.zahlung.verwendungszweck or None,
+            "BT-9": r.zahlung.faellig,
+            "BT-114": r.rundung if r.rundung else None,  # 0,00 steht nicht im Druck
         }.get(feld)
     if feld in KAEUFER_FELDER:
         obj = r.kaeufer

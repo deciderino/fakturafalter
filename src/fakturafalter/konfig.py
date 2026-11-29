@@ -47,15 +47,20 @@ def partei_aus(a: dict, basis: Partei | None = None) -> Partei:
             w(adr, "ort", b.anschrift.ort),
             w(adr, "land", b.anschrift.land or "DE"),
             w(adr, "zusatz", b.anschrift.zusatz),
+            w(adr, "zeile3", b.anschrift.zeile3),  # ab rc4: BT-162
+            w(adr, "region", b.anschrift.region),  # ab rc4: BT-39
         ),
         ust_id=w(a, "ust_id", b.ust_id),
         steuernummer=w(a, "steuernummer", b.steuernummer),
         elektronische_adresse=w(a, "elektronische_adresse", b.elektronische_adresse),
+        elektronische_adresse_schema=w(a, "elektronische_adresse_schema", b.elektronische_adresse_schema),  # BT-34-1
         kontakt_name=w(kon, "name", b.kontakt_name),
         kontakt_telefon=w(kon, "telefon", b.kontakt_telefon),
         kontakt_email=w(kon, "email", b.kontakt_email),
         register=w(a, "register", b.register),
-        kennung=b.kennung,
+        kennung=w(a, "kennung", b.kennung),  # ab rc4: BT-29 (Verkäufer-Kennung, nur YAML)
+        handelsname=w(a, "handelsname", b.handelsname),  # ab rc4: BT-28
+        rechtliches=w(a, "rechtliche_angaben", b.rechtliches),  # ab rc4: BT-33
         # ab 0.9.7: Kleinunternehmer (§ 19 UStG) – Schalter beim Absender
         kleinunternehmer=bool(a["kleinunternehmer"])
         if a.get("kleinunternehmer") is not None

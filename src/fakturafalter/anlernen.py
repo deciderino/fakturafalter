@@ -2304,7 +2304,7 @@ class Sitzung:
             else profil_daten(self.absender, ziel_tage(self.werte["BT-20"].wert))
         )
         vk, zb = self.absender.bloecke()
-        prof["verkaeufer"] = {**(prof.get("verkaeufer") or {}), **vk}
+        prof["verkaeufer"] = _vk_mischen(prof.get("verkaeufer"), vk)
         if not self.absender.kleinunternehmer:
             prof["verkaeufer"].pop("kleinunternehmer", None)
         prof["zahlung"] = {**(prof.get("zahlung") or {}), **zb}
@@ -2967,6 +2967,19 @@ def ziel_tage(bedingung: str | None) -> int | None:
     return zahlungsziel.netto_tage(bedingung)
 
 
+def _vk_mischen(alt: dict | None, neu: dict) -> dict:
+    """Verkäuferblock des Profils: die Angaben des Assistenten überschreiben, die nur im YAML stehenden Zusatzangaben
+    (rc4: Handelsname, Kennung, rechtliche Angaben, Region, Adresszeile 3, Schema der E-Adresse) bleiben erhalten."""
+    alt = alt or {}
+    out = {**alt, **neu}
+    adr = dict(neu.get("anschrift") or {})
+    for k in ("zeile3", "region"):
+        if (alt.get("anschrift") or {}).get(k) and k not in adr:
+            adr[k] = alt["anschrift"][k]
+    out["anschrift"] = adr
+    return out
+
+
 def profil_daten(a: Absender, tage: int | None = None) -> dict:
     vk, zb = a.bloecke()
     return {
@@ -3033,7 +3046,7 @@ def profil_absender_schreiben(prof: dict, a: Absender) -> None:
     from .konfig import lade_datei
 
     roh = lade_datei(datei)
-    roh["verkaeufer"] = {**(roh.get("verkaeufer") or {}), **vk}
+    roh["verkaeufer"] = _vk_mischen(roh.get("verkaeufer"), vk)
     if not a.kleinunternehmer:
         roh["verkaeufer"].pop("kleinunternehmer", None)
     roh["zahlung"] = {**(roh.get("zahlung") or {}), **zb}

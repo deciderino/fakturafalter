@@ -52,6 +52,7 @@ class Partei:
     ust_id: str = ""  # BT-31 / BT-48
     steuernummer: str = ""  # BT-32 (nur Verkäufer)
     elektronische_adresse: str = ""  # BT-34 / BT-49 (schemeID EM)
+    elektronische_adresse_schema: str = ""  # BT-34-1 / BT-49-1 (EAS-Code); leer = „EM“ (E-Mail)
     kontakt_name: str = ""  # BT-41 / BT-56
     kontakt_telefon: str = ""  # BT-42 / BT-57
     kontakt_email: str = ""  # BT-43 / BT-58

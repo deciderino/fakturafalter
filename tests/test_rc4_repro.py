@@ -250,12 +250,15 @@ def test_d_negative_anzahlung_geht_nach_zu_pruefen(tmp_path, konfig, wert):
 
 
 # ---- E: Fälligkeitsdatum als Spalte
-def test_e_faelligkeitsdatum_spalte_hat_kein_ziel(tmp_path, konfig):
+def test_e_faelligkeitsdatum_spalte_hat_ein_ziel(tmp_path, konfig):
+    """rc4 (Fall E, Skizze 5/Q13): „Fälligkeitsdatum“ ist ein Feld des Katalogs (BT-9), wird vorgeschlagen und hat
+    Vorrang vor den Profil-Tagen (rc3: kein Feld, die Spalte blieb ohne Hinweis unzugeordnet, es galten 14 Tage)."""
     kopf = KB + ";Fälligkeitsdatum"
     r, z = _csv(tmp_path, konfig, kopf, ZB1.format(a="") + ";18.12.2026", ZB2.format(a="") + ";18.12.2026")
-    assert "Fälligkeitsdatum" not in z.values()  # kein Vorschlag
-    assert not [f for f, *_r in ce.FELDER if f == "BT-9"]  # kein Feld BT-9 im Katalog (nur Zahlungsziel in Tagen)
-    assert str(r.zahlung.faellig) == "2026-10-16" and r.zahlung.ziel_tage == 14 and r.status == "ok"  # IST (Profil: 14 Tage)
+    assert z.get("BT-9") == "Fälligkeitsdatum"
+    assert [f for f, *_r in ce.FELDER if f == "BT-9"]
+    assert str(r.zahlung.faellig) == "2026-12-18" and r.status == "ok"
+    assert any("Vorrang vor dem Zahlungsziel" in h.text for h in r.hinweise if h.stufe == "info")
 
 
 # ---- G: Zuordnungsvorschlag netto/brutto (rc4 behoben, siehe unten)
@@ -318,9 +321,21 @@ def test_z_d_csv_9012_vorzeichen_der_anzahlung(konfig):
     assert r.status == "pruefen" and any("Anzahlung −10,00: Vorzeichen unklar" in h.text for h in r.hinweise)  # rc4 (Fall D)
 
 
-def test_z_e_csv_9013_faelligkeitsdatum(konfig):
+def test_z_e_csv_9013_altes_profil_ohne_zuordnung_bleibt_unveraendert(konfig):
+    """Ein vor rc4 angelegtes Profil kennt BT-9 nicht: die Spalte bleibt ungenutzt, es gelten die Profil-Tage."""
     r = _csv_review(9013, konfig)
-    assert str(r.zahlung.faellig) == "2026-11-16" and r.zahlung.ziel_tage == 14 and r.status == "ok"  # IST; Spalte: 18.12.2026
+    assert str(r.zahlung.faellig) == "2026-11-16" and r.zahlung.ziel_tage == 14 and r.status == "ok"
+
+
+def test_z_e_csv_9013_mit_zuordnung_gilt_das_datum_der_quelle(konfig):
+    prof = yaml.safe_load((DATEN / "csv" / "test-RE-2026-9013.yaml").read_text(encoding="utf-8"))
+    prof["_basis"] = DATEN / "csv"
+    prof["felder"]["kopf"]["BT-9"] = {"spalte": "Fälligkeitsdatum", "typ": "datum", "optional": True}
+    (r,) = adapter_csv.lesen(DATEN / "csv" / "RE-2026-9013.csv", prof, konfig)
+    rechnen.berechnen(r)
+    assert str(r.zahlung.faellig) == "2026-12-18" and r.zahlung.ziel_tage == 46 and r.status == "ok"
+    assert "18.12.2026" in r.zahlung.bedingungen  # Zahlungstext aus dem Datum statt „14 Tagen“
+    assert 'format="102">20261218<' in cii.erzeugen(r).decode()
 
 
 def _pdf_review(datei, tmp_path, caplog=None):

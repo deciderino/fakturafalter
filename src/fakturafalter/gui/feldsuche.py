@@ -7,6 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -19,10 +20,12 @@ from PySide6.QtWidgets import (
 )
 
 from .. import csv_einrichtung as ce
+from .. import feldkatalog
 from . import texte
 from .texte import _
 
 BT_ROLLE = Qt.ItemDataRole.UserRole + 7  # graue BT-Nummer neben dem Label (rc2)
+WEITERE_KOPF = "__weitere__"  # Kopf der eingeklappten Gruppe „Weitere Felder“ (rc4)
 
 
 def _farben_von(widget) -> dict:
@@ -105,6 +108,8 @@ class FeldSuche(QWidget):
         super().__init__(parent)
         self._wiederholend = wiederholend
         self._sperre = False
+        self._weitere_offen = False  # ab rc4: Gruppe „Weitere Felder“ ohne Suche eingeklappt
+        self._letztes_feld = ""
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(6)
@@ -172,6 +177,12 @@ class FeldSuche(QWidget):
                 return
 
     def _markieren(self, fid: str, *, suche_leeren: bool = False) -> None:
+        if fid and fid in ce.FELD and ce.FELD_GRUPPE.get(fid) == feldkatalog.GRUPPE and not self._weitere_offen \
+                and not self.suche.text().strip():
+            self._weitere_offen = True  # ein gewähltes Katalogfeld darf nicht versteckt sein
+            self._fuellen()
+            self._markieren(fid)
+            return
         self.liste.blockSignals(True)
         treffer = None
         for i in range(self.liste.count()):
@@ -197,27 +208,42 @@ class FeldSuche(QWidget):
         cur = self.liste.currentItem()
         if cur is not None and cur.data(Qt.ItemDataRole.UserRole) is not None:
             aktuell = str(cur.data(Qt.ItemDataRole.UserRole))
+        if aktuell == WEITERE_KOPF:
+            aktuell = self._letztes_feld
         self.liste.blockSignals(True)
         self.liste.clear()
         leer = QListWidgetItem(_("– nicht verwenden –"))
         leer.setData(Qt.ItemDataRole.UserRole, "")
         self.liste.addItem(leer)
         frage = self.suche.text().strip()
-        ids = ce.suche_felder(frage, wiederholend=self._wiederholend)
+        ids = ce.suche_felder(frage, wiederholend=self._wiederholend, weitere=bool(frage) or self._weitere_offen)
         gesehen: set[str] = set()
         fett = QFont(self.font())
         fett.setBold(True)
+        weitere = ce.weitere_felder(self._wiederholend)
+
+        def _weitere_kopf() -> None:
+            kopf = QListWidgetItem(("▾ " if self._weitere_offen else "▸ ") + _(feldkatalog.GRUPPE_TITEL)
+                                   + f" ({len(weitere)})")
+            kopf.setData(Qt.ItemDataRole.UserRole, WEITERE_KOPF)
+            kopf.setFont(fett)
+            kopf.setToolTip(_("Weitere Felder ausblenden") if self._weitere_offen else _("Weitere Felder anzeigen"))
+            self.liste.addItem(kopf)
+
         for fid in ids:
             if fid in gesehen:
                 continue
             g = ce.FELD_GRUPPE.get(fid)
             if g and g not in gesehen:
-                # Gruppenkopf, wenn mindestens ein Treffer in der Gruppe
-                kopf = QListWidgetItem(_(ce.GRUPPE_TITEL.get(g, g)))
-                kopf.setFlags(Qt.ItemFlag.NoItemFlags)
-                kopf.setFont(fett)
-                self.liste.addItem(kopf)
                 gesehen.add(g)
+                if g == feldkatalog.GRUPPE and not frage:
+                    _weitere_kopf()  # ab rc4: der Kopf klappt die Gruppe zu
+                else:
+                    # Gruppenkopf, wenn mindestens ein Treffer in der Gruppe
+                    kopf = QListWidgetItem(_(ce.GRUPPE_TITEL.get(g, g)))
+                    kopf.setFlags(Qt.ItemFlag.NoItemFlags)
+                    kopf.setFont(fett)
+                    self.liste.addItem(kopf)
             gesehen.add(fid)
             it = QListWidgetItem(ce.anzeige_feld(fid))
             it.setData(Qt.ItemDataRole.UserRole, fid)
@@ -225,6 +251,8 @@ class FeldSuche(QWidget):
             it.setData(Qt.ItemDataRole.AccessibleTextRole, ce.anzeige_feld(fid, mit_bt=True))
             it.setToolTip(feld_tooltip(fid))
             self.liste.addItem(it)
+        if weitere and not frage and not self._weitere_offen:
+            _weitere_kopf()  # eingeklappt: nur der Kopf am Ende
         self.liste.blockSignals(False)
         self._markieren(aktuell)
 
@@ -233,6 +261,15 @@ class FeldSuche(QWidget):
             return
         fid = aktuell.data(Qt.ItemDataRole.UserRole)
         fid = "" if fid is None else str(fid)
+        if fid == WEITERE_KOPF:  # ab rc4: klappt die Gruppe auf/zu, ändert die Zuordnung nicht
+            self._weitere_offen = not self._weitere_offen
+            self._fuellen()
+            for i in range(self.liste.count()):  # den Kopf nach oben holen: die aufgeklappten Felder stehen darunter
+                if self.liste.item(i).data(Qt.ItemDataRole.UserRole) == WEITERE_KOPF:
+                    self.liste.scrollToItem(self.liste.item(i), QAbstractItemView.ScrollHint.PositionAtTop)
+                    break
+            return
+        self._letztes_feld = fid
         self._tip(fid)
         if not self._sperre:
             self.geaendert.emit(fid)

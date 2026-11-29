@@ -1987,3 +1987,22 @@ DYNAMISCH += (
     "Lieferanschrift – Ort",
     "Bemerkung zur Rechnung",
 )
+
+# ab rc4: Feldkatalog – Namen, Erklärungen und Gruppentitel stehen mit ihrer englischen Fassung in ``feldkatalog``
+from .. import feldkatalog as _feldkatalog  # noqa: E402
+
+EN.update(_feldkatalog.uebersetzungen())
+EN.update(
+    {
+        "Weitere Felder des Standards (z. B. Fälligkeitsdatum, Rundungsbetrag). Anklicken zum Aufklappen.": (
+            "More fields of the standard (e.g. payment due date, rounding amount). Click to expand."
+        ),
+        "Weitere Felder anzeigen": "Show more fields",
+        "0 % – laut Steuerhinweis der Rechnung": "0 % – as stated in the invoice's tax note",
+        "Die Spalte „{spalte}“ klingt nach „{feld}“, ist aber keinem Feld zugeordnet und wird nicht verwendet.": (
+            "The column “{spalte}” sounds like “{feld}” but is not assigned to any field and will not be used."
+        ),
+        "Weitere Felder ausblenden": "Hide more fields",
+    }
+)
+DYNAMISCH += tuple(_feldkatalog.uebersetzungen())

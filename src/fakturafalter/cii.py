@@ -129,8 +129,8 @@ def _partei(
             _e(tp, "ram:URIUniversalCommunication"),
             "ram:URIID",
             p.elektronische_adresse,
-            schemeID="EM",
-        )  # BT-34/BT-49
+            schemeID=p.elektronische_adresse_schema or "EM",
+        )  # BT-34/BT-49 (Schema BT-34-1/BT-49-1, ohne Angabe E-Mail)
     if p.ust_id and not ohne_ust_id:
         _e(_e(tp, "ram:SpecifiedTaxRegistration"), "ram:ID", p.ust_id, schemeID="VA")
     if verkaeufer and p.steuernummer:

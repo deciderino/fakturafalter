@@ -65,7 +65,9 @@ def test_suche_gruppen_nicht_waehlbar_und_nicht_verwenden_oben(qapp):
     ]
     assert koepfe[0] == "Position"
     # ab rc3: der Steuerblock je Satz fehlt in wiederholenden Blöcken (eine Zeile je Satz, nur Kopfblöcke)
-    assert koepfe == [ce.GRUPPE_TITEL[g] for g in ce.GRUPPE_REIHENFOLGE if g != "steuerblock"]
+    # ab rc4: „Weitere Felder“ ist eingeklappt und sein Kopf ein wählbarer Schalter (Aufklappen), kein Gruppentitel
+    assert koepfe == [ce.GRUPPE_TITEL[g] for g in ce.GRUPPE_REIHENFOLGE if g not in ("steuerblock", "weitere")]
+    assert fs.liste.item(fs.liste.count() - 1).text().startswith("▸ Weitere Felder")
     fs_kopf = FeldSuche(wiederholend=False)
     koepfe_kopf = [
         fs_kopf.liste.item(i).text()

@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import beispielrechnung, pdfa, schriften, sicht, validierung
+from .. import beispielrechnung, feldkatalog, pdfa, schriften, sicht, validierung
 from .. import layout as lay
 from ..modell import Partei, Zahlung
 from . import texte, thema
@@ -1108,7 +1108,7 @@ class LayoutEditor(QDialog):
             "BT-17", "BT-18", "BT-19", "BT-25", "BT-44", "BT-46", "BT-56", "BT-72", "BT-73", "BT-74",
         ):
             fid = bt if bt in ce.FELD else ce.BT_ZU_FELD.get(bt)
-            if fid in ce.FELD:
+            if fid in ce.FELD and fid not in feldkatalog.NACH_BT:  # Katalogfelder: amtlicher Name
                 label = _(ce.FELD[fid][1])
             else:  # amtlicher Name aus EN 16931, zweisprachig
                 name = ce.STANDARD_NAME.get(bt, (bt, bt))

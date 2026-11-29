@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from . import codelisten, steuerfaelle, tabellen
+from . import codelisten, feldkatalog, steuerfaelle, tabellen
 from .pdferkennung import einheit_code
 from .werte import (
     betrag_zerlegen,
@@ -139,6 +139,10 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("kursdatum", "Kursdatum", "kopf", "datum", False),
     ("BT-111", "Umsatzsteuer in EUR", "kopf", "zahl", False),
 ]
+# ab rc4: Feldkatalog – weitere Felder der EN 16931 (Gruppe „Weitere Felder“, eine Tabelle für CSV und PDF)
+_vorhanden = {f[0] for f in FELDER}
+assert not [k.bt for k in feldkatalog.KATALOG if k.csv and k.bt in _vorhanden], "Katalogfeld doppelt"
+FELDER.extend(feldkatalog.csv_felder())
 FELD = {f[0]: f for f in FELDER}
 
 # Gruppen der Feldliste im Assistenten (rc1).
@@ -152,6 +156,7 @@ GRUPPE_REIHENFOLGE = (
     "zahlung",
     "lieferung",
     "referenz",
+    feldkatalog.GRUPPE,
 )
 GRUPPE_TITEL = {
     "position": "Position",
@@ -163,6 +168,7 @@ GRUPPE_TITEL = {
     "zahlung": "Zahlung und Skonto",
     "lieferung": "Lieferung",
     "referenz": "Weitere Referenzen",
+    feldkatalog.GRUPPE: feldkatalog.GRUPPE_TITEL,
 }
 _FELD_GRUPPE_IDS = {
     "position": (
@@ -190,6 +196,7 @@ _FELD_GRUPPE_IDS = {
     ),
     "lieferung": ("BT-70", "BT-75", "liefer_hausnummer", "BT-78", "BT-77", "BT-80", "BT-16", "BT-15"),
     "referenz": ("BT-13", "BT-14", "BT-11", "BT-12", "BT-17", "BT-18", "BT-19", "BT-10", "BT-124"),
+    feldkatalog.GRUPPE: tuple(k.bt for k in feldkatalog.KATALOG if k.csv),
 }
 FELD_GRUPPE = {fid: g for g, ids in _FELD_GRUPPE_IDS.items() for fid in ids}
 
@@ -350,6 +357,8 @@ FELD_TOOLTIP.update(
 )
 
 
+FELD_TOOLTIP.update(feldkatalog.tooltips())  # ab rc4
+
 # Offizielle Bezeichnungen nach EN 16931-1 (deutsche Fassung / englisch), rc2. Unsere Labels bleiben
 # verständlich („Kunde – Ort“); im Tooltip steht zusätzlich der Name im Standard.
 STANDARD_NAME: dict[str, tuple[str, str]] = {
@@ -449,6 +458,8 @@ STANDARD_NAME: dict[str, tuple[str, str]] = {
     "BT-160": ("Name des Artikelattributs", "Item attribute name"),
     "BT-161": ("Wert des Artikelattributs", "Item attribute value"),
 }
+
+STANDARD_NAME.update(feldkatalog.standard_namen())  # ab rc4
 
 # Eigene Schlüssel → BT-Nummern im Standard (für Tooltip und Suche); leer = kein eigenes Feld im Standard
 FELD_STANDARD: dict[str, tuple[str, ...]] = {
@@ -568,7 +579,12 @@ def _such(s: str) -> str:
     return _norm(s or "").replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
 
 
-def suche_felder(frage: str, *, wiederholend: bool) -> list[str]:
+def weitere_felder(wiederholend: bool = True) -> list[str]:
+    """Feld-IDs der eingeklappten Gruppe „Weitere Felder“ (rc4)."""
+    return felder_in_gruppe(feldkatalog.GRUPPE, wiederholend=wiederholend)
+
+
+def suche_felder(frage: str, *, wiederholend: bool, weitere: bool = True) -> list[str]:
     """Feld-IDs, deren Label, Tooltip, Synonym, BT-Nummer oder Name im Standard zur Frage passen
     (Reihenfolge der Gruppen). „Käufer“/„Buyer“ finden die Kundenfelder, „Verkäufer“/„Seller“ die des
     Verkäufers (rc2)."""
@@ -577,6 +593,8 @@ def suche_felder(frage: str, *, wiederholend: bool) -> list[str]:
     for g in GRUPPE_REIHENFOLGE:
         if g == "position" and not wiederholend:
             continue
+        if g == feldkatalog.GRUPPE and not weitere and not q:
+            continue  # ab rc4: ohne Suche bleibt die Gruppe „Weitere Felder“ eingeklappt (die UI bietet sie an)
         for fid in felder_in_gruppe(g, wiederholend=wiederholend):
             if not q:
                 treffer.append(fid)
@@ -646,7 +664,7 @@ _SYNONYME = {
     "BT-53": "plz postleitzahl zip postcode",
     "BT-52": "ort stadt city",
     "BT-55": "land country",
-    "BT-48": "ustid ustidnr kundeustid vatid",
+    "BT-48": "ustid ustidnr kundeustid vatid kundeustidnr kundenustid kundenustidnr kaeuferustid kaeuferustidnr käuferustid käuferustidnr ustidnrkunde ustidkunde ustidentifikationsnummer kundeustidentnr",
     "BT-49": "email emailadresse erechnungsadresse",
     "BT-10": "leitwegid leitweg buyerreference käuferreferenz kaeuferreferenz",
     "BT-13": "bestellnummer bestellnr ihrebestellung bestellung ordernumber order",
@@ -716,6 +734,9 @@ _SYNONYME = {
     "BT-77": "lieferort",
     "BT-80": "lieferland",
     "BT-59": "zahlungsempfaenger zahlungsempfänger",
+    "BT-9": "faelligkeitsdatum fälligkeitsdatum faelligkeit fälligkeit faelligam fälligam zahlbarbis duedate paymentduedate",  # ab rc4 (Fall E)
+    "BT-20": "zahlungsbedingung zahlungsbedingungen paymentterms",
+    "BT-114": "rundungsbetrag rundungsdifferenz roundingamount",
     "BT-127": "positionstext positionsnotiz notiz",
     "BT-154": "langtext artikelbeschreibung",
     "BT-156": "kundenartikelnummer ihreartikelnummer",
@@ -746,8 +767,11 @@ STEUER_WAHL: dict[str, dict | None] = {
     "0 % – nicht im Inland steuerbar": steuerfaelle.mapping("O"),
     "0 % – Kleinunternehmer (§ 19 UStG)": steuerfaelle.mapping("KU"),
     "0 % – steuerfrei": {"BT-151": "E", "BT-152": 0, "BT-120": "Steuerfrei", "BT-121": ""},
+    # ab rc4 (L05): „0 %“ in der Steuerspalte, der Grund steht in der Spalte „Steuerhinweis“ – je Rechnung entscheidet der Text
+    "0 % – laut Steuerhinweis der Rechnung": {"fall": "hinweis"},
     "prüfen": None,
 }
+HINWEIS_WAHL = "0 % – laut Steuerhinweis der Rechnung"
 _FALL_WAHL = {
     "AE": "0 % – Steuerschuldnerschaft des Leistungsempfängers",
     "K": "0 % – innergemeinschaftliche Lieferung",
@@ -1105,6 +1129,7 @@ BT_ZU_FELD = {
     "BT-120": "steuerhinweis",  # ab rc4 (L03): Grund der Steuerbefreiung
 }
 
+_BT_TEIL_IM_KOPF = re.compile(r"(?<![0-9a-z])bt[\s_\-.]*0*([0-9]{1,3})-([0-9])(?![0-9])", re.IGNORECASE)
 _BT_IM_KOPF = re.compile(r"(?<![0-9a-z])bt[\s_\-.]*0*([0-9]{1,3})(?![0-9])", re.IGNORECASE)
 
 
@@ -1121,6 +1146,10 @@ def bt_feld(spalte: str) -> str | None:
     for fid in FELD:
         if not fid.startswith("BT-") and klein == fid.lower():
             return fid
+    teil = {f"BT-{int(m.group(1))}-{m.group(2)}" for m in _BT_TEIL_IM_KOPF.finditer(t)}
+    if len(teil) == 1:  # ab rc4: Attribute wie „BT-49-1“ (nie als „BT-49“ lesen)
+        fid = teil.pop()
+        return fid if fid in FELD else None
     nummern = {int(m.group(1)) for m in _BT_IM_KOPF.finditer(t)}
     if len(nummern) != 1:
         return None
@@ -1230,6 +1259,51 @@ def fehlende_steuer(zuordnung: dict[str, str], ohne_steuer: bool = False) -> lis
     return []
 
 
+UNGENUTZT_HINWEIS = (
+    "Die Spalte „{spalte}“ klingt nach „{feld}“, ist aber keinem Feld zugeordnet und wird nicht verwendet."
+)
+
+
+def _klingt_wie(q: str, fid: str) -> bool:
+    """Spaltenname (normalisiert) gleicht dem Feldnamen, einem Teil davon („Telefon“ = „Kunde – Telefon“, „Warengruppe“ =
+    „Warengruppe / Klassifizierung“) oder einem langen Stichwort. Kurze Wörter („Netto“, „Zahlung“) zählen nicht."""
+    name = FELD[fid][1]
+    teile = {_such(name)} | {_such(t) for t in re.split(r"\s[–/]\s", name)} | {_such(re.sub(r"\s*\(.*?\)", "", name))}
+    if (len(q) >= 5 and q in teile) or (len(q) >= 8 and q in _such(_SYNONYME.get(fid, "")).split()):
+        return True
+    return len(q) >= 8 and any(t.startswith(q) for t in teile)
+
+
+def ungenutzte_spalten(kopf: list[str], zugeordnet: dict[str, str], *, wiederholend: bool = True) -> list[tuple[str, str]]:
+    """Ab rc4 (Skizze Q15): Spalten ohne Zuordnung, deren Name dem Namen oder einem Stichwort eines noch freien Feldes
+    gleicht (z. B. „Fälligkeit“, wenn das Feld schon anderswo liegt oder die Zuordnung abgewählt wurde) -> [(Spalte, Feld)].
+    Nur der Name zählt, nicht der Erklärungstext; höchstens vier, damit der Assistent ruhig bleibt."""
+    belegte_spalten = {s for s in zugeordnet.values() if s}
+    belegte_felder = {f for f, s in zugeordnet.items() if s}
+    aus: list[tuple[str, str]] = []
+    for sp in kopf:
+        q = _such(sp)
+        if not sp or sp in belegte_spalten or len(q) < 4:
+            continue
+        for g in GRUPPE_REIHENFOLGE:
+            if g == "position" and not wiederholend:
+                continue
+            fid = next(
+                (
+                    f
+                    for f in felder_in_gruppe(g, wiederholend=wiederholend)
+                    if f not in belegte_felder and _klingt_wie(q, f)
+                ),
+                None,
+            )
+            if fid:
+                aus.append((sp, FELD[fid][1]))
+                break
+        if len(aus) >= 4:
+            break
+    return aus
+
+
 def steuer_hinweis(zuordnung: dict[str, str], ohne_steuer: bool = False) -> str:
     """Ab rc4: Hinweistext für den Assistenten, wenn keine Spalte die Umsatzsteuer liefert, sonst leer."""
     if ohne_steuer or any(zuordnung.get(f) for f in STEUERQUELLEN):
@@ -1260,7 +1334,7 @@ def steuer_ist_satz(werte: list[str]) -> bool:
     )
 
 
-def steuer_vorschlag(werte: list[str]) -> dict[str, str]:
+def steuer_vorschlag(werte: list[str], mit_hinweis: bool = False) -> dict[str, str]:
     """Steuerwert -> Anzeige aus STEUER_WAHL. Schlüssel (1, 2 …) werden nicht geraten: „prüfen“. Eindeutige
     Kürzel/Texte der Sonderfälle („RC“, „igL“, „Reverse Charge“, „§ 19“) werden vorgeschlagen (ab 0.9.7)."""
     aus = {}
@@ -1274,6 +1348,8 @@ def steuer_vorschlag(werte: list[str]) -> dict[str, str]:
             if z == 7
             else _FALL_WAHL[fall]
             if fall in _FALL_WAHL
+            else HINWEIS_WAHL  # ab rc4 (L05): 0 % + Spalte „Steuerhinweis“ -> der Text je Rechnung entscheidet
+            if z == 0 and mit_hinweis
             else "prüfen"
         )
     return aus

@@ -30,7 +30,8 @@ def test_jedes_bt_feld_hat_standardnamen():
             assert fid in ce.FELD_STANDARD, fid
             assert ce.standard_zeile(fid), fid
     for bt, (de, en) in ce.STANDARD_NAME.items():
-        assert re.fullmatch(r"BT-\d{1,3}", bt) and de and en
+        # ab rc4 auch Attribute wie BT-18-1
+        assert re.fullmatch(r"BT-\d{1,3}(-\d{1,2})?", bt) and de and en
 
 
 def test_tooltip_endet_mit_standard():

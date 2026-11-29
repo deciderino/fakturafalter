@@ -10,9 +10,10 @@ import csv
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -32,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import adapter_xml, tabellen
+from .. import adapter_xml, feldkatalog, tabellen
 from .. import csv_einrichtung as ce
 from . import aktionen
 from .bausteine import (
@@ -114,12 +115,69 @@ def _auswahl(werte, jetzt=None, name: str = "") -> QComboBox:
     return b
 
 
+WEITERE_KOPF = "__weitere__"  # Datenwert des (nicht wählbaren) Kopfes der eingeklappten Gruppe „Weitere Felder“
+
+
+def _weitere_kopftext(offen: bool, n: int) -> str:
+    return ("▾ " if offen else "▸ ") + _(feldkatalog.GRUPPE_TITEL) + f" ({n})"
+
+
+class _WeitereFilter(QObject):
+    """Klick oder Enter auf den Kopf „Weitere Felder“ klappt die Gruppe auf/zu; das Auswahlfenster bleibt offen und die
+    Spaltenzuordnung ändert sich dabei nicht (rc4)."""
+
+    def __init__(self, b: QComboBox) -> None:
+        super().__init__(b)
+        self.b = b
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802 (Qt)
+        b = self.b
+        art = ev.type()
+        if art == QEvent.Type.MouseButtonRelease:
+            ix = b.view().indexAt(ev.position().toPoint())
+            if ix.isValid() and ix.data(Qt.ItemDataRole.UserRole) == WEITERE_KOPF:
+                _weitere_umschalten(b)
+                return True
+        elif art == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            ix = b.view().currentIndex()
+            if ix.isValid() and ix.data(Qt.ItemDataRole.UserRole) == WEITERE_KOPF:
+                _weitere_umschalten(b)
+                return True
+        return False
+
+
+def _weitere_umschalten(b: QComboBox, offen: bool | None = None) -> None:
+    offen = (not b.property("weitere_offen")) if offen is None else offen
+    b.setProperty("weitere_offen", bool(offen))
+    v = b.view()
+    kopf = b.property("weitere_kopf")
+    for z in range(kopf + 1, b.count()):
+        v.setRowHidden(z, not offen)
+    b.setItemText(kopf, _weitere_kopftext(bool(offen), b.count() - kopf - 1))
+    if offen:
+        v.scrollTo(v.model().index(kopf, 0), QAbstractItemView.ScrollHint.PositionAtTop)
+
+
+def _weitere_auto(b: QComboBox) -> None:
+    """Ist ein Katalogfeld gewählt (z. B. aus der Überschrift „BT-9“), steht die Gruppe offen – nichts bleibt versteckt."""
+    kopf = b.property("weitere_kopf")
+    if kopf is not None and b.currentIndex() > kopf and not b.property("weitere_offen"):
+        _weitere_umschalten(b, True)
+
+
+def _feld_eintrag(b: QComboBox, fid: str) -> None:
+    b.addItem(ce.anzeige_feld(fid), fid)
+    b.setItemData(b.count() - 1, ce.bt_kurz(fid), BT_ROLLE)
+    b.setItemData(b.count() - 1, feld_tooltip(fid), Qt.ItemDataRole.ToolTipRole)
+
+
 def _feldliste_gruppiert(b: QComboBox, wiederholend: bool = True) -> None:
-    """Felder gruppiert wie in der Feldsuche; Gruppenköpfe sind nicht wählbar."""
+    """Felder gruppiert wie in der Feldsuche; Gruppenköpfe sind nicht wählbar. Die Gruppe „Weitere Felder“ (Feldkatalog,
+    rc4) steht am Ende und ist eingeklappt, bis man ihren Kopf anklickt."""
     from PySide6.QtGui import QFont
 
     gesehen: set[str] = set()
-    for fid in ce.suche_felder("", wiederholend=wiederholend):
+    for fid in ce.suche_felder("", wiederholend=wiederholend, weitere=False):
         g = ce.FELD_GRUPPE.get(fid)
         if g and g not in gesehen:
             gesehen.add(g)
@@ -130,9 +188,27 @@ def _feldliste_gruppiert(b: QComboBox, wiederholend: bool = True) -> None:
                 f = QFont(b.font())
                 f.setBold(True)
                 it.setFont(f)
-        b.addItem(ce.anzeige_feld(fid), fid)
-        b.setItemData(b.count() - 1, ce.bt_kurz(fid), BT_ROLLE)
-        b.setItemData(b.count() - 1, feld_tooltip(fid), Qt.ItemDataRole.ToolTipRole)
+        _feld_eintrag(b, fid)
+    weitere = ce.weitere_felder(wiederholend)
+    if weitere:
+        b.addItem(_weitere_kopftext(False, len(weitere)), WEITERE_KOPF)
+        kopf = b.count() - 1
+        b.setProperty("weitere_kopf", kopf)
+        b.setProperty("weitere_offen", False)
+        it = b.model().item(kopf)
+        f = QFont(b.font())
+        f.setBold(True)
+        it.setFont(f)
+        it.setToolTip(_("Weitere Felder des Standards (z. B. Fälligkeitsdatum, Rundungsbetrag). Anklicken zum Aufklappen."))
+        for fid in weitere:
+            _feld_eintrag(b, fid)
+        v = b.view()
+        for z in range(kopf + 1, b.count()):
+            v.setRowHidden(z, True)
+        w = _WeitereFilter(b)
+        v.viewport().installEventFilter(w)
+        v.installEventFilter(w)
+        b.currentIndexChanged.connect(lambda _i, b=b: _weitere_auto(b))
     if not isinstance(b.itemDelegate(), BtDelegate):
         b.setItemDelegate(BtDelegate(b))
 
@@ -1174,6 +1250,8 @@ class CsvAssistent(_Assistent):
         st_hinweis = ce.steuer_hinweis(self._alle_zuordnungen(), self._ohne_steuer(self._alle_zuordnungen()))
         if st_hinweis:  # ab rc4: Steuerbetrag ist keine Pflicht mehr
             warnungen.append(_(st_hinweis))
+        for sp, fe in ce.ungenutzte_spalten(getattr(self, "_map_kopf", None) or [], self._alle_zuordnungen()):  # ab rc4 (Q15): Spalte klingt nach einem Feld, ist aber nicht zugeordnet
+            warnungen.append(_(ce.UNGENUTZT_HINWEIS).format(spalte=sp, feld=_(fe)))
         unsicher = self._unsichere_spalten()
         if unsicher:
             warnungen.append(_(UNSICHER_HINWEIS).format(spalten=", ".join(f"„{s}“" for s in unsicher)))
@@ -1216,7 +1294,8 @@ class CsvAssistent(_Assistent):
             )
         )
         alt = ((self.alt or {}).get("mappings") or {}).get("steuer") or {}
-        for i, (w, vor) in enumerate(ce.steuer_vorschlag(werte).items()):
+        mit_hinweis = bool(self._alle_zuordnungen().get("steuerhinweis"))
+        for i, (w, vor) in enumerate(ce.steuer_vorschlag(werte, mit_hinweis).items()):
             b = QComboBox()
             b.setMinimumHeight(48)
             b.setAccessibleName(_("Steuerwert {w}").format(w=w))
@@ -1228,8 +1307,14 @@ class CsvAssistent(_Assistent):
                     for a, d in ce.STEUER_WAHL.items()
                     if d
                     and isinstance(alt.get(w), dict)
-                    and alt[w].get("BT-151") == d["BT-151"]
-                    and float(alt[w].get("BT-152", -1)) == float(d["BT-152"])
+                    and (
+                        (d.get("fall") == "hinweis" and alt[w].get("fall") == "hinweis")
+                        or (
+                            "BT-151" in d
+                            and alt[w].get("BT-151") == d["BT-151"]
+                            and float(alt[w].get("BT-152", -1)) == float(d["BT-152"])
+                        )
+                    )
                 ),
                 None,
             )

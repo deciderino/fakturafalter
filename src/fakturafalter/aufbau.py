@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import sicht, steuerfaelle, zahlungsziel
+from . import feldkatalog
 from .konfig import Konfig, bemerkungen_aus, kunden_namen, partei_aus, xrechnung_treffer, zahlung_aus
 from .modell import (
     Anhang,
@@ -164,6 +165,88 @@ def _vorzeichen_info(r: Rechnung, art: str, wert, feld: str, ist_betrag: bool = 
     einheit = "" if ist_betrag else " %"
     r.hinweis("info", f"{art} {_de(wert)}{einheit} in der Quelle: als {art} von {_de(abs(wert))}{einheit} gelesen "
               "(das Vorzeichen der Quelle zählt nicht)", feld)
+
+
+def _katalog_code(r: Rechnung, roh, bt: str, pos=None) -> str:
+    """Code aus dem Feldkatalog (z. B. Grund-Code BT-98): Großbuchstaben/Ziffern, höchstens 4 Zeichen. Ob der Code in
+    der Liste des Standards steht, prüft der KoSIT-Validator am Ende; leer = nichts gesetzt."""
+    if roh is None or str(roh).strip() == "":
+        return ""
+    v = str(roh).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{1,4}", v):
+        r.hinweis("pruefen", f"Code „{roh}“ ({bt}) ist kein gültiger Code – nicht übernommen",
+                  f"Pos {pos} {bt}" if pos else bt)
+        return ""
+    return v
+
+
+def _katalog_anwenden(r: Rechnung, wert) -> None:
+    """Ab rc4: die Felder des Feldkatalogs mit einem Attributpfad (``feldkatalog.KATALOG``) setzen – ein Setter für alle,
+    Typ und Code werden geprüft. Felder mit eigener Logik (BT-9, BT-20/21/22, BT-98/105, BT-122/123, BT-140/145,
+    BT-157-1, BT-158-1/2) stehen an ihrer Stelle in ``rechnung_bauen``."""
+    for k in feldkatalog.KATALOG:
+        if not k.ziel or k.ebene != "kopf":
+            continue
+        roh = wert(k.bt)
+        if roh is None or str(roh).strip() == "":
+            continue
+        if k.typ == "zahl":
+            v = _dez(roh)
+            if v is None:
+                r.hinweis("pruefen", f"{k.name}: „{roh}“ ist keine Zahl – nicht übernommen", k.bt)
+                continue
+        elif k.typ == "code":
+            v = _katalog_code(r, roh, k.bt)
+            if not v:
+                continue
+        else:
+            v = str(roh).strip()
+        feldkatalog.attribut_setzen(r, k.ziel, v)
+    if wert("BT-49-1") is not None and not (r.kaeufer.elektronische_adresse or "").strip():
+        r.hinweis("pruefen", "Schema der E-Rechnungsadresse (BT-49-1) ohne E-Rechnungsadresse (BT-49): nicht übernommen",
+                  "BT-49")
+        r.kaeufer.elektronische_adresse_schema = ""
+    kennung, register = str(wert("BT-60", "") or "").strip(), str(wert("BT-61", "") or "").strip()
+    if kennung or register:
+        if r.zahlungsempfaenger is None:
+            r.hinweis("pruefen", "Kennung oder Registernummer des Zahlungsempfängers (BT-60/BT-61) ohne dessen Namen "
+                      "(BT-59): nicht übernommen. Bitte „Zahlungsempfänger“ zuordnen", "BT-59")
+        else:
+            r.zahlungsempfaenger.kennung = kennung or r.zahlungsempfaenger.kennung
+            r.zahlungsempfaenger.register = register or r.zahlungsempfaenger.register
+
+
+def _faelligkeit(r: Rechnung, wert, kopf: dict, faellig_druck) -> date | None:
+    """Ab rc4 (Fall E, Q13): festes Fälligkeitsdatum (BT-9) aus der Quelle. Es hat Vorrang vor dem Zahlungsziel des
+    Profils. Liefert die Quelle zusätzlich Tage (oder der Zahlungstext ein Datum) und die passen nicht zusammen,
+    geht die Rechnung nach „Zu prüfen“. Nur das Datum geliefert: die Tage werden daraus abgeleitet."""
+    roh = wert("BT-9")
+    if roh is None:
+        return None
+    if not isinstance(roh, date):
+        r.hinweis("pruefen", f"Fälligkeitsdatum „{roh}“ nicht lesbar", "BT-9")
+        return None
+    r.herkunft["BT-9"] = kopf["BT-9"][1]
+    tage = wert("zahlungsziel_tage")
+    if r.datum and roh < r.datum:
+        r.hinweis("pruefen", f"Fälligkeitsdatum {roh:%d.%m.%Y} liegt vor dem Rechnungsdatum {r.datum:%d.%m.%Y}", "BT-9")
+    if tage is not None and r.datum:
+        erwartet = r.datum + timedelta(days=int(Decimal(str(tage))))
+        if erwartet != roh:
+            r.hinweis("pruefen", f"Fälligkeitsdatum {roh:%d.%m.%Y} und Zahlungsziel {int(Decimal(str(tage)))} Tage "
+                      f"(= {erwartet:%d.%m.%Y}) passen nicht zusammen – bitte in der Quelle klären", "BT-9")
+    if faellig_druck and faellig_druck != roh:
+        r.hinweis("pruefen", f"Fälligkeitsdatum {roh:%d.%m.%Y} und das Datum im Zahlungstext "
+                  f"{faellig_druck:%d.%m.%Y} weichen ab – bitte klären", "BT-9")
+    elif tage is None and r.zahlung.ziel_tage is not None and r.datum \
+            and r.datum + timedelta(days=int(r.zahlung.ziel_tage)) != roh:
+        r.hinweis("info", f"Fälligkeitsdatum {roh:%d.%m.%Y} aus der Quelle gilt (Vorrang vor dem Zahlungsziel "
+                  f"{r.zahlung.ziel_tage} Tage aus dem Profil)", "BT-9")
+    if tage is None and r.datum and roh >= r.datum:
+        r.zahlung.ziel_tage = (roh - r.datum).days
+    if "{zahlungsziel_tage}" in r.zahlung.bedingungen and "BT-20" not in kopf:
+        r.zahlung.bedingungen = f"Zahlbar bis {roh:%d.%m.%Y} ohne Abzug."
+    return roh
 
 
 def _dez(v) -> Decimal | None:
@@ -362,10 +445,15 @@ def rechnung_bauen(
     if lf.anschrift and not lf.anschrift.land:
         lf.anschrift.land = "DE"
     r_bemerkung = str(wert("BT-22", "") or "").strip()
-    if wert("BT-124") is not None:  # BG-24: Link auf eine Unterlage
+    if wert("BT-124") is not None:  # BG-24: Link auf eine Unterlage (ab rc4 mit Kennung BT-122, Beschreibung BT-123)
         r.anhaenge.append(
-            Anhang(kennung="Anlage", beschreibung="Unterlage", uri=str(wert("BT-124")).strip())
+            Anhang(kennung=str(wert("BT-122", "") or "").strip() or "Anlage",
+                   beschreibung=str(wert("BT-123", "") or "").strip() or "Unterlage",
+                   uri=str(wert("BT-124")).strip())
         )
+    elif wert("BT-122") is not None or wert("BT-123") is not None:
+        r.hinweis("pruefen", "Kennung oder Beschreibung der Unterlage (BT-122/BT-123) ohne Link auf die Unterlage "
+                  "(BT-124): nicht übernommen. Bitte den Link zuordnen", "BT-124")
     if wert("BT-113") is not None:  # ab rc4 (Fall D, Q11): nie still umdrehen – negativ ist unklar
         r.vorausbezahlt = Decimal(str(wert("BT-113")))
         if r.vorausbezahlt < 0:
@@ -380,13 +468,15 @@ def rechnung_bauen(
             _vorzeichen_info(r, "Zuschlag" if zu else "Rabatt", betrag if betrag else proz, k_betrag if betrag else k_proz,
                              bool(betrag))
             grund = str(wert(k_grund, "") or "") or ("Zuschlag" if zu else "Rabatt")
+            bt_code = "BT-105" if zu else "BT-98"  # ab rc4: Grund-Code aus der Quelle (Feldkatalog)
+            code = _katalog_code(r, wert(bt_code), bt_code)
             r.zu_abschlaege.append(
                 ZuAbschlag(
                     zuschlag=zu,
                     betrag=abs(betrag) if betrag else None,
                     prozent=abs(proz) if proz and not betrag else None,
                     grund=grund,
-                    grund_code="" if zu else "95",
+                    grund_code=code or ("" if zu else "95"),
                 )
             )
     for k in KONTROLL_FELDER:
@@ -532,6 +622,7 @@ def rechnung_bauen(
         r.herkunft["BT-20"] = Herkunft("profil", 1.0)  # Standardtext des Profils
     if wert("zahlungsziel_tage") is not None:
         r.zahlung.ziel_tage = int(Decimal(str(wert("zahlungsziel_tage"))))
+    faellig_quelle = _faelligkeit(r, wert, kopf, faellig_druck)  # ab rc4 (Fall E): BT-9 vor Skonto/Text
     csv_skonto = any(
         wert(f) is not None
         for f in (
@@ -564,7 +655,9 @@ def rechnung_bauen(
         r.hinweis("pruefen", f"Ausgabeformat „{fmt}“ im Profil unbekannt", "ausgabe.format")
     _xrechnung_aus_liste(r, konfig)
 
-    if faellig_druck:
+    if faellig_quelle:
+        r.zahlung.faellig = faellig_quelle
+    elif faellig_druck:
         r.zahlung.faellig = faellig_druck
     elif r.datum and r.zahlung.ziel_tage is not None:
         r.zahlung.faellig = r.datum + timedelta(days=int(r.zahlung.ziel_tage))
@@ -577,9 +670,13 @@ def rechnung_bauen(
         )
     if not r.zahlung.kontoinhaber:
         r.zahlung.kontoinhaber = r.verkaeufer.name
+    bt21 = _katalog_code(r, wert("BT-21"), "BT-21")  # ab rc4: Betreff-Code der Bemerkung
     if r_bemerkung:
-        r.bemerkungen = [*r.bemerkungen, (r_bemerkung, "")]
+        r.bemerkungen = [*r.bemerkungen, (r_bemerkung, bt21)]
+    elif bt21:
+        r.hinweis("pruefen", "Betreff-Code der Bemerkung (BT-21) ohne Bemerkung (BT-22): nicht übernommen", "BT-21")
     _zahlung_aus_quelle(r, wert, mappings)
+    _katalog_anwenden(r, wert)
 
     # --- Pflichtfelder / Sicherheit -------------------------------------------
     pflicht = {"BT-1": r.nummer, "BT-2": r.datum}
@@ -752,8 +849,12 @@ def _position_ergaenzen(pos: Position, g, r: Rechnung) -> None:
     pos.leistung_von, pos.leistung_bis = g("BT-134"), g("BT-135")
     if g("BT-158"):
         pos.klassifizierungen.append(
-            Klassifizierung(str(g("BT-158")).strip(), str(g("BT-158-1", "ZZZ")))
+            Klassifizierung(str(g("BT-158")).strip(), str(g("BT-158-1", "ZZZ")).strip() or "ZZZ",
+                            str(g("BT-158-2", "") or "").strip())
         )
+    elif g("BT-158-1") is not None or g("BT-158-2") is not None:
+        r.hinweis("pruefen", f"Position {pos.nr}: Schema oder Version der Klassifizierung (BT-158-1/-2) ohne "
+                  "Klassifizierung (BT-158): nicht übernommen", f"Pos {pos.nr} BT-158")
     if g("BT-161"):
         pos.merkmale.append(Merkmal(str(g("BT-160", "Merkmal")), str(g("BT-161"))))
     for feld, name in (("zeichnungsnummer", MERKMAL_ZEICHNUNG), ("index", MERKMAL_INDEX)):
@@ -773,7 +874,7 @@ def _position_ergaenzen(pos: Position, g, r: Rechnung) -> None:
                 betrag=abs(betrag) if betrag else None,
                 prozent=abs(proz) if proz and not betrag else None,
                 grund=str(g("BT-139", "") or "Rabatt"),
-                grund_code="95",
+                grund_code=_katalog_code(r, g("BT-140"), "BT-140", pos.nr) or "95",
             )
         )
     zb, zp = _dez(g("BT-141")), _dez(g("BT-143"))
@@ -786,6 +887,7 @@ def _position_ergaenzen(pos: Position, g, r: Rechnung) -> None:
                 betrag=abs(zb) if zb else None,
                 prozent=abs(zp) if zp and not zb else None,
                 grund=str(g("BT-144", "") or "Zuschlag"),
+                grund_code=_katalog_code(r, g("BT-145"), "BT-145", pos.nr),
             )
         )
 
