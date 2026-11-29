@@ -80,6 +80,17 @@ SPALTEN_RAHMEN = (
     "gesamt",
     "steuer",  # ab 0.9.7: Steuersatz/-kennzeichen je Position (Steuerfall je Position)
     "BT-155",
+    # ab rc4 (L08): weitere freiwillige Spalten
+    "BT-136",
+    "BT-138",
+    "BT-139",
+    "BT-141",
+    "BT-143",
+    "BT-144",
+    "BT-132",
+    "BT-156",
+    "BT-157",
+    "BT-159",
     "ignorieren",
 )
 # Steuerfall der Vorlage (Positionen): "" = Vorschlag aus dem Hinweistext im Druck
@@ -113,7 +124,32 @@ SPALTEN_FARBE = {
     "BT-155": "#ad1457",
     "steuer": "#455a64",
     "BT-126": "#5d4037",
+    # ab rc4 (L08): alle mit weißer Schrift mindestens Kontrast 4,5 : 1 (AA)
+    "BT-136": "#b71c1c",
+    "BT-138": "#4527a0",
+    "BT-139": "#3e2723",
+    "BT-141": "#827717",
+    "BT-143": "#00695c",
+    "BT-144": "#0d47a1",
+    "BT-132": "#880e4f",
+    "BT-156": "#9e4400",
+    "BT-157": "#37474f",
+    "BT-159": "#1b5e20",
     "ignorieren": "#757575",
+}
+# ab rc4 (L08): Tooltips der weiteren Spalten in der Spaltenauswahl (englisch in texte.py)
+SPALTEN_TIPP = {
+    "BT-136": "Rabatt auf diese Position als Betrag (BT-136). Er wird von Menge × Preis abgezogen.",
+    "BT-138": "Rabatt auf diese Position in Prozent (BT-138), z. B. 10 %.",
+    "BT-139": "Grund des Rabatts auf diese Position (BT-139), z. B. Mengenrabatt.",
+    "BT-141": "Zuschlag auf diese Position als Betrag (BT-141). Er wird zu Menge × Preis addiert.",
+    "BT-143": "Zuschlag auf diese Position in Prozent (BT-143).",
+    "BT-144": "Grund des Zuschlags auf diese Position (BT-144), z. B. Mindermengenzuschlag.",
+    "BT-132": "Position in der Bestellung des Kunden (BT-132). Die Bestellnummer selbst ist ein Kopffeld (BT-13).",
+    "BT-156": "Artikelnummer, die der Kunde für den Artikel verwendet (BT-156). Deine eigene ist „Artikelnummer“.",
+    "BT-157": "GTIN bzw. EAN des Artikels (BT-157), 8, 12, 13 oder 14 Ziffern. Eine andere Kennung geht nach "
+    "„Zu prüfen“.",
+    "BT-159": "Herkunftsland des Artikels (BT-159), als Code wie DE oder als Name wie Deutschland.",
 }
 
 
@@ -2478,6 +2514,8 @@ class AnlernAssistent(QDialog):
             cb = Auswahl()
             for c_ in SPALTEN_RAHMEN + tuple(x for x in (code,) if x not in SPALTEN_RAHMEN):
                 cb.addItem(_(anlernen.SPALTEN[c_]), c_)
+                if c_ in SPALTEN_TIPP:
+                    cb.setItemData(cb.count() - 1, _(SPALTEN_TIPP[c_]), Qt.ItemDataRole.ToolTipRole)
             cb.setCurrentIndex(max(0, cb.findData(code)))
             cb.setAccessibleName(_("Bedeutung der Spalte {n}").format(n=i + 1))
             cb.activated.connect(

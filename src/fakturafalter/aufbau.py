@@ -10,9 +10,15 @@ import re
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import sicht, steuerfaelle, zahlungsziel
-from . import feldkatalog
-from .konfig import Konfig, bemerkungen_aus, kunden_namen, partei_aus, xrechnung_treffer, zahlung_aus
+from . import feldkatalog, sicht, steuerfaelle, zahlungsziel
+from .konfig import (
+    Konfig,
+    bemerkungen_aus,
+    kunden_namen,
+    partei_aus,
+    xrechnung_treffer,
+    zahlung_aus,
+)
 from .modell import (
     Anhang,
     Herkunft,
@@ -835,14 +841,18 @@ def _position_ergaenzen(pos: Position, g, r: Rechnung) -> None:
         kennung = str(g("BT-157")).strip()
         schema = str(g("BT-157-1", "") or "").strip()
         if not schema and re.fullmatch(r"\d{8}|\d{12,14}", re.sub(r"\s", "", kennung)):
-            schema = "0160"  # GTIN
+            schema, kennung = "0160", re.sub(r"\s", "", kennung)  # GTIN, gedruckt oft in Blöcken („4006 3813 …“)
         if schema:
             pos.standard_id, pos.standard_schema = kennung, schema
         else:
             r.hinweis("pruefen", f"Position {pos.nr}: „{kennung}“ ist keine GTIN (8, 12, 13 oder 14 Ziffern) – ohne "
                       "Schema (BT-157-1) nicht übernommen. Bitte als Artikelnummer (BT-155) zuordnen oder eine gültige "
                       "GTIN liefern", f"Pos {pos.nr} BT-157")
-    pos.ursprungsland = str(g("BT-159", "") or "").strip().upper()
+    land = str(g("BT-159", "") or "").strip()
+    pos.ursprungsland = steuerfaelle.land_code(land) if land else ""  # ab rc4: „Deutschland“ -> DE (ISO 3166-1)
+    if land and not pos.ursprungsland:
+        r.hinweis("pruefen", f"Position {pos.nr}: Herkunftsland „{land}“ (BT-159) ist kein Ländercode – nicht "
+                  "übernommen. Bitte einen zweistelligen Code wie DE liefern", f"Pos {pos.nr} BT-159")
     pos.bestellposition = str(g("BT-132", "") or "")
     pos.objektkennung = str(g("BT-128", "") or "")
     pos.buchungsreferenz = str(g("BT-133", "") or "")

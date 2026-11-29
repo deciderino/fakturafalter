@@ -2148,7 +2148,23 @@ def _variabel(r: Rechnung, felder: list[str]) -> set[str]:
 
 
 # ---------------------------------------------------------------- Positionen: Tabelle lernen und lesen
-ZAHLSPALTEN = ("BT-129", "BT-146", "BT-149", "gesamt")
+# ab rc4 (L08): weitere Positionsspalten. Zahlen: Rabatt/Zuschlag je Position (BG-27/BG-28); Texte: Referenzen, Kennungen.
+POS_ZAHL_SPALTEN = {
+    "BT-136": "rabatt_betrag",
+    "BT-138": "rabatt_prozent",
+    "BT-141": "zuschlag_betrag",
+    "BT-143": "zuschlag_prozent",
+}
+POS_TEXT_SPALTEN = {
+    "BT-132": "bestellposition",
+    "BT-156": "kaeufer_artikelnummer",
+    "BT-157": "standard_id",
+    "BT-159": "ursprungsland",
+    "BT-139": "rabatt_grund",
+    "BT-144": "zuschlag_grund",
+}
+POS_ZUSATZ_SPALTEN = {**POS_ZAHL_SPALTEN, **POS_TEXT_SPALTEN}
+ZAHLSPALTEN = ("BT-129", "BT-146", "BT-149", "gesamt", *POS_ZAHL_SPALTEN)
 # Trennlinie aus Zeichen („-----“, „=====“, „_____“, „– – –“, „────“); Linien als Grafik haben keine Wörter
 TRENNLINIE = re.compile(r"^[-=_.*~\u2013\u2014\u2500\u2501\u2550]+$")
 
@@ -2159,6 +2175,52 @@ def ist_trennlinie(z: Zeile) -> bool:
 
 def _zeilen_tokens(z: Zeile) -> list[str]:
     return [_tok(w.t) for w in z.woerter]
+
+
+def _zusatzspalten_lernen(p, ws: list[Wort], benutzt: dict[int, str], pr: int, g: int, tol: Decimal) -> None:
+    """ab rc4 (L08): Rabatt-/Zuschlagszahlen und Kennungen der CSV-Position im Druck als eigene Spalten finden.
+    Es zählt nur, was die CSV genau so liefert; zwei gleiche Wörter werden von rechts nach dem Preis bevorzugt."""
+
+    def wort_zahl(k: int, wert: Decimal) -> bool:
+        t = ws[k].t.replace("%", "")
+        return any(abs(abs(d) - abs(wert)) <= tol for d, _ in zahlen(t) + betraege(t))
+
+    def frei(k: int) -> bool:
+        return k not in benutzt and ws[k].t not in WAEHRUNGSZEICHEN and ws[k].t != "%"
+
+    for zu in (False, True):
+        betrag, prozent, grund = zu_abschlag_werte(p, zu)
+        b_code, p_code, g_code = ("BT-141", "BT-143", "BT-144") if zu else ("BT-136", "BT-138", "BT-139")
+        for code, wert in ((b_code, betrag), (p_code, prozent)):
+            if wert is None or wert == 0:
+                continue
+            k = [k for k in range(len(ws)) if frei(k) and wort_zahl(k, wert)]
+            rechts = [k for k in k if ws[k].x0 >= ws[pr].x1 - 1 and ws[k].x1 <= ws[g].x0 + 1] or k
+            if rechts:
+                gewaehlt = min(rechts, key=lambda i: abs(ws[i].x0 - ws[pr].x1))
+                benutzt[gewaehlt] = code
+                for k2 in range(len(ws)):  # „10,00 %“: das einzelne Prozentzeichen gehört zur Spalte
+                    if k2 not in benutzt and ws[k2].t == "%" and 0 <= ws[k2].x0 - ws[gewaehlt].x1 <= 12:
+                        benutzt[k2] = code
+        if grund and grund not in ("Rabatt", "Zuschlag"):
+            gw = grund.split()
+            for k in range(len(ws)):
+                if frei(k) and norm(ws[k].t) == norm(gw[0]) and all(
+                    k + i < len(ws) and frei(k + i) and norm(ws[k + i].t) == norm(w) for i, w in enumerate(gw)
+                ):
+                    for i in range(len(gw)):
+                        benutzt[k + i] = g_code
+                    break
+    for code, wert in (
+        ("BT-132", p.bestellposition),
+        ("BT-156", p.kaeufer_artikelnummer),
+        ("BT-157", p.standard_id),
+        ("BT-159", p.ursprungsland),
+    ):
+        if wert:
+            a = [k for k in range(len(ws)) if frei(k) and norm(ws[k].t) == norm(wert)]
+            if a:
+                benutzt[a[0]] = code
 
 
 def positionen_lernen(r: Rechnung, zeilen: list[Zeile], tol: Decimal) -> dict | None:
@@ -2243,6 +2305,7 @@ def positionen_lernen(r: Rechnung, zeilen: list[Zeile], tol: Decimal) -> dict | 
             ]
             if nr:
                 benutzt[nr[0]] = "BT-126"
+            _zusatzspalten_lernen(p, ws, benutzt, pr, g, tol)  # vor der Einheit: „DE“ (Herkunft) ist keine Einheit
             if p.einheit:
                 # Einheit: Wort mit Buchstaben, das direkt neben der Menge steht
                 abst = lambda k: max(ws[k].x0 - ws[m].x1, ws[m].x0 - ws[k].x1)  # noqa: E731
@@ -2442,6 +2505,22 @@ class PosRoh:
     steuer_text: str = ""
     gesamt: Decimal | None = None
     preiseinheit: Decimal | None = None
+    # ab rc4 (L08): weitere Positionsspalten (nur gefüllt, wenn die Vorlage sie kennt)
+    rabatt_betrag: Decimal | None = None
+    rabatt_prozent: Decimal | None = None
+    zuschlag_betrag: Decimal | None = None
+    zuschlag_prozent: Decimal | None = None
+    bestellposition: str = ""
+    kaeufer_artikelnummer: str = ""
+    standard_id: str = ""
+    ursprungsland: str = ""
+    rabatt_grund: str = ""
+    zuschlag_grund: str = ""
+
+
+def pos_zusatz_roh(p: PosRoh, h) -> dict:
+    """Die weiteren Positionsspalten als Rohwerte für ``rechnung_bauen`` (nur belegte)."""
+    return {bt: (getattr(p, attr), h) for bt, attr in POS_ZUSATZ_SPALTEN.items() if getattr(p, attr) not in (None, "")}
 
 
 def _beiwerk(t: str) -> bool:
@@ -2603,6 +2682,24 @@ def beschreibung_aus_zahlspalten(sp: dict[str, list[Wort]], fmt: str | None) -> 
             sp.pop(c, None)
 
 
+ZUSATZSPALTE_NAME = {
+    "BT-136": "Rabatt Betrag",
+    "BT-138": "Rabatt in %",
+    "BT-141": "Zuschlag Betrag",
+    "BT-143": "Zuschlag in %",
+}
+
+
+def _prozent_wert(ws: list[Wort], fmt: str | None) -> Decimal | None:
+    """Rabatt-/Zuschlagsspalte: „5,00“, „-5,00“, „10 %“, „10,5%“ -> Zahl (Vorzeichen bleibt, aufbau meldet es)."""
+    teile = [w.t.replace("%", "") for w in ws if w.t.strip() != "%"]
+    t = " ".join(x for x in teile if x)
+    v = zahlen(t, fmt) or betraege(t, fmt)
+    if not v and len(teile) > 1:
+        v = next((zahlen(x, fmt) for x in teile if zahlen(x, fmt)), [])
+    return v[0][0] if v else None
+
+
 def zeile_lesen(
     z: Zeile, pv: dict, bereiche=None
 ) -> tuple[PosRoh | None, dict[str, list[Wort]], str]:
@@ -2668,6 +2765,13 @@ def zeile_lesen(
         Decimal(str(pv.get("preiseinheit_fest", "1"))),
         pe_raten=not pe and pe_text is None and "BT-149" not in pv.get("spalten", {}),
     )
+    zusatz: dict = {attr: _text(sp.get(bt, [])) for bt, attr in POS_TEXT_SPALTEN.items() if sp.get(bt)}
+    for bt, attr in POS_ZAHL_SPALTEN.items():
+        if sp.get(bt):
+            v = _prozent_wert(sp[bt], fmt)
+            if v is None:
+                return None, sp, f"{ZUSATZSPALTE_NAME[bt]} keine Zahl"
+            zusatz[attr] = v
     return (
         PosRoh(
             nr=_text(sp.get("BT-126", [])),
@@ -2679,6 +2783,7 @@ def zeile_lesen(
             einzelpreis=ew,
             steuer_text=_text(sp.get("steuer", [])),
             gesamt=g[0][0],
+            **zusatz,
         ),
         sp,
         "Position",
@@ -3165,7 +3270,38 @@ def _pos_gleich(pv: dict, ex: PosRoh, p, tol: Decimal, hinweis: str = "") -> boo
         ok = ok and ex.artikelnummer == p.artikelnummer
     if "BT-126" in pv["spalten"]:
         ok = ok and ex.nr == p.nr
+    for bt in pv["spalten"]:  # ab rc4 (L08): weitere Positionsspalten stimmen mit der Position überein
+        if bt in POS_ZUSATZ_SPALTEN:
+            ok = ok and _zusatz_gleich(bt, ex, p, tol)
     return ok
+
+
+def zu_abschlag_werte(p, zuschlag: bool) -> tuple[Decimal | None, Decimal | None, str]:
+    """(Betrag, Prozent, Grund) des ersten Rabatts bzw. Zuschlags der Position, sonst (None, None, "")."""
+    za = next((z for z in p.zu_abschlaege if bool(z.zuschlag) == zuschlag), None)
+    return (za.betrag, za.prozent, za.grund) if za else (None, None, "")
+
+
+def _zusatz_gleich(bt: str, ex: PosRoh, p, tol: Decimal) -> bool:
+    attr = POS_ZUSATZ_SPALTEN[bt]
+    gelesen = getattr(ex, attr)
+    if bt in POS_ZAHL_SPALTEN:
+        zu = bt in ("BT-141", "BT-143")
+        betrag, prozent, _g = zu_abschlag_werte(p, zu)
+        soll = betrag if bt in ("BT-136", "BT-141") else prozent
+        if soll is None or gelesen is None:
+            return soll is None and gelesen is None
+        return abs(abs(gelesen) - abs(soll)) <= tol
+    if bt in ("BT-139", "BT-144"):
+        soll = zu_abschlag_werte(p, bt == "BT-144")[2]
+    else:
+        soll = {
+            "BT-132": p.bestellposition,
+            "BT-156": p.kaeufer_artikelnummer,
+            "BT-157": p.standard_id,
+            "BT-159": p.ursprungsland,
+        }[bt]
+    return norm(str(gelesen or "")) == norm(str(soll or ""))
 
 
 # ---------------------------------------------------------------- Vorlage lernen und bewerten
@@ -4311,6 +4447,7 @@ def nur_pdf(
         if pos_preiseinheit(pv, p) != 1:
             roh["BT-149"] = (pos_preiseinheit(pv, p), h)
         roh["BT-130"] = (einheit_schluessel(pv, p), h)
+        roh.update(pos_zusatz_roh(p, h))
         pos.append(roh)
     definition = copy.deepcopy(prof)
     definition["mappings"] = {

@@ -101,3 +101,23 @@ def test_andere_belegarten_bei_xrechnung_ohne_warnung(konfig, art):
     r.ausgabeformat = "XRECHNUNG"
     pipeline.xrechnung_vorpruefen(r, konfig)
     assert not [h for h in r.hinweise if h.stufe == "warnung" and h.feld == "BT-3"]
+
+
+# ---------------------------------------------------------------- rc4 Block 4: Kennungen der Position sauber übernehmen
+def test_gtin_mit_leerzeichen_wird_ohne_leerzeichen_geschrieben(konfig):
+    r = _bauen(konfig, pos={"BT-157": "4006 3813 3393 1"})
+    (p,) = r.positionen
+    assert (p.standard_id, p.standard_schema) == ("4006381333931", "0160")
+
+
+@pytest.mark.parametrize("eingabe, code", [("DE", "DE"), ("at", "AT"), ("Deutschland", "DE"), ("Tschechien", "CZ")])
+def test_herkunftsland_wird_iso_code(konfig, eingabe, code):
+    r = _bauen(konfig, pos={"BT-159": eingabe})
+    assert r.positionen[0].ursprungsland == code
+    assert r.status == "ok", [str(h) for h in r.hinweise]
+
+
+def test_unbekanntes_herkunftsland_geht_nach_zu_pruefen(konfig):
+    r = _bauen(konfig, pos={"BT-159": "Atlantis"})
+    assert r.positionen[0].ursprungsland == ""
+    assert r.status == "pruefen" and any("Herkunftsland" in h.text and "Atlantis" in h.text for h in r.hinweise)

@@ -1999,6 +1999,44 @@ EN.update(
         ),
         "Weitere Felder anzeigen": "Show more fields",
         "0 % – laut Steuerhinweis der Rechnung": "0 % – as stated in the invoice's tax note",
+        "Rabatt Betrag": "Discount amount",
+        "Rabatt in %": "Discount in %",
+        "Rabattgrund": "Discount reason",
+        "Zuschlag Betrag": "Charge amount",
+        "Zuschlag in %": "Charge in %",
+        "Zuschlaggrund": "Charge reason",
+        "Bestellposition": "Order line",
+        "Artikelnummer des Kunden": "Buyer's item number",
+        "GTIN / EAN": "GTIN / EAN",
+        "Herkunftsland": "Country of origin",
+        "Rabatt auf diese Position als Betrag (BT-136). Er wird von Menge × Preis abgezogen.": (
+            "Discount on this line as an amount (BT-136). It is subtracted from quantity × price."
+        ),
+        "Rabatt auf diese Position in Prozent (BT-138), z. B. 10 %.": "Discount on this line in percent (BT-138), "
+        "e.g. 10 %.",
+        "Grund des Rabatts auf diese Position (BT-139), z. B. Mengenrabatt.": (
+            "Reason for the discount on this line (BT-139), e.g. volume discount."
+        ),
+        "Zuschlag auf diese Position als Betrag (BT-141). Er wird zu Menge × Preis addiert.": (
+            "Charge on this line as an amount (BT-141). It is added to quantity × price."
+        ),
+        "Zuschlag auf diese Position in Prozent (BT-143).": "Charge on this line in percent (BT-143).",
+        "Grund des Zuschlags auf diese Position (BT-144), z. B. Mindermengenzuschlag.": (
+            "Reason for the charge on this line (BT-144), e.g. small-quantity surcharge."
+        ),
+        "Position in der Bestellung des Kunden (BT-132). Die Bestellnummer selbst ist ein Kopffeld (BT-13).": (
+            "Line in the buyer's purchase order (BT-132). The order number itself is a header field (BT-13)."
+        ),
+        "Artikelnummer, die der Kunde für den Artikel verwendet (BT-156). Deine eigene ist „Artikelnummer“.": (
+            "The buyer's own item number for the item (BT-156). Your own is “Item number”."
+        ),
+        "GTIN bzw. EAN des Artikels (BT-157), 8, 12, 13 oder 14 Ziffern. Eine andere Kennung geht nach "
+        "„Zu prüfen“.": (
+            "GTIN or EAN of the item (BT-157), 8, 12, 13 or 14 digits. Any other identifier goes to “To review”."
+        ),
+        "Herkunftsland des Artikels (BT-159), als Code wie DE oder als Name wie Deutschland.": (
+            "Country of origin of the item (BT-159), as a code like DE or a name like Germany."
+        ),
         "Die Spalte „{spalte}“ klingt nach „{feld}“, ist aber keinem Feld zugeordnet und wird nicht verwendet.": (
             "The column “{spalte}” sounds like “{feld}” but is not assigned to any field and will not be used."
         ),

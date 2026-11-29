@@ -175,6 +175,17 @@ SPALTEN: dict[str, str] = {
     "steuer": "USt-Satz",
     "BT-155": "Artikelnummer",
     "BT-126": "Positionsnummer",
+    # ab rc4 (L08): weitere Spalten, alle freiwillig
+    "BT-136": "Rabatt Betrag",
+    "BT-138": "Rabatt in %",
+    "BT-139": "Rabattgrund",
+    "BT-141": "Zuschlag Betrag",
+    "BT-143": "Zuschlag in %",
+    "BT-144": "Zuschlaggrund",
+    "BT-132": "Bestellposition",
+    "BT-156": "Artikelnummer des Kunden",
+    "BT-157": "GTIN / EAN",
+    "BT-159": "Herkunftsland",
     "ignorieren": "ignorieren",
 }
 PFLICHTSPALTEN = ("BT-153", "BT-129", "BT-146", "gesamt")
@@ -185,6 +196,17 @@ _KOPFWORTE = (  # Spaltenüberschrift -> Spalte (erste passende Regel gilt)
         r"|^g\.?\s*-?\s*preis$",  # „G-Preis“ (Gesamtpreis) neben „E-Preis“
         "gesamt",
     ),
+    # ab rc4 (L08): weitere Spalten vor „Art.-Nr.“ und „Pos.“, damit „Ihre Art.-Nr.“ und „Bestellpos.“ nicht dort landen
+    (r"ihre\s*art|kunden-?art|art.*(?:kunde|käufer)|(?:kunde|käufer).*art|buyer.*(?:item|art)|your\s*(?:item|art)", "BT-156"),
+    (r"bestell-?\s*pos|best\.?-?\s*pos|order\s*line|po\s*(?:pos|line)|ihre\s*pos", "BT-132"),
+    (r"gtin|\bean\b|barcode|strichcode", "BT-157"),
+    (r"herkunft|ursprung|origin", "BT-159"),
+    (r"rabatt.*(?:%|prozent)|^rab\.?\s*%|discount.*%|nachlass.*%", "BT-138"),
+    (r"zuschlag.*(?:%|prozent)|aufschlag.*%|surcharge.*%", "BT-143"),
+    (r"rabatt\w*\s*(?:grund|text)|nachlass\s*grund", "BT-139"),
+    (r"zuschlag\w*\s*(?:grund|text)", "BT-144"),
+    (r"rabatt|nachlass|discount|^rab\.?$", "BT-136"),
+    (r"zuschlag|aufschlag|surcharge", "BT-141"),
     (r"art.*nr|artikel-?nr|art\.?-?nr|sku|material", "BT-155"),
     (r"^pos|^nr\.?$|^lfd|^#$", "BT-126"),
     (r"^pe$|preiseinh|^per$|^je$|pro\s?\d", "BT-149"),
@@ -1895,6 +1917,7 @@ class Sitzung:
             "BT-155": "artikelnummer",
             "BT-126": "nr",
             "steuer": "steuer_text",
+            **pdferkennung.POS_ZUSATZ_SPALTEN,
         }
         bereiche = pdferkennung._bereiche(pv)
         n: dict[str, int] = {}
@@ -2386,6 +2409,7 @@ class Sitzung:
                 roh["BT-155"] = (p.artikelnummer, h)
             if pdferkennung.pos_preiseinheit(pv, p) != 1:
                 roh["BT-149"] = (pdferkennung.pos_preiseinheit(pv, p), h)
+            roh.update(pdferkennung.pos_zusatz_roh(p, h))
             pos.append(roh)
         definition = self._definition()
         definition["mappings"] = {
