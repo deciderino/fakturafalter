@@ -309,3 +309,47 @@ def test_s64_hinweis_beschaedigt_uebersetzt():
         assert texte._(anlernen.REGEL_NEU_SETZEN).startswith("The position saved in the template")
     finally:
         texte.sprache_setzen("de")
+
+
+# ---------------------------------------------------------------- S6-Nachtrag: Etiketten lesbar (WCAG AA)
+def _lum(h):
+    def f(x):
+        x /= 255
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+
+    r, g, b = int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def _kontrast(a, b):
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+@pytest.mark.parametrize("hell", [True, False])
+def test_s6n_etikett_schrift_kontrast(hell):
+    from fakturafalter.gui import thema
+
+    c = thema.farben(hell)
+    for hg in (c["ok"], c["busy"], c["acc"], thema.AUSWAHL_PAPIER):  # alle Etikettfarben auf der PDF-Seite
+        assert _kontrast(hg, thema.schrift_auf(hg)) >= 4.5, hg  # vorher Weiß auf Grün: 3,3:1
+
+
+def test_s6n_etikett_im_bild_dunkle_schrift_auf_gruen(qapp, fenster):
+    from fakturafalter.gui import thema
+
+    d = _assistent(qapp, fenster)
+    seite = d.pdf.seite
+    _waehlen(d, "BT-22")
+    seite.rahmen_gezogen.emit(*R_BEMERKUNG)
+    qapp.processEvents()
+    img = seite.grab().toImage()
+    t = seite.etiketten["BT-22"]
+    farben = {
+        img.pixelColor(round(x), round(y)).name()
+        for x in range(int(t.left()) + 2, int(t.right()) - 2)
+        for y in range(int(t.top()) + 2, int(t.bottom()) - 2)
+    }
+    dunkel = min(farben, key=_lum)
+    assert _kontrast(dunkel, d.c["ok"]) >= 4.0 and thema.schrift_auf(d.c["ok"]) == "#1a202c"  # Kantenglättung
+    d.reject()

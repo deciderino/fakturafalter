@@ -234,6 +234,25 @@ def block_palette(hell: bool) -> dict[str, tuple[str, str, str]]:
     return BLOCK_HELL if hell else BLOCK_DUNKEL
 
 
+def _leuchtdichte(h: str) -> float:
+    def f(x: int) -> float:
+        v = x / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * f(int(h[1:3], 16)) + 0.7152 * f(int(h[3:5], 16)) + 0.0722 * f(int(h[5:7], 16))
+
+
+def schrift_auf(hintergrund: str) -> str:
+    """Schrift für ein farbiges Etikett: Weiß oder fast Schwarz – was mehr Kontrast hat (ab rc3; Weiß auf dem
+    Grün der Etiketten hatte nur 3,3:1, WCAG AA verlangt 4,5:1)."""
+    lum = _leuchtdichte(hintergrund)
+    weiss, dunkel = 1.05 / (lum + 0.05), (lum + 0.05) / (_leuchtdichte(SCHRIFT_DUNKEL) + 0.05)
+    return "#ffffff" if weiss >= dunkel else SCHRIFT_DUNKEL
+
+
+SCHRIFT_DUNKEL = "#1a202c"
+
+
 def theme_ist_hell(c: dict[str, str]) -> bool:
     """Aus den angewendeten Farben: helles Fenster = helles Theme."""
     w = (c or {}).get("win") or "#ffffff"

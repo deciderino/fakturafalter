@@ -48,6 +48,7 @@ from .bausteine import (
     trenner,
 )
 from .texte import _
+from .thema import schrift_auf
 
 log = logging.getLogger("fakturafalter")
 
@@ -555,7 +556,7 @@ class PdfSeite(QWidget):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(q)
                 p.drawRoundedRect(tag, 3, 3)
-                p.setPen(QColor("#3e2723") if zust == "pruefen" and not gew else QColor("#ffffff"))
+                p.setPen(QColor(schrift_auf(q.name())))
                 p.drawText(tag, Qt.AlignmentFlag.AlignCenter, et)
             p.setFont(f)
         p.setOpacity(1.0)
@@ -782,7 +783,7 @@ class PdfSeite(QWidget):
                 p.setBrush(q)
                 p.drawRoundedRect(tag, 3, 3)
                 p.setFont(klein_et)
-                p.setPen(QColor("#3e2723") if art == "pruefen" else QColor("#ffffff"))
+                p.setPen(QColor(schrift_auf(q.name())))
                 p.drawText(tag, Qt.AlignmentFlag.AlignCenter, et)
                 p.setFont(f)
         p.setOpacity(1.0)
@@ -802,7 +803,7 @@ class PdfSeite(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(q)
             p.drawRoundedRect(tag, 3, 3)
-            p.setPen(QColor("#ffffff"))
+            p.setPen(QColor(schrift_auf(q.name())))
             p.drawText(tag, Qt.AlignmentFlag.AlignCenter, et)
             p.setFont(f)
         p.setOpacity(1.0)
