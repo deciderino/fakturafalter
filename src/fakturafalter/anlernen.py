@@ -94,6 +94,14 @@ ZUSATZFELDER: dict[str, tuple[str, str, bool]] = {
     f: (name, typ, False) for f, (name, typ) in pdferkennung.FREIE_FELDER.items()
 }
 ZUSATZ_GRUPPEN = pdferkennung.FREIE_GRUPPEN
+# ab rc5: Summenblock-Felder (mehrere Zeilen in einem Rahmen, ohne Beschriftungs-Logik)
+SUMMEN_TYPEN = ("steuerzeilen", "abschlag", "zuschlag")
+SUMMEN_HINWEIS = {
+    "steuerzeilen": "Nicht lesbar: je Steuersatz der Satz mit % und danach USt (oder Netto und USt), "
+    "z. B. „USt 19 % auf 100,00: 19,00“.",
+    "abschlag": "Nicht lesbar: je Zeile ein Text und ein Betrag, z. B. „abzgl. 3 % Rabatt −12,00“.",
+    "zuschlag": "Nicht lesbar: je Zeile ein Text und ein Betrag, z. B. „Fracht 8,50“.",
+}
 FELD_ALLE: dict[str, tuple[str, str, bool]] = {**FELDER, **ZUSATZFELDER}
 REGEL_NEU_SETZEN = "Die gespeicherte Stelle in der Vorlage war beschädigt. Bitte neu setzen."
 ZUSATZ_NUR_HIER = "Gilt nur für diese Rechnung. Rahmen ziehen, damit die Vorlage es sich merkt."
@@ -298,6 +306,11 @@ def lesen(feld: str, text: str):
         return steuerfaelle.land_code(t)
     if typ == "kurs":
         return t if pdferkennung.kurs_aus_text(t) else None
+    if typ == "steuerzeilen":  # ab rc5
+        return t if not pdferkennung.steuerzeilen_lesen(t)[1] else None
+    if typ in ("abschlag", "zuschlag"):  # ab rc5
+        zas, fehler = pdferkennung.zu_abschlaege_lesen(t, typ == "zuschlag")
+        return t if zas and not fehler else None
     if typ == "satz":
         m = re.search(r"(\d{1,2}(?:[.,]\d{1,2})?)\s*%?", t)
         if not m:
@@ -746,6 +759,8 @@ class Sitzung:
         if not ps:
             return ""
         summe = sum((p.gesamt for p in ps if p.gesamt is not None), Decimal("0"))
+        if hasattr(self, "zusatz"):  # ab rc5: Abzüge/Zuschläge aus dem Summenblock
+            summe += pdferkennung.zu_abschlag_saldo(self.summenblock_zu_abschlaege())
         gelesen = {f: (w if isinstance(w := self.wert(f), Decimal) else None) for f in felder}
         block = pdferkennung.summenblock(self.pv(), self.zeilen)
         neu, art = pdferkennung.summen_lesart(summe, gelesen, [b for b, _ in block])
@@ -1421,7 +1436,8 @@ class Sitzung:
             vs.beschriftung = []
             vs.bereich = None
             vs.geklickt = bool(woerter)
-        if woerter:
+        summenzeilen = FELD_ALLE[feld][1] in SUMMEN_TYPEN  # ab rc5: ganze Zeilen, keine Beschriftung abtrennen
+        if woerter and not summenzeilen:
             # „Kunden-Nr.: 4711“ / „Datum: 05.10.2026“ in einem Abschnitt angeklickt: Beschriftung bis zum
             # Doppelpunkt abtrennen
             i = max((i for i, x in enumerate(woerter[:-1]) if x.t.endswith(":")), default=None)
@@ -1440,7 +1456,7 @@ class Sitzung:
                 woerter = list(woerter[i + 1 :])
                 text = _text(woerter)
                 w = lesen(feld, text)
-        if woerter and (
+        if woerter and not summenzeilen and (
             (w is None and FELD_ALLE[feld][1] != "text")
             or (FELD_ALLE[feld][1] == "text" and ist_beschriftung(feld, text))
         ):
@@ -1468,6 +1484,7 @@ class Sitzung:
                 "leistung": "Kein Datum oder Zeitraum erkannt (z. B. 01.10.2026 – 31.10.2026).",
                 "betrag": "Kein Betrag erkannt (z. B. 1.075,28).",
                 "satz": "Kein Steuersatz erkannt (z. B. 19 %).",
+                **SUMMEN_HINWEIS,
             }.get(FELD_ALLE[feld][1], "")
         else:
             vs.wert, vs.status = anzeigen(feld, w), "erkannt"
@@ -2303,9 +2320,19 @@ class Sitzung:
                 )
         return out
 
+    def summenblock_zu_abschlaege(self) -> list:
+        """Ab rc5: Abzüge und Zuschläge auf die ganze Rechnung aus den Summenblock-Feldern (nur lesbare)."""
+        out = []
+        for f, zu in (("BG-20", False), ("BG-21", True)):
+            if f in self.zusatz and self.werte[f].status == "erkannt" and self.werte[f].wert:
+                out += pdferkennung.zu_abschlaege_lesen(self.werte[f].wert, zu)[0]
+        return out
+
     def summenpruefung(self) -> tuple[Decimal, Decimal | None, bool]:
-        """-> (Summe der Positionen, Netto laut Rechnung, passt?)."""
+        """-> (Summe der Positionen ± Abzüge/Zuschläge auf die ganze Rechnung (ab rc5), Netto laut Rechnung,
+        passt?)."""
         summe = sum((p.gesamt for p in self.positionen() if p.gesamt is not None), Decimal("0"))
+        summe += pdferkennung.zu_abschlag_saldo(self.summenblock_zu_abschlaege())
         netto = self.wert("BT-109")
         return (
             summe,
@@ -2419,7 +2446,9 @@ class Sitzung:
         pdferkennung.steuer_fest_aus_druck(definition["mappings"]["steuer"], kopf, self.zeilen)
         for f, t_ in self._kaeufer_nebenfelder().items():
             kopf.setdefault(f, (t_, h))
+        summen_zas, summen_meld = pdferkennung.summenblock_felder(kopf, h)  # ab rc5: BG-23, BG-20, BG-21
         r = rechnung_bauen(kopf, pos, definition, self.k, quelle=str(self.pfad))
+        pdferkennung.summenblock_anwenden(r, summen_zas, summen_meld)
         if art == pdferkennung.BELEG_UNKLAR:  # ab rc4 (Fall F): nichts raten
             r.hinweis("pruefen", pdferkennung.BELEGART_UNKLAR.format(titel=self.werte["BT-3"].wert), "BT-3")
         zahlungsziel.profiltext_sperren(r, self.volltext())

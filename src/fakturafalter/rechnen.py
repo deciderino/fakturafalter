@@ -122,9 +122,21 @@ def _beleg_steuer_zuordnen(r: Rechnung, gruppen: "OrderedDict[tuple, list]") -> 
     """Belegebene ohne Steuersatz: bei nur einem Satz diesen nehmen; Prozent-Nachlässe bei mehreren Sätzen je
     Satz aufteilen (Basis = Gruppenbetrag); feste Beträge bei mehreren Sätzen nicht still verteilen."""
     neu: list[ZuAbschlag] = []
+    offen = _steuerblock_netto_offen(r, gruppen)
+    for za in r.zu_abschlaege:  # Einträge mit Satz zuerst abziehen
+        if za.steuer is not None and za.betrag is not None and gruppe(za.steuer) in offen:
+            offen[gruppe(za.steuer)] -= Decimal(str(za.betrag)) * za.vorzeichen
     for za in r.zu_abschlaege:
+        g_block = _za_aus_steuerblock(za, offen) if za.steuer is None and len(gruppen) > 1 else None
         if za.steuer is not None:
             neu.append(za)
+        elif g_block is not None:  # ab rc5: das Netto je Satz laut Quelle löst den Satz eindeutig auf
+            za.steuer = gruppen[g_block][0]
+            offen[g_block] -= za.betrag * za.vorzeichen
+            neu.append(za)
+            was = "Zuschlag" if za.zuschlag else "Nachlass"
+            r.hinweis("info", f"{was} „{za.grund or za.grund_code}“: Steuersatz {_satz_text(za.steuer)} aus dem "
+                      "Netto je Steuersatz der Quelle (eindeutig)", "BT-95" if not za.zuschlag else "BT-102")
         elif len(gruppen) <= 1:
             za.steuer = next(iter(gruppen.values()))[0] if gruppen else Steuer()
             neu.append(za)
@@ -136,8 +148,34 @@ def _beleg_steuer_zuordnen(r: Rechnung, gruppen: "OrderedDict[tuple, list]") -> 
             neu.append(za)
             was = "Zuschlag" if za.zuschlag else "Nachlass"
             r.hinweis("pruefen", f"{was} „{za.grund or za.grund_code}“ ohne Steuersatz bei mehreren Steuersätzen – "
-                      f"vorläufig {st.kategorie} {st.satz:g} % zugeordnet", "BT-95" if not za.zuschlag else "BT-102")
+                      f"vorläufig {st.kategorie} {st.satz:g} % zugeordnet. Fakturafalter verteilt Beträge nicht "
+                      "anteilig: bitte den Steuersatz angeben (in der Zeile oder über die USt-Zeilen je Steuersatz)",
+                      "BT-95" if not za.zuschlag else "BT-102")
     r.zu_abschlaege = neu
+
+
+def _steuerblock_netto_offen(r: Rechnung, gruppen: "OrderedDict[tuple, list]") -> dict[tuple, Decimal]:
+    """Ab rc5: je Steuergruppe Netto laut Steuerblock der Quelle − Summe der Positionen (nur eindeutig zugeordnete
+    Zeilen mit Netto). Bleibt eine Differenz, gehört dort ein Belegrabatt/-zuschlag ohne Satz hin."""
+    offen: dict[tuple, Decimal] = {}
+    for sq in r.steuer_quelle:
+        if sq.basis is None:
+            continue
+        kat = (sq.kategorie or "").strip().upper()
+        kand = [g for g, (st, _b, _z) in gruppen.items()
+                if st.satz == sq.satz and (st.kategorie == kat if kat else (st.kategorie == "S" or sq.satz == 0))]
+        if len(kand) == 1:
+            offen[kand[0]] = Decimal(str(sq.basis)) - runden(gruppen[kand[0]][1])
+    return offen
+
+
+def _za_aus_steuerblock(za: ZuAbschlag, offen: dict[tuple, Decimal]) -> tuple | None:
+    """Genau eine Gruppe, deren Netto laut Quelle um genau diesen Betrag abweicht? -> Gruppe, sonst None."""
+    if za.betrag is None:
+        return None
+    soll = Decimal(str(za.betrag)) * za.vorzeichen
+    kand = [g for g, d in offen.items() if d == soll]
+    return kand[0] if len(kand) == 1 else None
 
 
 # Kategorien, die in BG-23 genau eine Gruppe bilden (BR-AE-01, BR-IC-01, BR-G-01, BR-O-01, BR-E-01): gruppiert

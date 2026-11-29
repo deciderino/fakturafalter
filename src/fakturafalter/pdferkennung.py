@@ -43,7 +43,7 @@ from .anschrift import (  # noqa: F401
     vermerkzeile,
 )
 from .aufbau import KAEUFER_FELDER, rechnung_bauen
-from .modell import Herkunft, Rechnung
+from .modell import Herkunft, Rechnung, Steuer, ZuAbschlag
 from .pflichtpruefung import iban_gueltig
 
 log = logging.getLogger(__name__)
@@ -120,8 +120,17 @@ FREIE_FELDER: dict[str, tuple[str, str]] = {
 }
 # ab rc4: die Felder des Feldkatalogs, die im Druck stehen können (Fälligkeitsdatum, Rundungsbetrag, Handelsname, …)
 FREIE_FELDER.update(feldkatalog.pdf_felder())
+# ab rc5: Zeilen aus dem Summenblock – USt je Steuersatz (BG-23), Abzug (BG-20) und Zuschlag (BG-21) auf die ganze
+# Rechnung. Ein Rahmen darf mehrere Zeilen enthalten (``steuerzeilen_lesen``, ``zu_abschlaege_lesen``).
+SUMMEN_ZUSATZ = ("BG-23", "BG-20", "BG-21")
+FREIE_FELDER.update({
+    "BG-23": ("USt-Zeilen je Steuersatz", "steuerzeilen"),
+    "BG-20": ("Abzug auf die ganze Rechnung (Rabatt)", "abschlag"),
+    "BG-21": ("Zuschlag auf die ganze Rechnung (z. B. Fracht)", "zuschlag"),
+})
 FREIE_GRUPPEN: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Bezüge", ("BT-14", "BT-11", "BT-12", "BT-16", "BT-15", "BT-17", "BT-18", "BT-19")),
+    ("Summenblock", SUMMEN_ZUSATZ),
     ("Zahlung", ("BT-9", "BT-115", "BT-113", "BT-114", "BT-83", "BT-82")),
     ("Lieferanschrift", ("BT-70", "BT-75", "BT-78", "BT-77", "BT-76", "BT-165", "BT-79", "BT-71")),
     ("Kunde", ("BT-45", "BT-54", "BT-57", "BT-58")),
@@ -135,6 +144,7 @@ _LIEFER = {"BT-75": "strasse", "BT-78": "plz", "BT-77": "ort"}
 # Typ der Zusatzfelder, die keine Texte sind (Vergleich beim Lernen/Bewerten, Lesen im Nur-PDF-Lauf)
 ZUSATZ_TYP = {"BT-111": "betrag", "kurs": "kurs", "BT-55": "land", "BT-80": "land", "BT-115": "betrag", "BT-113": "betrag"}
 ZUSATZ_TYP.update({f: typ for f, (_n, typ) in feldkatalog.pdf_felder().items() if typ != "text"})  # BT-9, BT-114
+ZUSATZ_TYP.update({f: FREIE_FELDER[f][1] for f in SUMMEN_ZUSATZ})  # ab rc5
 # Freiwillige Kopffelder, die ein Nur-PDF-Lauf aus der Vorlage übernimmt (zusätzlich zu den Käuferfeldern)
 NUR_PDF_ZUSATZ = ("steuerhinweis", "BT-10", "BT-80", "BT-5", "kurs", "BT-111")
 # Freiwillige Felder: eine Abweichung setzt den Freigabe-Zähler („N Rechnungen in Folge ohne Korrektur“)
@@ -418,6 +428,12 @@ def gleich(typ: str, soll, text: str, tol: Decimal = Decimal(0)) -> bool:
         return kurs_aus_text(text) == Decimal(str(soll))
     if typ == "land":
         return steuerfaelle.land_code(text) == str(soll).upper()
+    if typ == "steuerzeilen":  # ab rc5: Satz und USt je Zeile (Netto steht nicht immer im Druck)
+        zs, fehler = steuerzeilen_lesen(text)
+        return not fehler and sorted((z["satz"], z["ust"]) for z in zs if z["satz"]) == sorted(soll)
+    if typ in ("abschlag", "zuschlag"):  # ab rc5: Beträge der Zeilen (Vorzeichen egal)
+        zas, fehler = zu_abschlaege_lesen(text, typ == "zuschlag")
+        return not fehler and sorted(za.betrag for za in zas) == sorted(soll)
     return False
 
 
@@ -656,6 +672,11 @@ def soll_wert(r: Rechnung, feld: str):
             "BT-83": r.zahlung.verwendungszweck or None,
             "BT-9": r.zahlung.faellig,
             "BT-114": r.rundung if r.rundung else None,  # 0,00 steht nicht im Druck
+            # ab rc5: Summenblock – USt je Satz (nur Sätze > 0) und Abzüge/Zuschläge auf Belegebene
+            "BG-23": tuple(sorted((z.steuer.satz, z.betrag) for z in s.steuerzeilen if z.steuer.satz))
+            if r.steuer_quelle else None,
+            "BG-20": tuple(sorted(za.ist_betrag for za in r.zu_abschlaege if not za.zuschlag)) or None,
+            "BG-21": tuple(sorted(za.ist_betrag for za in r.zu_abschlaege if za.zuschlag)) or None,
         }.get(feld)
     if feld in KAEUFER_FELDER:
         obj = r.kaeufer
@@ -3312,7 +3333,8 @@ def lernfelder(r: Rechnung, profil: dict) -> list[str]:
         zusatz.append("BG-14")
     if profil.get("quelle") == "pdf":  # Nur PDF: alles, was der Assistent abfragt, steht im Druck
         zusatz = list(ZUSATZFELDER) + ["BT-25"]  # BT-25 nur bei Gutschrift (sonst kein Sollwert)
-    felder = [f for f in PRUEFFELDER if f != "BT-119"] + zusatz
+    # ab rc5: Summenblock-Zeilen lernt die Vorlage nur über den Rahmen des Nutzers (nie durch Suchen im Druck)
+    felder = [f for f in PRUEFFELDER if f != "BT-119"] + [f for f in zusatz if f not in SUMMEN_ZUSATZ]
     return [f for f in dict.fromkeys(felder) if soll_wert(r, f) is not None]
 
 
@@ -4424,12 +4446,13 @@ def nur_pdf(
         if bt20_druck:
             kopf["BT-20"] = (bt20_druck, _herkunft(v, f"S.{baustein[0] + 1}"))
     steuer_meld = steuer_kopf_ergaenzen(kopf, zeilen, _herkunft(v, "Druck"))
+    summen_zas, summen_meld = summenblock_felder(kopf, _herkunft(v, "Summenblock"))  # ab rc5
     pv = v["positionen"]
     pos = []
     prot: list = []
     gelesen_pos = positionen_auslesen(pv, zeilen, prot)
     schiedsrichter = summen_schiedsrichter(
-        kopf, gelesen_pos, pv, zeilen, _herkunft(v, "Summenzeile")
+        kopf, gelesen_pos, pv, zeilen, _herkunft(v, "Summenzeile"), zu_abschlag_saldo(summen_zas)
     )
     for i, p in enumerate(gelesen_pos, 1):
         h = _herkunft(v, "Tabelle")
@@ -4457,6 +4480,7 @@ def nur_pdf(
     steuer_fest_aus_druck(definition["mappings"]["steuer"], kopf, zeilen)
     # BT-56/BT-163 (Kontaktstelle, Adresszeile 3) laufen über KAEUFER_FELDER
     r = rechnung_bauen(kopf, pos, definition, konfig, quelle=str(pfad))
+    summenblock_anwenden(r, summen_zas, summen_meld)
     zahlungsziel.profiltext_sperren(r, " ".join(z.text for z in zeilen))
     for art, text, feld in steuer_meld:
         r.hinweis(art, text, feld)
@@ -4517,7 +4541,7 @@ def _pos_summe(ps: list[PosRoh], pv: dict) -> Decimal | None:
 
 
 def summen_schiedsrichter(
-    kopf: dict, ps: list[PosRoh], pv: dict, zeilen: list[Zeile], h
+    kopf: dict, ps: list[PosRoh], pv: dict, zeilen: list[Zeile], h, korrektur: Decimal = Decimal(0)
 ) -> tuple | None:
     """Nur-PDF: gelesene Summen gegen die Positionen prüfen (ab rc4, Fall A).
 
@@ -4531,6 +4555,8 @@ def summen_schiedsrichter(
         return None
     kand = [b for b, _ in summenblock(pv, zeilen)]
     pos_summe = _pos_summe(ps, pv)
+    if pos_summe is not None and korrektur:  # ab rc5: Zuschläge − Abzüge auf Belegebene aus dem Summenblock
+        pos_summe += korrektur
     neu, art = summen_lesart(pos_summe, gelesen, kand)
     if art != "gewählt":
         return None  # „ok“ – oder geht nicht auf: rechnen.berechnen meldet „prüfen“
@@ -4598,3 +4624,164 @@ def einheit_in_klammern_pruefen(r: Rechnung) -> None:
                     "BT-130",
                 )
                 break
+
+
+# ---------------------------------------------------------------- Summenblock: USt je Satz, Abzug, Zuschlag (ab rc5)
+# Gelesen wird nur, was der Nutzer im Anlernen mit einem Rahmen markiert hat. Alles bleibt streng: was sich nicht
+# eindeutig lesen lässt, geht mit Klartext nach „Zu prüfen“; geprüft wird exakt in ``rechnen.berechnen``.
+_PROZENT_RX = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d{1,2})?)\s?%")
+_STEUERWORT_RX = re.compile(r"(?<![^\W\d_])(?:ust|mwst|umsatzsteuer|mehrwertsteuer|vat|tax|steuer)(?![^\W\d_])",
+                            re.I)
+_BETRAG_ZEICHEN = ":;=()[]*"
+
+
+def _token_betrag(t: str) -> Decimal | None:
+    """Ein Wort als Geldbetrag (1.234,56 / -12,00 / −12,00 € / +8,50) oder None."""
+    t = t.strip(_BETRAG_ZEICHEN)
+    if t.startswith("+"):
+        t = t[1:]
+    b = betraege(t)
+    return b[0][0] if b else None
+
+
+def _prozent(t: str) -> Decimal:
+    return Decimal(t.replace(",", "."))
+
+
+def steuerzeilen_lesen(text: str) -> tuple[list[dict], str]:
+    """„USt 19 % auf 100,00: 19,00  USt 7 % auf 50,00: 3,50“ -> ([{satz, netto, ust, zeile}], Fehler).
+
+    Je Steuersatz (Zahl mit %) gelten die Beträge bis zum nächsten Satz: 1 Betrag = USt, 2 = Netto und USt,
+    3 = Netto, USt und Brutto (Netto + USt = Brutto). Fehler ("" = gelesen) bei Satz doppelt, Betrag vor dem ersten
+    Satz oder einer anderen Anzahl Beträge."""
+    t = " ".join(str(text or "").split())
+    treffer = list(_PROZENT_RX.finditer(t))
+    if not treffer:
+        return [], "kein Steuersatz (z. B. 19 %) erkannt"
+    if any(_token_betrag(w) is not None for w in t[: treffer[0].start()].split()):
+        return [], "vor dem ersten Steuersatz steht ein Betrag"
+    out: list[dict] = []
+    for i, m in enumerate(treffer):
+        satz = _prozent(m[1])
+        ende = treffer[i + 1].start() if i + 1 < len(treffer) else len(t)
+        bs = [b for b in (_token_betrag(w) for w in t[m.end():ende].split()) if b is not None]
+        name = f"{_satz(satz)} %"
+        if any(z["satz"] == satz for z in out):
+            return [], f"Steuersatz {name} steht doppelt"
+        if len(bs) == 1:
+            netto, ust = None, bs[0]
+        elif len(bs) == 2:
+            netto, ust = bs
+        elif len(bs) == 3 and bs[0] + bs[1] == bs[2]:
+            netto, ust = bs[0], bs[1]
+        elif len(bs) == 3:
+            return [], f"Zeile {name}: Netto {bs[0]} + USt {bs[1]} ergibt nicht {bs[2]}"
+        else:
+            return [], f"Zeile {name}: {len(bs)} Beträge statt 1 bis 3"
+        out.append({"satz": satz, "netto": netto, "ust": ust, "zeile": i + 1})
+    return out, ""
+
+
+def _steuersatz_im_grund(woerter: list[str]) -> tuple[Decimal | None, bool]:
+    """Nennt der Text einen Steuersatz („19 % USt“, „zzgl. MwSt. 7 %“)? Ein Prozentwert ohne Steuerwort daneben
+    („3 % Rabatt“) ist kein Steuersatz. -> (Satz oder None, mehrdeutig?)."""
+    t = " ".join(woerter)
+    saetze = []
+    for m in _PROZENT_RX.finditer(t):
+        davor = t[max(0, m.start() - 14): m.start()]
+        danach = t[m.end(): m.end() + 14]
+        if _STEUERWORT_RX.search(davor) or _STEUERWORT_RX.search(danach):
+            saetze.append(_prozent(m[1]))
+    saetze = list(dict.fromkeys(saetze))
+    return (saetze[0] if len(saetze) == 1 else None), len(saetze) > 1
+
+
+def zu_abschlaege_lesen(text: str, zuschlag: bool) -> tuple[list[ZuAbschlag], str]:
+    """„abzgl. 3 % Rabatt −12,00  Treuerabatt 5,00“ -> Abzüge (bzw. Zuschläge) auf Belegebene, Fehler ("" = gelesen).
+
+    Jede Zeile endet mit ihrem Betrag; der Text davor ist der Grund (BT-97/BT-104). Das Vorzeichen zählt nicht – ob
+    Abzug oder Zuschlag, sagt das Feld. Nennt der Text einen Steuersatz mit Steuerwort, gilt er für den Eintrag
+    (BT-96/BT-103); sonst entscheidet ``rechnen`` (ein Satz auf der Rechnung, USt-Zeilen je Satz) oder „Zu prüfen“."""
+    from .aufbau import FRACHT
+
+    woerter = str(text or "").split()
+    out: list[ZuAbschlag] = []
+    grund: list[str] = []
+    for i, w in enumerate(woerter):
+        naechstes = woerter[i + 1] if i + 1 < len(woerter) else ""
+        b = None if (w.endswith("%") or naechstes.startswith("%")) else _token_betrag(w)
+        if b is None:
+            grund.append(w)
+            continue
+        out.append(_zu_abschlag(grund, abs(b), zuschlag, FRACHT))
+        grund = []
+    if grund:  # Rest ohne Betrag: Steuersatz zum letzten Eintrag („8,50 zzgl. 19 % USt“), sonst Fehler
+        satz, mehrdeutig = _steuersatz_im_grund(grund)
+        if out and satz is not None and out[-1].steuer is None and not mehrdeutig:
+            out[-1].steuer = Steuer("S", satz) if satz else None
+        elif any(re.search(r"\d", w) for w in grund) or not out:
+            return [], f"„{' '.join(grund)}“ ohne Betrag"
+    for za in out:
+        if za.grund_code == "?":
+            return [], f"„{za.grund}“ nennt mehrere Steuersätze"
+    return out, ""
+
+
+def _zu_abschlag(grund: list[str], betrag: Decimal, zuschlag: bool, fracht) -> ZuAbschlag:
+    satz, mehrdeutig = _steuersatz_im_grund(grund)
+    text = " ".join(grund).strip(" :;=-–") or ("Zuschlag" if zuschlag else "Rabatt")
+    code = ""
+    if zuschlag and any(f in text.lower() for f in fracht):
+        code = "FC"  # UNTDID 7161: Fracht
+    elif not zuschlag and re.search(r"rabatt|nachlass|discount", text, re.I):
+        code = "95"  # UNTDID 5189: Rabatt
+    if mehrdeutig:
+        code = "?"
+    return ZuAbschlag(zuschlag=zuschlag, betrag=betrag, grund=text, grund_code=code,
+                      steuer=Steuer("S", satz) if satz else None)
+
+
+def zu_abschlag_saldo(zas: list[ZuAbschlag]) -> Decimal:
+    """Zuschläge − Abzüge (für die Summe der Positionen → Netto)."""
+    return sum((za.betrag * za.vorzeichen for za in zas if za.betrag is not None), Decimal(0))
+
+
+SUMMEN_UNLESBAR = "{name} im Summenblock nicht lesbar: {grund}. Bitte Beleg prüfen oder den Rahmen neu ziehen."
+
+
+def summenblock_felder(kopf: dict, h) -> tuple[list[ZuAbschlag], list[tuple[str, str, str]]]:
+    """Summenblock-Felder (BG-23, BG-20, BG-21) aus ``kopf`` nehmen: USt-Zeilen werden zum Steuerblock der Quelle
+    (``_steuerblock``, exakt geprüft in ``rechnen``), Abzüge/Zuschläge kommen zurück (für ``summenblock_anwenden``).
+    -> (Abzüge/Zuschläge, Hinweise (Art, Text, Feld))."""
+    zas: list[ZuAbschlag] = []
+    meld: list[tuple[str, str, str]] = []
+    for f in SUMMEN_ZUSATZ:
+        roh = kopf.pop(f, None)
+        text = str(roh[0]) if roh else ""
+        if not text.strip():
+            continue
+        name = FREIE_FELDER[f][0]
+        if f == "BG-23":
+            zs, fehler = steuerzeilen_lesen(text)
+            if not fehler:
+                kopf["_steuerblock"] = (zs, h)
+        else:
+            neu, fehler = zu_abschlaege_lesen(text, f == "BG-21")
+            zas += neu
+        if fehler:
+            meld.append(("pruefen", SUMMEN_UNLESBAR.format(name=name, grund=fehler), f))
+    return zas, meld
+
+
+def summenblock_anwenden(r: Rechnung, zas: list[ZuAbschlag], meld: list[tuple[str, str, str]]) -> None:
+    """Abzüge/Zuschläge aus dem Summenblock an die Rechnung (BG-20/BG-21) und Hinweise setzen. Nennt eine Zeile einen
+    Steuersatz, den keine Position hat -> „Zu prüfen“ (kein neuer Steuersatz aus einer Rabattzeile)."""
+    saetze = {p.steuer.satz for p in r.positionen if p.steuer is not None}
+    for za in zas:
+        if za.steuer is not None and saetze and za.steuer.satz not in saetze:
+            was = "Zuschlag" if za.zuschlag else "Abzug"
+            r.hinweis("pruefen", f"{was} „{za.grund}“ nennt {_satz(za.steuer.satz)} % USt, aber keine Position hat "
+                      "diesen Steuersatz – bitte prüfen", "BT-103" if za.zuschlag else "BT-96")
+        r.zu_abschlaege.append(za)
+    for art, text, feld in meld:
+        r.hinweis(art, text, feld)
