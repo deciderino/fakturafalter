@@ -887,6 +887,10 @@ Update-Hinweis nur in der Logdatei.
 
 ## 14. Häufige Probleme
 
+**Eine Rechnung liegt in „Zu prüfen“ mit „Fehlendes Zeichen: … in der Schrift … nicht enthalten“.**
+Die gewählte Schrift hat ein Zeichen nicht, das auf der Rechnung steht. Siehe Abschnitt
+[Neu in 1.0.0-rc3 → Schriften](#schriften): eine Schrift mit dem Zeichen wählen oder das Zeichen in der Quelle ersetzen.
+
 **Das Fenster ist weg, das Programm läuft aber weiter.**
 „Fenster schließen = im Tray weiterlaufen“ ist an (Standard). Ein Klick auf
 das Symbol im Infobereich holt das Fenster zurück; Beenden nur über das
@@ -1064,8 +1068,16 @@ Fett. Ohne Fett-Datei wird auch für Fettes die normale Schrift verwendet. Beim 
   abgelehnt und die fehlenden Zeichen werden genannt.
 - Eine Probeseite als PDF/A-3 muss die Prüfung bestehen (wenn die Prüfwerkzeuge da sind).
 
-Seltene Zeichen, die eine eigene Schrift nicht enthält (zum Beispiel ², ×, →): Wie Fakturafalter damit
-umgeht, wird vor 1.0 noch festgelegt. Prüfe die Sichtseite, wenn deine Texte solche Zeichen enthalten.
+**Zeichen, die die Schrift nicht hat:** Druckt die Sichtseite ein Zeichen, das in der gewählten Schrift fehlt
+(zum Beispiel ², × oder → in einer eigenen Schrift), kommt die Rechnung nach **Zu prüfen**. Geprüft wird jedes
+Zeichen, das tatsächlich gedruckt wird: Bezeichnungen, Anschriften, Texte, Fußzeile, Textfelder mit eigener Schrift.
+Ausgeblendete Felder und abgeschnittener Text zählen nicht. Der Grund nennt das Zeichen (mit Unicode-Nummer, etwa
+„²“ (U+00B2)) und die Schrift, in der es fehlt; in der englischen Oberfläche steht er auf Englisch. Ohne diese
+Prüfung hätte die App an der Stelle ein leeres Kästchen gedruckt. Die Prüfung gilt für alle Schriften, auch für die
+mitgelieferten, und es gibt keine Einstellung dafür. Abhilfe: im Layout-Editor eine Schrift wählen, die das Zeichen
+enthält, oder das Zeichen in der Quelle ersetzen (zum Beispiel „m2“ statt „m²“). Danach die Rechnung in der
+Prüfansicht erneut erstellen oder die Datei wieder in den Eingang legen. Nutzt du den Original-Druck (der
+Sichtteil wird nicht neu gesetzt), entfällt die Prüfung.
 
 Eigene Schriften liegen im Konfigurationsordner unter `schriften/` (bei der portablen App in `daten/`) und
 lassen sich unter Einstellungen → Absender → **Eigene Schriften** verwalten (benutzt von …, Entfernen nur,

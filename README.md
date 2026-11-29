@@ -89,7 +89,8 @@ Die Kernpunkte im Einzelnen:
 **Neu in 1.0.0-rc3:** Fakturafalter übernimmt Beträge und Steuer aus der Quelle und prüft exakt (keine
 Toleranz mehr). Neue Quellfelder Zahlbetrag, USt-Betrag je Zeile und Steuerblock je Steuersatz; ein Steuerbetrag
 muss in der Quelle stehen. Profil-Einstellung „Nachkommastellen bei Preisen“, Hausnummer als eigene Spalte,
-drei mitgelieferte Schriften und eigene Schriften im Layout-Editor, im PDF-Anlernen weitere Felder mit
+drei mitgelieferte Schriften und eigene Schriften im Layout-Editor (fehlt der Schrift ein Zeichen, das gedruckt
+würde, kommt die Rechnung nach „Zu prüfen“ und nennt das Zeichen), im PDF-Anlernen weitere Felder mit
 eigenen Rahmen. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc3).
 
 **Neu in 1.0 (rc1 und rc2):** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per
