@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import io
+import threading
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from importlib import resources
@@ -709,6 +710,54 @@ def unterzeilen_umbrochen(
     ]
 
 
+_ZEICHEN = threading.local()  # Sammler für Zeichen ohne Glyphe (ab 1.0.0-rc3), nur während ``fehlende_zeichen``
+
+
+class Leinwand(canvas.Canvas):
+    """Canvas, der beim Zeichnen von Text merkt, welche Zeichen die gerade gesetzte Schrift nicht hat (ReportLab
+    druckt dafür still das Platzhalterkästchen). Ohne aktiven Sammler (``fehlende_zeichen``) kostet das nichts."""
+
+    def _zeichen_notieren(self, text) -> None:
+        sammler = getattr(_ZEICHEN, "sammler", None)
+        if sammler is None or not text:
+            return
+        face = getattr(pdfmetrics.getFont(self._fontname), "face", None)
+        vorhanden = getattr(face, "charToGlyph", None)
+        if vorhanden is None:
+            return
+        for z in str(text):
+            if z.isspace() or not z.isprintable():  # Leerraum, Steuer- und Formatzeichen werden nicht gedruckt
+                continue
+            if ord(z) not in vorhanden:
+                from .schriften import anzeigename
+
+                sammler.setdefault(anzeigename(self._fontname), set()).add(z)
+
+    def drawString(self, x, y, text, *a, **k):
+        self._zeichen_notieren(text)
+        return super().drawString(x, y, text, *a, **k)
+
+    def drawRightString(self, x, y, text, *a, **k):
+        self._zeichen_notieren(text)
+        return super().drawRightString(x, y, text, *a, **k)
+
+    def drawCentredString(self, x, y, text, *a, **k):
+        self._zeichen_notieren(text)
+        return super().drawCentredString(x, y, text, *a, **k)
+
+
+def fehlende_zeichen(r: Rechnung, vorlage=None, sprache: str | None = None) -> dict[str, set[str]]:
+    """Alle Zeichen, die der Sichtteil tatsächlich druckt und die in der dafür gesetzten Schrift fehlen
+    (ab 1.0.0-rc3) -> {Schriftfamilie: {Zeichen}}. Der Sichtteil wird dafür einmal in den Speicher gezeichnet;
+    nicht Gedrucktes (ausgeblendete Felder, abgeschnittener Text) zählt nicht."""
+    _ZEICHEN.sammler = sammler = {}
+    try:
+        erzeugen(r, sprache, vorlage)
+    finally:
+        del _ZEICHEN.sammler
+    return sammler
+
+
 def erzeugen(
     r: Rechnung, sprache: str | None = None, vorlage=None, bericht: list[str] | None = None
 ) -> bytes:
@@ -732,7 +781,7 @@ def _erzeugen_standard(r: Rechnung, sprache: str | None = None) -> bytes:
     Zeilenumbruch); Einheiten als Klartext in der Sprache der Oberfläche (``sprache`` überschreibt)."""
     _schriften()
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4, invariant=1, pageCompression=1)
+    c = Leinwand(buf, pagesize=A4, invariant=1, pageCompression=1)
     c.setTitle(f"{titel(r)} {r.nummer}")
     c.setAuthor(r.verkaeufer.name)
     c.setSubject(f"{titel(r)} {r.nummer}")

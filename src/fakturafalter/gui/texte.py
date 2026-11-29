@@ -1545,10 +1545,42 @@ _NICHT_PRUEFBAR_RE = re.compile(
 )
 
 
+# ab 1.0.0-rc3: Zeichen, die gedruckt würden und in der Schrift fehlen
+EN.update(
+    {
+        "Fehlendes Zeichen: {zeichen} {ist} in der Schrift „{schrift}“ nicht enthalten. Auf der Rechnung würde "
+        "stattdessen ein leeres Platzhalterkästchen stehen. Die Rechnung wurde deshalb nicht erstellt. Was tun: im "
+        "Layout-Editor eine Schrift wählen, die das Zeichen enthält, oder das Zeichen in der Quelle ersetzen.": (
+            "Missing character: {zeichen} {ist} not in the font “{schrift}”. The invoice would show an empty "
+            "placeholder box instead. The invoice was therefore not created. What to do: choose a font that "
+            "contains the character in the layout editor, or replace the character in the source."
+        ),
+        "… (insgesamt {n})": "… ({n} in total)",
+    }
+)
+_ZEICHEN_FEHLT_RE = re.compile(
+    r"^Fehlendes Zeichen: (.+) (ist|sind) in der Schrift „(.+)“ nicht enthalten\. Auf der Rechnung würde "
+    r"stattdessen ein leeres Platzhalterkästchen stehen\. Die Rechnung wurde deshalb nicht erstellt\. Was tun: .*$",
+    re.S,
+)
+_ZEICHEN_ZUSAMMEN_RE = re.compile(r"… \(insgesamt (\d+)\)")
+
+
+def _en_anfuehrung(text: str) -> str:
+    return text.replace("“", "”").replace("„", "“") if sprache() == "en" else text
+
+
 def hinweis_text(text: str) -> str:
     """Hinweise der Pipeline übersetzen; interpolierte Texte über die Vorlage."""
     from .. import pipeline as _pl
 
+    m = _ZEICHEN_FEHLT_RE.match(text)
+    if m:
+        zeichen = _ZEICHEN_ZUSAMMEN_RE.sub(lambda x: _("… (insgesamt {n})").format(n=x.group(1)), m.group(1))
+        ist = ("is" if m.group(2) == "ist" else "are") if sprache() == "en" else m.group(2)
+        return _(_pl.ZEICHEN_FEHLEN_TEXT).format(
+            zeichen=_en_anfuehrung(zeichen), ist=ist, schrift=_en_anfuehrung(m.group(3))
+        )
     m = _NICHT_PRUEFBAR_RE.match(text)
     if m:
         return _(_pl.NICHT_PRUEFBAR_TEXT).format(grund=m.group(1))

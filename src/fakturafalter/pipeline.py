@@ -585,10 +585,12 @@ def layout_vorpruefen(r: Rechnung, k: Konfig) -> None:
         return
     roh = layout.roh_fuer(k.roh, r.verkaeufer.name)
     if not roh:
+        _zeichen_pruefen(r, None)  # festes Standardlayout (Liberation Sans)
         return
     try:
         v = layout.laden(roh, k.basis, r.verkaeufer, r.zahlung)
         _schrift_warnen(r, v)
+        _zeichen_pruefen(r, v)
         return
     except layout.LayoutAlt as e:
         text = (
@@ -614,6 +616,46 @@ def _schrift_warnen(r: Rechnung, v) -> None:
         if not any(h.text == text for h in r.hinweise):
             log.warning("%s: %s", r.nummer, text)
             r.hinweis("warnung", text)
+
+
+ZEICHEN_FEHLEN_TEXT = (
+    "Fehlendes Zeichen: {zeichen} {ist} in der Schrift „{schrift}“ nicht enthalten. Auf der Rechnung würde "
+    "stattdessen ein leeres Platzhalterkästchen stehen. Die Rechnung wurde deshalb nicht erstellt. Was tun: im "
+    "Layout-Editor eine Schrift wählen, die das Zeichen enthält, oder das Zeichen in der Quelle ersetzen."
+)
+ZEICHEN_FEHLEN_MAX = 12  # so viele fehlende Zeichen nennt der Grund einzeln
+
+
+def zeichen_fehlen_text(fehlt: dict[str, set[str]]) -> str:
+    """Prüfgrund für Zeichen, die gedruckt würden, in der Schrift aber fehlen (ab 1.0.0-rc3)."""
+    zeichen = sorted({z for zs in fehlt.values() for z in zs})
+    teile = [f"„{z}“ (U+{ord(z):04X})" for z in zeichen[:ZEICHEN_FEHLEN_MAX]]
+    if len(zeichen) > ZEICHEN_FEHLEN_MAX:
+        teile.append(f"… (insgesamt {len(zeichen)})")
+    return ZEICHEN_FEHLEN_TEXT.format(
+        zeichen=", ".join(teile),
+        ist="ist" if len(zeichen) == 1 else "sind",
+        schrift="“, „".join(sorted(fehlt)),
+    )
+
+
+def _zeichen_pruefen(r: Rechnung, v) -> None:
+    """Ab rc3: Jedes Zeichen, das der neu erzeugte Sichtteil tatsächlich druckt und das in der dafür gesetzten
+    Schrift fehlt (ReportLab druckte bisher still ein Kästchen), schickt die Rechnung nach „Zu prüfen“ – mit dem
+    Zeichen und der Schrift im Grund. Keine Option. Scheitert das Zeichnen selbst, meldet das später das Erzeugen."""
+    from . import sicht
+
+    try:
+        fehlt = sicht.fehlende_zeichen(r, vorlage=v)
+    except Exception:  # noqa: BLE001 – das Erzeugen selbst meldet den eigentlichen Fehler
+        log.debug("%s: Zeichenprüfung nicht möglich", r.nummer, exc_info=True)
+        return
+    if not fehlt:
+        return
+    text = zeichen_fehlen_text(fehlt)
+    if not any(h.text == text for h in r.hinweise):
+        log.warning("%s: %s", r.nummer, text, extra=NUR_DATEI)
+        r.hinweis("pruefen", text)
 
 
 def _sichtteil_neu(r: Rechnung, k: Konfig, xml: bytes, titel: str, beschr: str) -> bytes:

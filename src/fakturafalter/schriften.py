@@ -56,6 +56,17 @@ _registriert: dict[str, str] = {}  # SHA-256 der Datei -> ReportLab-Name
 
 
 _sha_cache: dict[tuple, str] = {}
+_ANZEIGE: dict[str, str] = {"ER-Sans": STANDARD, "ER-Sans-Bold": STANDARD}  # ReportLab-Name -> Familienname (für den Prüfgrund bei fehlenden Zeichen)
+
+
+def anzeigename(rl_name: str) -> str:
+    """Familienname zu einem ReportLab-Schriftnamen (für Meldungen); unbekannt: der Name selbst."""
+    return _ANZEIGE.get(rl_name) or rl_name
+
+
+def _satz(familie: str, normal: str, fett: str) -> Satz:
+    _ANZEIGE[normal] = _ANZEIGE[fett] = familie
+    return Satz(familie, normal, fett)
 
 
 def sha256_datei(pfad: Path) -> str:
@@ -90,9 +101,9 @@ def mitgeliefert_satz(familie: str) -> Satz:
         from .sicht import _schriften
 
         _schriften()
-        return Satz(STANDARD, "ER-Sans", "ER-Sans-Bold")
+        return _satz(STANDARD, "ER-Sans", "ER-Sans-Bold")
     n, f = mitgeliefert_pfade(familie)
-    return Satz(familie, registrieren(n), registrieren(f))
+    return _satz(familie, registrieren(n), registrieren(f))
 
 
 def _eigene_datei(eintrag: dict, teil: str, basis: Path | None) -> tuple[Path | None, str]:
@@ -138,7 +149,7 @@ def satz_fuer(familie: str, eigene: dict | None, basis: Path | None) -> Satz:
         std = standard_satz()
         return Satz(std.familie, std.normal, std.fett, ERSATZ_TEXT.format(familie=familie, datei="keine Datei"))
     # ohne Fett-Datei: Fett = Normal (keine künstlich verdickte Schrift)
-    return Satz(familie, namen["normal"], namen.get("fett", namen["normal"]))
+    return _satz(familie, namen["normal"], namen.get("fett", namen["normal"]))
 
 
 # ---------------------------------------------------------------- Eigene Schrift hinzufügen (S4.3)

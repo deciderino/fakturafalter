@@ -22,7 +22,6 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfgen import canvas
 
 from . import layout as lay
 from . import platzhalter, schriften, zahlungsziel
@@ -31,6 +30,7 @@ from .sicht import (
     GESAMT_RECHTS,
     GRAU,
     UNTERZEILE_PT,
+    Leinwand,
     _schriften,
     betrag,
     datum,
@@ -700,7 +700,7 @@ def erzeugen(
 
 def _erzeugen(r: Rechnung, v: lay.Vorlage, sprache, bericht) -> bytes:
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4, invariant=1, pageCompression=1)
+    c = Leinwand(buf, pagesize=A4, invariant=1, pageCompression=1)
     c.setTitle(f"{titel(r)} {r.nummer}")
     c.setAuthor(r.verkaeufer.name)
     c.setSubject(f"{titel(r)} {r.nummer}")
