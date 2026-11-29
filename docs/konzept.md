@@ -124,6 +124,7 @@ Begründung:
 Das docx/txt ist **nur Sichtkomponente**. Alle steuerlich relevanten Angaben kommen aus **CSV/JSON + Absender-Stammdaten** (BMF 2025 Rn. 35). Summen und USt-Aufschlüsselung **berechnet das Tool** selbst; mitgelieferte Summen werden nur gegengeprüft (Abweichung > 0,01 € = Fehler). Warnung in der UI: Inhalt von docx und Daten wird nicht automatisch verglichen → Option „Sichtteil aus Daten erzeugen“.
 
 *Stand ab 1.0.0-rc4 (Summenregel):* Werte aus der Quelle (Netto, USt, Brutto, Anzahlung, Rundungsbetrag, Zahlbetrag) haben Vorrang und werden nie ersetzt; die App rechnet nur, was fehlt, kennzeichnet es und prüft alles exakt, ohne Toleranz (seit 1.0.0-rc3). Fehlt in einer vollständig gelesenen CSV/Excel-Datei die Umsatzsteuer, berechnet die App sie je Steuersatz nach EN 16931 (Warnung im Protokoll); bei Nur-PDF und XML bleibt es bei „Zu prüfen“. Zahlbetrag = Brutto − Anzahlung + Rundungsbetrag.
+*Ab 1.0.0-rc5:* Im Nur-PDF können USt-Zeilen je Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung aus dem Summenblock gelesen werden (freiwillig, exakt geprüft, nie anteilig verteilt; siehe 3b.3).
 
 ### 3.2 Herkunft der Felder
 - **Stammdaten (Einstellungen, einmalig):** Verkäufer BG-4/BG-5/BG-6, Steuer-IDs, Bank, Standard-Zahlungsziel, elektronische Adresse.
@@ -272,7 +273,8 @@ Validierung des Eingangs per JSON-Schema (mitgeliefert) → verständliche deuts
 6. **Mehrseitig:** Tabelle über Seiten fortsetzen; BT-1 muss auf allen Seiten gleich sein; „Seite n von m“ lückenlos.
 7. **Mehrere Rechnungen in einem Auftrag trennen:** neue Rechnung, wenn BT-1 wechselt **oder** „Seite 1 von …“ erscheint; Plausibilität: Summenblock nur auf letzter Seite.
 8. **Text-Druck** (Generic/Text Only): gleiche Logik auf Zeichenraster (Zeile/Spalte statt pt), Seiten über Formfeed `\f`; Kodierung erkennen (UTF-8 → CP1252 → CP850).
-9. **Kein OCR im Start.** Bild-PDFs (keine Textebene) → Prüfansicht „Keine Textebene – Druckertreiber prüfen“. OCR (Tesseract, Apache-2.0) später.
+9. **Kein OCR.** Bild-PDFs (keine Textebene) → Prüfansicht „Keine Textebene – Druckertreiber prüfen“. *Stand 1.0:* OCR ist *nicht unterstützt* (früher als „später“ mit Tesseract notiert).
+10. *Ab 1.0.0-rc5:* **Summenblock.** Freiwillig über einen Rahmen angelernt: USt-Zeilen je Steuersatz (BG-23, werden zum Steuerblock der Quelle und je Satz exakt geprüft) sowie Abzug und Zuschlag auf die ganze Rechnung (BG-20/BG-21, `AllowanceCharge` mit Grund, Betrag und Satz). Bei mehreren Steuersätzen wird nie anteilig verteilt; der Satz muss eindeutig sein (einziger Satz, in der Zeile genannt oder über das Netto je Satz aufgelöst), sonst „Zu prüfen“. Am besten liest die Erkennung Drucke mit klaren Spalten, einer Zeile je Position, gleichmäßigen Zeilen und einem Summenblock mit erkennbaren Zeilen.
 
 ### 3b.4 CSV-Zuordnungsprofil (Kurzfassung, Details in `beispiele/profil-*.yaml|json`)
 
