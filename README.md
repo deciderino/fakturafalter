@@ -145,7 +145,7 @@ Lesen, Erkennen, XML, PDF/A, Prüfen und Ablegen.
 
 </details>
 
-Dasselbe Hauptfenster im dunklen Theme (Einstellungen → Allgemein → Farbschema → Dunkel), so wie unter Bazzite:
+Dasselbe Hauptfenster im dunklen Theme (Einstellungen → Allgemein → Farbschema → Dunkel), so wie unter Linux:
 
 ![Hauptfenster im dunklen Theme, Überwachung aktiv](docs/bilder/hauptfenster-dunkel.png)
 
