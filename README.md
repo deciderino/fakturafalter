@@ -18,6 +18,41 @@ XML nach EN 16931. Du kannst einen Eingangsordner überwachen oder Dateien und O
 umwandeln – auch per Ziehen ins Fenster. Jede Rechnung wird lokal geprüft und im Ausgang
 abgelegt. Von dort übernimmt sie dein Archiv- oder DMS-Programm oder du selbst.
 
+Fakturafalter schließt eine Lücke im bestehenden Ablauf: Die Warenwirtschaft und das Archiv bleiben,
+Fakturafalter ergänzt nur die E-Rechnung.
+
+## Kernpunkte
+
+- 📥 **Eingänge:** CSV, Excel oder LibreOffice Calc (`.xlsx`, `.ods`), ZUGFeRD- und XRechnung-XML oder der
+  fertige Rechnungsdruck als PDF.
+- 📂 **Hotfolder oder von Hand:** einen Eingangsordner überwachen oder Dateien über **Umwandeln …** wählen
+  bzw. ins Fenster ziehen.
+- 🔒 **Offline und lokal geprüft:** Die Rechnungsdaten bleiben auf dem Rechner. Mustang (mit veraPDF) und der
+  KoSIT-Validator prüfen jede Rechnung lokal.
+- 🖥️ **Mit Oberfläche oder headless, portabel:** Einrichtung am Bildschirm, Betrieb auch ohne Oberfläche
+  (`--headless`). Windows-ZIP und Linux-AppImage bringen Java-Laufzeit und Prüfwerkzeuge mit.
+- ⚖️ **Nur umwandeln, exakt gegenprüfen:** Beträge und Steuer kommen aus der Quelle. Fakturafalter rechnet nur
+  gegen, auf den Cent genau, und ergänzt weder Summen noch Steuer.
+- 🔍 **Ordner „Zu prüfen“:** Stimmt etwas nicht exakt oder fehlt eine Pflichtangabe, landet die Rechnung dort,
+  mit Grund. Nichts geht still raus.
+- 🎨 **Eigenes Rechnungsbild und Profile:** Layout-Editor mit Briefpapier, Logo und Schriften (auch eigenen);
+  für jeden Export ein eigenes Profil.
+- ✅ **ZUGFeRD EN 16931 mit PDF/A-3** (in Frankreich Factur-X). Passt in den bestehenden Ablauf: Die
+  Warenwirtschaft und das Archiv bleiben.
+
+## Was die App macht und was nicht
+
+- **Macht:** Sie liest die Rechnungsdaten aus deiner Quelle, baut daraus die ZUGFeRD-Rechnung, prüft sie
+  lokal und legt sie im Ausgang ab.
+- **Rechnet nur gegen:** Positionen, Netto, Umsatzsteuer, Brutto und Zahlbetrag kommen aus der Quelle.
+  Fakturafalter vergleicht sie auf den Cent genau mit dem, was sich daraus ergibt. Es gibt keine Toleranz.
+- **Ergänzt weder Summen noch Steuer:** Fehlt der Steuerbetrag oder geht die Gegenprüfung nicht exakt auf,
+  kommt die Rechnung nach „Zu prüfen“. Korrigiere die Quelle, dann geht die Rechnung beim nächsten Lauf durch.
+  Nur ein fehlender Zeilenbetrag entsteht aus Menge × Preis. Preise werden nur gerundet, wenn du im Profil
+  feste „Nachkommastellen bei Preisen“ wählst.
+- **Macht nicht:** Rechnungen schreiben, Rechnungsnummern vergeben, Kunden oder Artikel verwalten, Rechnungen
+  versenden oder archivieren. Das bleibt bei der Warenwirtschaft und deinem Archiv.
+
 ## Für wen ist Fakturafalter?
 
 Fakturafalter ist für den regelmäßigen Einsatz gedacht: wenn du laufend Rechnungen erzeugst und eine einfache
@@ -28,10 +63,7 @@ die bessere Wahl.
 
 ## Warum Fakturafalter?
 
-Fakturafalter ist entstanden, weil es keine passende Alternative gab: eine Anwendung mit grafischer Oberfläche,
-die einen Eingangsordner überwachen *oder* Dateien von Hand umwandeln kann, verschiedene Eingaben verarbeitet
-(CSV, Excel, XML und PDF), die erzeugte E-Rechnung selbst prüft – und bei der die Rechnungsdaten nicht manuell
-in die App eingegeben, sondern automatisch verarbeitet werden.
+Die Kernpunkte im Einzelnen:
 
 - **Grafische Oberfläche.** Einrichtung, Profile und Prüffälle am Bildschirm. Ohne Oberfläche läuft
   Fakturafalter trotzdem (`--headless`), z. B. auf einer VM.
@@ -53,6 +85,12 @@ in die App eingegeben, sondern automatisch verarbeitet werden.
   passen Fakturafalter an deinen Export und deine Sichtseite an. Optional: Prüfmuster für die Rechnungsnummer
   und eigene Dateinamen.
 
+
+**Neu in 1.0.0-rc3:** Fakturafalter übernimmt Beträge und Steuer aus der Quelle und prüft exakt (keine
+Toleranz mehr). Neue Quellfelder Zahlbetrag, USt-Betrag je Zeile und Steuerblock je Steuersatz; ein Steuerbetrag
+muss in der Quelle stehen. Profil-Einstellung „Nachkommastellen bei Preisen“, Hausnummer als eigene Spalte,
+drei mitgelieferte Schriften und eigene Schriften im Layout-Editor, im PDF-Anlernen weitere Felder mit
+eigenen Rahmen. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc3).
 
 **Neu in 1.0 (rc1 und rc2):** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per
 Ziehen ins Fenster, BT-Nummern als Spaltennamen und im Assistenten (verständlicher Name, graue BT-Nummer,
@@ -124,7 +162,8 @@ und ordnest sie den Blockarten zu: Kopf, Positionen, Summen.
 ### PDF-Anlernen
 
 Aus einem fertigen Rechnungsdruck eine Vorlage anlernen: Bereiche festlegen, Werte in der PDF anklicken,
-Pflichtangaben ergänzen, speichern. Danach derselbe Ablauf wie bei CSV und XML.
+Pflichtangaben ergänzen, speichern. Weitere Felder (z. B. Bemerkung, Auftragsnummer, Zahlbetrag) legst du mit
+einem eigenen Rahmen fest. Danach derselbe Ablauf wie bei CSV und XML.
 
 ![Anlern-Assistent: Pflichtangaben an einer fiktiven Rechnung markieren](docs/bilder/assistent-pdf.gif)
 
@@ -197,10 +236,15 @@ Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. De
 
 ## Geplante Funktionen
 
-- *geplant:* Anlagen aus der CSV (eingebettete Dateien), Abschlags-, Teil- und Schlussrechnungen.
+- *geplant:* Anlagen aus der CSV (eingebettete Dateien), Abschlags-, Teil- und Schlussrechnungen,
+  Steuerzeilen je Steuersatz aus dem PDF lesen (heute liest das PDF-Anlernen nur die Summen).
 - *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, Textdokumente
   (`.docx`, `.doc`, `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und
   unter „Nur PDF“ anlernen, oder aus der Warenwirtschaft als CSV exportieren.
+- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen (auch nicht geplant), Breitformat (alle Positionen
+  nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle
+  (z. B. „10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, weitere
+  XML-Formate über ZUGFeRD und XRechnung hinaus.
 
 ## Datenschutz und Netz
 
@@ -218,7 +262,16 @@ Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. De
 Freie Open-Source-Software unter [Apache-2.0](LICENSE), Drittkomponenten in [NOTICE](NOTICE). Ohne Gewährleistung
 und ohne Support. Die eingebaute Prüfung ersetzt nicht deine eigene Kontrolle der Rechnungen vor dem Versand.
 
-## Entstehung
+## Wie die App entstanden ist
+
+Es gab kein Werkzeug mit diesem Umfang: grafische Oberfläche, Hotfolder oder Umwandeln von Hand, mehrere
+Eingänge (CSV, Excel, XML und PDF), lokale Prüfung der fertigen E-Rechnung und keine Rechnungsdaten, die man in
+die App abtippen muss.
+
+Der reine PDF-Eingang war zuerst nur ein Rückfall für den Autor deciderino. Er wurde ausgebaut, weil oft zu hören
+war, aus einem PDF lasse sich ZUGFeRD nicht zuverlässig erzeugen. Mit einem angelernten Layout und der exakten
+Gegenprüfung klappt es: Was nicht auf den Cent stimmt, kommt nach „Zu prüfen“. Ein CSV- oder XML-Export bleibt
+trotzdem der bessere Weg.
 
 Konzept und Idee: deciderino. Code: geschrieben von der KI Grok Bot.
 
@@ -229,6 +282,12 @@ Konzept und Idee: deciderino. Code: geschrieben von der KI Grok Bot.
   Ordner und Protokoll, PDF-Erkennung
 - [docs/csv-format.md](docs/csv-format.md) – CSV-Spalten und Profile
 - [docs/csv-standard.md](docs/csv-standard.md) – CSV-Exportspezifikation für die Warenwirtschaft (Standardformat ab 0.9.9)
+
+## Mitmachen
+
+Feedback, Fehlermeldungen und Beiträge sind willkommen:
+[github.com/deciderino/fakturafalter/issues](https://github.com/deciderino/fakturafalter/issues).
+Bitte nur erfundene Beispieldaten anhängen, keine echten Rechnungen.
 
 ### Entwickeln
 
