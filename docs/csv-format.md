@@ -66,7 +66,7 @@ nennt den amtlichen Namen („Im Standard: BT-13 Bestellreferenz (Purchase order
 
 | Einstellung | Möglich |
 |---|---|
-| Kodierung | `auto`, `utf-8`, `utf-8-sig` (mit BOM), `cp1252`, `cp850`, `iso-8859-15`, `utf-16`. `auto` (ab 1.0.0-rc3): ein Byte-Order-Mark wird immer abgeschnitten; erkannt werden UTF-8, UTF-16 (mit und ohne BOM), DOS (`cp850`) und sonst Windows-1252. Im Assistenten wählbar sind auch UTF-16 und DOS (cp850). |
+| Kodierung | `auto`, `utf-8`, `utf-8-sig` (mit BOM), `cp1252`, `cp850`, `iso-8859-15`, `utf-16`. `auto` (ab 1.0.0-rc3): ein Byte-Order-Mark wird immer abgeschnitten; erkannt werden UTF-8, UTF-16 (mit und ohne BOM), DOS (`cp850`) und sonst Windows-1252. Ab 1.0.0-rc4 gilt DOS nur bei klarem Beleg (z. B. „ß“ nach einem Vokal wie in „Straße“); ein einzelnes „á“ wie in „Novák“ reicht nicht mehr. War die Erkennung unsicher, sagt es der Assistent. Im Assistenten wählbar sind auch UTF-16 und DOS (cp850). |
 | Zeilenende | `LF`, `CRLF` und alte Mac-Zeilenenden (nur `CR`, ab 1.0.0-rc3) |
 | Trennzeichen | `;` `,` Tabulator `\|` oder `auto`. `auto` (ab 1.0.0-rc3): gewählt wird das Zeichen, das in den ersten 20 Zeilen am häufigsten und mit gleicher Spaltenzahl vorkommt; nur bei Gleichstand entscheidet die Python-Erkennung (`csv.Sniffer`). Eine erste Zeile `sep=;` legt das Trennzeichen fest. |
 | Kopfzeile / Zeilen überspringen | ja/nein, Anzahl. „Kopfzeile steht in Zeile“ gilt ab 1.0.0-rc3 auch für CSV (Titelzeilen darüber werden übersprungen). `kopfzeile: false` wirkt nur im Blockaufbau. |
@@ -75,10 +75,10 @@ nennt den amtlichen Namen („Im Standard: BT-13 Bestellreferenz (Purchase order
 | Beträge | ab 1.0.0-rc3 auch mit `€`, `EUR`, `$`, `CHF`, `£`, in Klammern `(1,50)` (negativ) oder mit „−“. Eine andere Währung am Betrag als in der Rechnung führt nach „Zu prüfen“. Beträge mit mehr als zwei Nachkommastellen ebenfalls. |
 | Aufbau | `zeile_je_position` (Standard, mehrere Rechnungen je Datei), `bloecke` (ab 0.9.8, eine Datei = eine Rechnung; ab 0.9.9: Marker und freie Felder; ab 0.9.10: Satzart als Anfangsregel, Spalten je Block), `satzart` (Kopf- und Positionszeilen, z. B. K/P), `feste_breite` (nur mit einem von Hand geschriebenen Profil, nicht im Assistenten) |
 | Kopfwerte nur in der ersten Zeile | ab 1.0.0-rc3: `aufbau.auffuellen: true` übernimmt leere Kopfwerte (Rechnungsnummer, Kunde, Datum …) aus der Zeile darüber; Beträge nie. Bei Satzart ohne Nummer in den Positionszeilen: `aufbau.rechnung_schluessel: fortlaufend`. |
-| Fuß- und Summenzeilen | ab 1.0.0-rc3: reine Summen- und Seitenzeilen werden übersprungen. Textzeilen nach der letzten Rechnungszeile: `aufbau.fusszeilen: pruefen` (Standard, nach „Zu prüfen“), `vorzeile` (als Text an die Position darüber) oder `ignorieren`. Nur in der YAML-Datei. |
+| Fuß- und Summenzeilen | ab 1.0.0-rc3: reine Summen- und Seitenzeilen werden übersprungen. Ab 1.0.0-rc4 bleibt eine Zeile mit Menge und Einzelpreis eine Position, auch wenn darin „Summe“, „Gesamt“ oder „Übertrag“ steht; wird eine Zeile mit Zahlen übersprungen, kommt die Rechnung nach „Zu prüfen“. Textzeilen nach der letzten Rechnungszeile: `aufbau.fusszeilen: pruefen` (Standard, nach „Zu prüfen“), `vorzeile` (als Text an die Position darüber) oder `ignorieren`. Nur in der YAML-Datei. |
 | Nachkommastellen bei Preisen | ab 1.0.0-rc3: `zahlen.preis_stellen`: `quelle` (Standard), `2`, `3` oder `4` (kaufmännisch gerundet, nur Einzelpreise) |
 | Spaltennamen | frei; das Profil ordnet jede Spalte einem Feld zu. Groß- und Kleinschreibung zählt nicht (ab 1.0.0-rc3). Doppelte Namen werden eindeutig: „Preis“, „Preis (2)“. Heißt die Preisspalte „brutto“ oder „inkl.“, warnt der Assistent (Fakturafalter erwartet Nettopreise). Unsichere Vorschläge sind gelb markiert. |
-| Kopfwerte | ab 1.0.0-rc3 müssen wiederholte Kopfwerte (auch die Währung) innerhalb einer Rechnung gleich sein, sonst „Zu prüfen“. Ein Leistungsdatum je Position wird als Positionsdatum (BT-134) gelesen. |
+| Kopfwerte | ab 1.0.0-rc3 müssen wiederholte Kopfwerte (auch die Währung) innerhalb einer Rechnung gleich sein, sonst „Zu prüfen“. Ab 1.0.0-rc4 zählt bei Beträgen wie Anzahlung oder Summen der erste belegte Wert, auch wenn er nicht in der ersten Zeile steht (Info „aus Zeile n“). Ein Leistungsdatum je Position wird als Positionsdatum (BT-134) gelesen. |
 | PLZ | eine vierstellige Zahl aus Excel mit Land DE bekommt die führende Null zurück, mit Hinweis (ab 1.0.0-rc3) |
 | Einheiten, Steuer | Hausbezeichnungen (`Stk`, `Std`, Steuerschlüssel `1`/`2` …) werden im Profil übersetzt |
 
@@ -87,12 +87,13 @@ nennt den amtlichen Namen („Im Standard: BT-13 Bestellreferenz (Purchase order
 Pflichtangaben nach § 14 Abs. 4 UStG bzw. EN 16931, soweit sie **nicht fest im Profil** stehen.
 Fest im Profil stehen: Verkäufer (Name, Anschrift, USt-IdNr. oder Steuernummer), IBAN,
 Währung (EUR), Rechnungsart (380), Land des Käufers (DE), Einheiten- und Steuerübersetzung.
-Ab 1.0.0-rc3 kommen die Beträge aus der Quelle; Fakturafalter rechnet nur gegen, auf den Cent genau, und
-ergänzt weder Summen noch Steuer. Fehlt der Positionsbetrag, entsteht er aus Menge × Einzelpreis ÷ Preiseinheit.
-Zusätzlich zu den Spalten unten braucht jede Rechnung einen **Steuerbetrag** aus der Quelle (Summe USt,
-USt-Betrag je Zeile, Steuerblock je Steuersatz oder Brutto bzw. Zahlbetrag); sonst kommt sie nach „Zu prüfen“.
-Ausnahmen: Kleinunternehmer und Rechnungen nur mit 0 %. Details:
-[Handbuch, Neu in 1.0.0-rc3](handbuch.md#neu-in-100-rc3).
+Ab 1.0.0-rc4 gilt die Summenregel: Beträge aus der Quelle haben Vorrang und werden auf den Cent genau
+geprüft; Fakturafalter rechnet nur, was fehlt, und kennzeichnet es. Fehlt der Positionsbetrag, entsteht er aus
+Menge × Einzelpreis ÷ Preiseinheit. Liefert die Datei keinen **Steuerbetrag** (Summe USt, USt-Betrag je Zeile,
+Steuerblock je Steuersatz oder Brutto bzw. Zahlbetrag), berechnet Fakturafalter die Umsatzsteuer je Steuersatz
+und vermerkt das als Warnung, aber nur, wenn die Datei vollständig gelesen wurde; sonst kommt sie nach
+„Zu prüfen“ (in rc3 immer). Details:
+[Handbuch, Summenregel](handbuch.md#summenregel-quelle-hat-vorrang).
 
 | Spalte (Beispielname) | Bedeutung | BT | Beispiel |
 |---|---|---|---|
@@ -122,8 +123,16 @@ Kundenstamm mehr. Straße, PLZ und Ort bleiben empfohlene Angaben in der Quelle.
 - **Adresszusatz** des Käufers (BT-51, Adresszeile 2, z. B. Abteilung oder Gebäude; im XML `ram:LineTwo`).
   Im Profil: `BT-51: {spalte: Adresszusatz}`
 - Netto-, USt- und Bruttosumme laut Warenwirtschaft (BT-109/BT-110/BT-112). Ab 1.0.0-rc3 werden sie
-  übernommen und exakt gegengeprüft; mindestens ein Steuerbetrag ist Pflicht (siehe oben).
-- **Zahlbetrag** (BT-115, ab 1.0.0-rc3): Betrag nach Abzug von Anzahlungen, nur zum Abgleich.
+  übernommen und exakt gegengeprüft; ab 1.0.0-rc4 ist kein Steuerbetrag mehr Pflicht (siehe oben).
+- **Zahlbetrag** (BT-115, ab 1.0.0-rc3): exakt geprüft gegen Brutto − Anzahlung (BT-113) + Rundungsbetrag
+  (BT-114, ab 1.0.0-rc4). Anzahlung und Rundungsbetrag kommen nur aus der Quelle; eine negative Anzahlung kommt
+  ab 1.0.0-rc4 nach „Zu prüfen“ (rc3 drehte das Vorzeichen still um).
+- **Weitere Felder** (ab 1.0.0-rc4): 28 weitere Felder der EN 16931 in der eingeklappten Gruppe „Weitere
+  Felder“ des Assistenten, z. B. Fälligkeitsdatum (BT-9, hat Vorrang vor dem Zahlungsziel in Tagen),
+  Rundungsbetrag (BT-114), Handelsname, Telefon und Ansprechpartner des Käufers. Die Liste steht in
+  [csv-standard.md § 4.9](csv-standard.md#49-weitere-felder-ab-100-rc4). Spaltennamen wie `BT-9` oder `BT-49-1`
+  ordnet der Assistent direkt zu. Klingt eine Spalte nach einem Feld, ist aber keinem zugeordnet, nennt der
+  Assistent sie.
 - **USt-Betrag** je Zeile (ab 1.0.0-rc3): Umsatzsteuer dieser Zeile in Euro; je Steuersatz addiert und je
   Zeile auf den Cent genau geprüft.
 - **Positionsbetrag** (BT-131): wird ab 1.0.0-rc3 übernommen und nachgerechnet.
@@ -360,6 +369,9 @@ Alles freiwillig; ohne diese Spalten bleibt es bei Regelbesteuerung in EUR.
 - Kleinunternehmer stellst du am **Absender** ein (Einstellungen → Absender), nicht in der CSV. Die Steuerspalte
   darf dann fehlen oder `0` enthalten; ein Satz über 0 % hält die Rechnung an.
 - Der CSV-Assistent erkennt Kennzeichen wie `RC`, `13b`, `igL`, `EX`, `§19` und schlägt den Fall vor.
+- Ab 1.0.0-rc4: Steht in der Steuerspalte nur `0` bzw. `0 %` und der Grund in einer Spalte `Steuerhinweis`,
+  wählst du für 0 % den Eintrag „0 % – laut Steuerhinweis der Rechnung“ (im Profil `{fall: hinweis}`). Je
+  Rechnung entscheidet dann der Text (z. B. Reverse Charge oder innergemeinschaftliche Lieferung).
 
 Beispiele: `beispiele/variante-s_steuerfaelle.csv` mit `beispiele/profil-variante-s.yaml` (Reverse Charge, igL nach
 Österreich, Ausfuhr in die Schweiz, nicht steuerbar in USD, 19 % in USD mit Kurs, gemischt) und
@@ -404,7 +416,9 @@ Beispiel: `beispiele/industrie/absender-normteile.csv` (erfunden).
 ## Status
 
 - *unterstützt:* eine Zeile je Position, Blöcke mit eigener Kopfzeile, Satzart-Spalte, Festbreite, Skonto in zwei Stufen (maschinenlesbar in BT-20), Excel `.xlsx` und LibreOffice `.ods` (ab 1.0.0-rc2), BT-Nummern als Spaltennamen (ab 1.0.0-rc2).
-- *geplant:* Anlagen aus der CSV, Abschlags-, Teil- und Schlussrechnungen.
+- *ab 1.0.0-rc4:* Belegarten 389 (Gutschriftverfahren), 875, 876 und 877 in der Spalte „Belegart“; weitere Felder (Gruppe „Weitere Felder“).
+- *geplant, nach 1.0:* ein Muster für Schlussrechnungen mit Bezug auf Anzahlungen.
+- *nicht unterstützt:* eingebettete Anlagen aus der CSV (der Link auf eine Unterlage, BT-124, geht), Zahlungskarte (BG-18).
 - *nicht unterstützt:* Bruttopreise umrechnen (auch nicht geplant), Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, weitere XML-Formate.
 - *nicht unterstützt:* OCR, Layout-Erkennung ohne Vorlage, Textdokumente (`.docx`, `.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).
 
