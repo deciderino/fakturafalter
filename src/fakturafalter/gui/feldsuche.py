@@ -85,7 +85,7 @@ class BtDelegate(QStyledItemDelegate):
 def feld_tooltip(fid: str) -> str:
     """Tooltip im Assistenten: Erklärung (übersetzt) plus „Im Standard: …“ (rc2)."""
     tip = ce.FELD_TOOLTIP.get(fid)
-    return ce.tooltip(fid, texte.sprache(), _(tip) if tip else (ce.FELD[fid][1] if fid in ce.FELD else ""))
+    return ce.tooltip(fid, texte.sprache(), _(tip) if tip else (_(ce.FELD[fid][1]) if fid in ce.FELD else ""))
 
 
 class _SuchZeile(QLineEdit):

@@ -2115,3 +2115,325 @@ _RC5_SUMMENBLOCK = {
 }
 EN.update(_RC5_SUMMENBLOCK)
 DYNAMISCH += tuple(_RC5_SUMMENBLOCK)
+
+
+# ab 1.0.0-rc5: alle Feld-Tooltips (Datenassistent, Feldsuche, Weitere Felder) auf Englisch
+_RC5_TOOLTIPS = {
+    'Eindeutige Nummer des Belegs. In manchen Exporten „Belegname“, „Belegnummer“ oder „Belegnr“.': (
+        'Unique number of the document. In some exports “Belegname”, “Belegnummer” or “Belegnr”.'
+    ),
+    'Ausstellungsdatum der Rechnung. In Exporten oft „Belegdatum“.': (
+        'Issue date of the invoice. In exports often “Belegdatum”.'
+    ),
+    'Tag der Leistung oder Lieferung. Alternative: Leistungszeitraum von/bis. Nicht das Rechnungsdatum.': (
+        'Day of the service or delivery. Alternative: service period from/to. Not the invoice date.'
+    ),
+    'Nummer des Kunden in der Warenwirtschaft (Käuferkennung, BT-46). Optional.': (
+        'Number of the customer in the ERP (buyer identifier, BT-46). Optional.'
+    ),
+    'Name oder Firma in der Anschrift, erste Zeile. In Exporten oft Kunde1 oder Kundenbezeichnung 1.': (
+        'Name or company in the address, first line. In exports often Kunde1 or Kundenbezeichnung 1.'
+    ),
+    'Weitere Namenszeile, z. B. Abteilung oder z. Hd. Nicht die Straße.': (
+        'Further name line, e.g. department or attention line. Not the street.'
+    ),
+    'Dritte Namenszeile. Nicht die Straße.': (
+        'Third name line. Not the street.'
+    ),
+    'Straße und Hausnummer des Kunden. Beispiel: Musterweg 1.': (
+        'Street and house number of the customer. Example: Musterweg 1.'
+    ),
+    'Nur wenn die Hausnummer eine eigene Spalte hat. Wird an die Straße gehängt.': (
+        'Only if the house number has its own column. It is appended to the street.'
+    ),
+    'Zweite Adresszeile, z. B. Hinterhaus oder Postfach. Nicht der Name.': (
+        'Second address line, e.g. rear building or PO box. Not the name.'
+    ),
+    'Postleitzahl des Kunden. Beispiel: 12345.': (
+        'Post code of the customer. Example: 12345.'
+    ),
+    'Ort des Kunden. Beispiel: Musterstadt.': (
+        'City of the customer. Example: Musterstadt.'
+    ),
+    'Land des Kunden als Code oder Name, z. B. DE oder Deutschland.': (
+        'Country of the customer as a code or name, e.g. DE or Deutschland.'
+    ),
+    'Umsatzsteuer-Identifikationsnummer des Kunden. Beispiel: DE123456789.': (
+        'VAT identification number of the customer. Example: DE123456789.'
+    ),
+    'Elektronische Adresse für den Rechnungseingang, oft eine E-Mail, aber nicht automatisch jede Kontakt-Mail.': (
+        'Electronic address for receiving invoices, often an e-mail address, but not automatically every contact e-mail.'
+    ),
+    'Leitweg-ID oder Referenz des Kunden, bei Behörden Pflicht für die XRechnung. Beispiel: 991-12345-67.': (
+        'Leitweg-ID or reference of the customer, required by public authorities for XRechnung. Example: 991-12345-67.'
+    ),
+    'Bestellnummer des Kunden. Beispiel: B-2026-0815.': (
+        'Purchase order number of the customer. Example: B-2026-0815.'
+    ),
+    'Summe der ganzen Rechnung mit Umsatzsteuer laut Warenwirtschaft. Fakturafalter prüft sie auf den Cent genau. Nicht der Gesamtpreis einer Position.': (
+        'Total of the whole invoice including VAT according to the ERP. Fakturafalter checks it to the cent. Not the total price of a line item.'
+    ),
+    'Nettosumme der ganzen Rechnung. Fakturafalter prüft sie auf den Cent genau.': (
+        'Net total of the whole invoice. Fakturafalter checks it to the cent.'
+    ),
+    'Umsatzsteuer der ganzen Rechnung. Fakturafalter übernimmt sie und prüft sie auf den Cent genau. Bei mehreren Steuersätzen ergibt sich daraus die Aufteilung.': (
+        'VAT of the whole invoice. Fakturafalter takes it over and checks it to the cent. With several VAT rates, the split follows from it.'
+    ),
+    'Betrag, den der Kunde überweisen soll, nach Abzug von Anzahlungen. Nur zum Abgleich.': (
+        'Amount the customer is to pay, after deducting prepayments. Only used for checking.'
+    ),
+    'Steuersatz einer Zeile im Steuerblock, z. B. 19 oder 7 %. Eine Zeile je Steuersatz.': (
+        'VAT rate of a line in the VAT block, e.g. 19 or 7 %. One line per VAT rate.'
+    ),
+    'Nettobetrag für diesen Steuersatz. Wird mit der Summe der Positionen verglichen.': (
+        'Net amount for this VAT rate. It is compared with the sum of the line items.'
+    ),
+    'Umsatzsteuer für diesen Steuersatz in Euro. Fakturafalter übernimmt sie und prüft sie auf den Cent genau.': (
+        'VAT for this VAT rate in euros. Fakturafalter takes it over and checks it to the cent.'
+    ),
+    'Skontosatz in Prozent, z. B. 2 für 2 %. Die Frist steht in „Skontofrist (Tage)“.': (
+        'Cash discount rate in percent, e.g. 2 for 2 %. The period is in “Cash discount period (days)”.'
+    ),
+    'Anzahl der Tage, binnen derer Skonto gilt.': (
+        'Number of days within which the cash discount applies.'
+    ),
+    'Betrag, auf den Skonto gerechnet wird, wenn nicht die ganze Rechnung. Leer = Rechnungsbetrag.': (
+        'Amount the cash discount is calculated on, if not the whole invoice. Empty = invoice amount.'
+    ),
+    'Satz der zweiten Skontostufe, z. B. 1 für 1 %.': (
+        'Rate of the second cash discount level, e.g. 1 for 1 %.'
+    ),
+    'Frist der zweiten Skontostufe.': (
+        'Period of the second cash discount level.'
+    ),
+    'Basisbetrag der zweiten Skontostufe. Leer = Rechnungsbetrag.': (
+        'Base amount of the second cash discount level. Empty = invoice amount.'
+    ),
+    'Frist in Tagen bis zur Zahlung ohne Abzug.': (
+        'Period in days until payment without deduction.'
+    ),
+    'Laufende Nummer der Position. Beispiel: 1, 2, 3.': (
+        'Sequential number of the line item. Example: 1, 2, 3.'
+    ),
+    'Eure Artikel- oder Leistungsnummer, z. B. ART-1042.': (
+        'Your item or service number, e.g. ART-1042.'
+    ),
+    'Artikel- oder Leistungstext der Zeile. In Kommentarzeilen (Menge und Preis leer) steht hier der Text.': (
+        'Item or service text of the line. In comment lines (quantity and price empty) the text is here.'
+    ),
+    'Abgerechnete Menge der Zeile, z. B. 4 oder 4,00.': (
+        'Invoiced quantity of the line, e.g. 4 or 4,00.'
+    ),
+    'Mengeneinheit, z. B. Stück oder Stunde. Kann später einem Code zugeordnet werden.': (
+        'Unit of measure, e.g. piece or hour. Can be mapped to a code later.'
+    ),
+    'Nettopreis je Preiseinheit, nicht die Zeilensumme. Beispiel: 1,00 € je Stück.': (
+        'Net price per price unit, not the line total. Example: €1.00 per piece.'
+    ),
+    'Auf wie viele Einheiten sich der Einzelpreis bezieht, oft 1. Beispiel: 500 Stück zu 4,80 € je 100 Stück = 24,00 €. Leer zählt als 1. In Exporten oft „Preisbasis“.': (
+        'How many units the unit price refers to, often 1. Example: 500 pieces at €4.80 per 100 pieces = €24.00. Empty counts as 1. In exports often “Preisbasis”.'
+    ),
+    'Nettobetrag der Zeile laut Warenwirtschaft (ERP). Fakturafalter übernimmt ihn und rechnet nach, z. B. 10 Stück × 1,00 € ÷ Preiseinheit 1 = 10,00 €. Weicht er ab, landet die Rechnung unter „Zu prüfen“. In Exporten oft „Gesamtpreis“.': (
+        'Net amount of the line according to the ERP. Fakturafalter takes it over and recalculates it, e.g. 10 pieces × €1.00 ÷ price unit 1 = €10.00. If it differs, the invoice goes to “To review”. In exports often “Gesamtpreis”.'
+    ),
+    'Umsatzsteuer dieser Zeile in Euro. Fakturafalter übernimmt sie, addiert sie je Steuersatz und prüft jede Zeile auf den Cent genau.': (
+        'VAT of this line in euros. Fakturafalter takes it over, adds it up per VAT rate and checks every line to the cent.'
+    ),
+    'Zum Beispiel 19, 19 %, 7 oder ein Schlüssel aus der Warenwirtschaft (wird später zugeordnet). Nicht die Summe USt. In Exporten oft „USt-Satz“.': (
+        'For example 19, 19 %, 7 or a code from the ERP (mapped later). Not the VAT total. In exports often “USt-Satz”.'
+    ),
+    'Rechnung, Gutschrift oder Korrektur. Leer = Rechnung.': (
+        'Invoice, credit note or correction. Empty = invoice.'
+    ),
+    'Bei Gutschrift oder Korrektur: Nummer der ursprünglichen Rechnung.': (
+        'For a credit note or correction: number of the original invoice.'
+    ),
+    'Bei Gutschrift oder Korrektur: Datum der ursprünglichen Rechnung.': (
+        'For a credit note or correction: date of the original invoice.'
+    ),
+    'Beginn des Leistungszeitraums. Beispiel: 01.11.2026.': (
+        'Start of the service period. Example: 01.11.2026.'
+    ),
+    'Ende des Leistungszeitraums. Beispiel: 30.11.2026.': (
+        'End of the service period. Example: 30.11.2026.'
+    ),
+    'Markiert eine Zeile als Position, Rabatt oder Zuschlag. Leer = Position.': (
+        'Marks a line as line item, discount or charge. Empty = line item.'
+    ),
+    'Rabatt der Zeile in Prozent, z. B. 10 für 10 %. Nicht der Betrag.': (
+        'Discount of the line in percent, e.g. 10 for 10 %. Not the amount.'
+    ),
+    'Rabatt der Zeile als Betrag, z. B. 5,00. Nicht der Prozentsatz.': (
+        'Discount of the line as an amount, e.g. 5,00. Not the percentage.'
+    ),
+    'Grund des Rabatts der Zeile. Beispiel: Mengenrabatt.': (
+        'Reason for the line discount. Example: volume discount.'
+    ),
+    'Zuschlag auf die Zeile als Betrag, z. B. 2,50.': (
+        'Charge on the line as an amount, e.g. 2,50.'
+    ),
+    'Listenpreis vor einem Nachlass je Einheit. Nicht der Rechnungsbetrag und nicht der Gesamtpreis der Position.': (
+        'List price per unit before a discount. Not the invoice amount and not the total price of the line item.'
+    ),
+    'Nachlass je Einheit auf den Listenpreis. Beispiel: Liste 10,00, Nachlass 1,00 → Einzelpreis 9,00.': (
+        'Discount per unit on the list price. Example: list 10,00, discount 1,00 → unit price 9,00.'
+    ),
+    'Rabatt auf die ganze Rechnung in Prozent, z. B. 3 für 3 %.': (
+        'Discount on the whole invoice in percent, e.g. 3 for 3 %.'
+    ),
+    'Rabatt auf die ganze Rechnung als Betrag, z. B. 20,00.': (
+        'Discount on the whole invoice as an amount, e.g. 20,00.'
+    ),
+    'Grund des Rabatts auf die ganze Rechnung. Beispiel: Treuerabatt.': (
+        'Reason for the discount on the whole invoice. Example: loyalty discount.'
+    ),
+    'Zuschlag auf die ganze Rechnung als Betrag, z. B. Fracht 12,50.': (
+        'Charge on the whole invoice as an amount, e.g. freight 12,50.'
+    ),
+    'Zuschlag auf die ganze Rechnung in Prozent.': (
+        'Charge on the whole invoice in percent.'
+    ),
+    'Grund des Zuschlags. Beispiel: Fracht oder Verpackung.': (
+        'Reason for the charge. Example: freight or packaging.'
+    ),
+    'Schon bezahlter Betrag, z. B. eine Anzahlung. Wird vom Zahlbetrag abgezogen.': (
+        'Amount already paid, e.g. a prepayment. It is deducted from the amount due.'
+    ),
+    'Überweisung oder Lastschrift. Leer = wie in den Zahlungsdaten eingestellt.': (
+        'Bank transfer or direct debit. Empty = as set in the payment details.'
+    ),
+    'Mandatsreferenz der SEPA-Lastschrift. Nur bei Lastschrift.': (
+        'Mandate reference of the SEPA direct debit. Only for direct debit.'
+    ),
+    'IBAN, von der abgebucht wird. Nur bei Lastschrift.': (
+        'IBAN that is debited. Only for direct debit.'
+    ),
+    'Gläubiger-Identifikationsnummer für die Lastschrift. Beispiel: DE98ZZZ09999999999.': (
+        'Creditor identifier for the direct debit. Example: DE98ZZZ09999999999.'
+    ),
+    'Text für die Überweisung. Leer = Rechnungsnummer.': (
+        'Text for the bank transfer. Empty = invoice number.'
+    ),
+    'Freier Hinweis auf der Rechnung. Beispiel: Vielen Dank für Ihren Auftrag.': (
+        'Free note on the invoice. Example: Thank you for your order.'
+    ),
+    'Auftragsnummer, oft aus der Auftragsbestätigung.': (
+        'Sales order number, often from the order confirmation.'
+    ),
+    'Projektnummer oder -bezeichnung des Kunden.': (
+        'Project number or name of the customer.'
+    ),
+    'Nummer des Vertrags, auf den sich die Rechnung bezieht.': (
+        'Number of the contract the invoice refers to.'
+    ),
+    'Nummer des Lieferscheins. Beispiel: LS-4711.': (
+        'Number of the delivery note. Example: LS-4711.'
+    ),
+    'Wareneingangsnummer des Kunden.': (
+        'Goods receipt number of the customer.'
+    ),
+    'Vergabe- oder Losnummer bei öffentlichen Aufträgen.': (
+        'Tender or lot number for public contracts.'
+    ),
+    'Kennung eines Objekts, z. B. Zählernummer oder Gebäude.': (
+        'Identifier of an object, e.g. meter number or building.'
+    ),
+    'Kostenstelle oder Buchungskonto des Kunden.': (
+        'Cost centre or accounting account of the customer.'
+    ),
+    'Name der Lieferanschrift, wenn sie von der Rechnungsanschrift abweicht.': (
+        'Name of the delivery address, if it differs from the invoice address.'
+    ),
+    'Straße der Lieferanschrift.': (
+        'Street of the delivery address.'
+    ),
+    'Nur wenn die Hausnummer eine eigene Spalte hat. Wird an die Lieferstraße gehängt.': (
+        'Only if the house number has its own column. It is appended to the delivery street.'
+    ),
+    'Postleitzahl der Lieferanschrift.': (
+        'Post code of the delivery address.'
+    ),
+    'Ort der Lieferanschrift.': (
+        'City of the delivery address.'
+    ),
+    'Land der Lieferanschrift, z. B. DE.': (
+        'Country of the delivery address, e.g. DE.'
+    ),
+    'Name des Zahlungsempfängers, nur wenn nicht du selbst, z. B. ein Factoring-Dienst.': (
+        'Name of the payee, only if it is not you, e.g. a factoring service.'
+    ),
+    'Link (URL) auf eine Unterlage zur Rechnung.': (
+        'Link (URL) to a supporting document for the invoice.'
+    ),
+    'Notiz zu einer Position. Beispiel: Lieferung KW 48.': (
+        'Note on a line item. Example: delivery week 48.'
+    ),
+    'Lange Beschreibung des Artikels, zusätzlich zur Bezeichnung.': (
+        'Long description of the item, in addition to the item name.'
+    ),
+    'Artikelnummer, die der Kunde für den Artikel verwendet.': (
+        'Item number the customer uses for the item.'
+    ),
+    'GTIN oder EAN des Artikels. Beispiel: 4012345678901.': (
+        'GTIN or EAN of the item. Example: 4012345678901.'
+    ),
+    'Warengruppe oder Klassifizierung, z. B. Zolltarifnummer.': (
+        'Product group or classification, e.g. customs tariff number.'
+    ),
+    'Ursprungsland des Artikels als Code, z. B. DE.': (
+        'Country of origin of the item as a code, e.g. DE.'
+    ),
+    'Name eines Artikelmerkmals. Beispiel: Farbe.': (
+        'Name of an item attribute. Example: colour.'
+    ),
+    'Wert eines Artikelmerkmals. Beispiel: blau.': (
+        'Value of an item attribute. Example: blue.'
+    ),
+    'Positionsnummer in der Bestellung des Kunden.': (
+        "Line number in the customer's purchase order."
+    ),
+    'Kostenstelle oder Buchungskonto des Kunden für diese Zeile.': (
+        'Cost centre or accounting account of the customer for this line.'
+    ),
+    'Beginn der Leistung dieser Zeile.': (
+        'Start of the service for this line.'
+    ),
+    'Ende der Leistung dieser Zeile.': (
+        'End of the service for this line.'
+    ),
+    'Zeichnungsnummer des Teils. Beispiel: Z-1001.': (
+        'Drawing number of the part. Example: Z-1001.'
+    ),
+    'Änderungsindex der Zeichnung. Beispiel: B.': (
+        'Revision index of the drawing. Example: B.'
+    ),
+    'Kennung eines Objekts für diese Zeile.': (
+        'Identifier of an object for this line.'
+    ),
+    'Zuschlag auf die Zeile in Prozent.': (
+        'Charge on the line in percent.'
+    ),
+    'Grund des Zuschlags der Zeile.': (
+        'Reason for the line charge.'
+    ),
+    'Handelsregister- oder Registernummer des Kunden. Beispiel: HRB 12345.': (
+        'Commercial register or registration number of the customer. Example: HRB 12345.'
+    ),
+    'Hinweis zur Steuer, z. B. Steuerschuldnerschaft des Leistungsempfängers.': (
+        'Note on the VAT, e.g. reverse charge (the recipient owes the VAT).'
+    ),
+    'Zum Beispiel EUR, EURO, € oder USD – wird zu einem ISO-Code (EUR).': (
+        'For example EUR, EURO, € or USD – becomes an ISO code (EUR).'
+    ),
+    'Umrechnungskurs bei Fremdwährung: 1 EUR = … Fremdwährung. Beispiel: 1,08.': (
+        'Exchange rate for a foreign currency: 1 EUR = … foreign currency. Example: 1,08.'
+    ),
+    'Datum des Umrechnungskurses.': (
+        'Date of the exchange rate.'
+    ),
+    'Umsatzsteuer der Rechnung in EUR, wenn die Rechnung in einer Fremdwährung ist.': (
+        'VAT of the invoice in EUR, if the invoice is in a foreign currency.'
+    ),
+}
+EN.update(_RC5_TOOLTIPS)
+DYNAMISCH += tuple(_RC5_TOOLTIPS)

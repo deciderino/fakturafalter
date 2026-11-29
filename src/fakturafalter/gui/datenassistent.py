@@ -49,7 +49,7 @@ from .bausteine import (
 )
 from .blockassistent import AnfangsBox, BlockKarten, BlockTabelle, Legende, SpaltenJeBlock, typ_name
 from .feldsuche import BT_ROLLE, BtDelegate, feld_tooltip
-from .texte import _
+from .texte import _, hinweis_text
 
 TRENNZEICHEN = (
     (";", "Semikolon ;"),
@@ -310,7 +310,7 @@ class _Assistent(QDialog):
                 text = _("Fehler: {g}").format(g=e.hinweise[0] if e.hinweise else "")
             for j, w in enumerate((e.nummer, e.kunde, daten.betrag(e.brutto), text)):
                 it = QTableWidgetItem(w)
-                it.setToolTip("\n".join(e.hinweise) if j == 3 else w)
+                it.setToolTip("\n".join(hinweis_text(h) for h in e.hinweise) if j == 3 else w)
                 t.setItem(i, j, it)
         _Assistent._zeilenhoehen(t)
         ok = sum(e.status == "ok" for e in ergebnisse)
