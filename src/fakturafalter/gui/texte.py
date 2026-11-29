@@ -1916,6 +1916,9 @@ EN.update(
             "Frames overlap: click again to select the one below."
         ),
         "Liest denselben Text wie: {name}.": "Reads the same text as: {name}.",
+        "Die gespeicherte Stelle in der Vorlage war beschädigt. Bitte neu setzen.": (
+            "The position saved in the template was damaged. Please set it again."
+        ),
     }
 )
 DYNAMISCH += (

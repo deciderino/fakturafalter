@@ -95,6 +95,7 @@ ZUSATZFELDER: dict[str, tuple[str, str, bool]] = {
 }
 ZUSATZ_GRUPPEN = pdferkennung.FREIE_GRUPPEN
 FELD_ALLE: dict[str, tuple[str, str, bool]] = {**FELDER, **ZUSATZFELDER}
+REGEL_NEU_SETZEN = "Die gespeicherte Stelle in der Vorlage war beschädigt. Bitte neu setzen."
 ZUSATZ_NUR_HIER = "Gilt nur für diese Rechnung. Rahmen ziehen, damit die Vorlage es sich merkt."
 ZONEN_FELDER = pdferkennung.BEREICHE  # Bereich -> Felder (siehe „Bereiche festlegen“)
 ZONEN = tuple(pdferkennung.BEREICHE)
@@ -423,6 +424,13 @@ class Sitzung:
         for f in ZUSATZFELDER:
             if f in ((v or {}).get("felder") or {}):
                 self.zusatzfeld_hinzufuegen(f)
+        # beschädigte Regeln der Vorlage (``pdferkennung.regeln_pruefen``): Feld zeigen, mit klarem Hinweis
+        self.vorlage_beschaedigt: list[tuple[str, str]] = pdferkennung.beschaedigt_hinweise(v) if v else []
+        for f, _t in self.vorlage_beschaedigt:
+            if f in ZUSATZFELDER:
+                self.zusatzfeld_hinzufuegen(f)
+            if f in self.werte and not self.werte[f].wert:
+                self.werte[f].hinweis = REGEL_NEU_SETZEN
         # Steuerfall der Vorlage: "" = Vorschlag aus dem Hinweistext; sonst S/AE/K/G/O/KU (Auswahl im Assistenten)
         self.steuerfall: str = self._steuerfall_aus_vorlage()
         self.tabelle: Tabelle = self.tabelle_vorschlagen()

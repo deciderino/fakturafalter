@@ -894,6 +894,73 @@ def einheiten_aktualisieren(v: dict) -> None:
         pv["einheit_fest"] = ALTE_EINHEITEN.get(pv["einheit_fest"], pv["einheit_fest"])
 
 
+REGEL_BESCHAEDIGT = (
+    "Vorlage {kennung}: die gespeicherte Stelle für „{feld}“ ist beschädigt ({grund}) und wurde übergangen. "
+    "Bitte das Feld im Anlernmodus neu setzen."
+)
+
+
+def _ist_zahl(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def regel_fehler(regel) -> str | None:
+    """Feldregel einer Vorlage auf ihre Form prüfen (ab rc3, S6): -> kurzer Grund oder None (in Ordnung).
+    Ältere Vorlagen bleiben gültig; geprüft wird nur, was das Auslesen wirklich braucht."""
+    if not isinstance(regel, dict):
+        return "keine Regel"
+    if "seite" in regel and not isinstance(regel["seite"], int):
+        return "Seite"
+    lage = regel.get("lage")
+    if lage == "bereich" or (lage is None and "rahmen" in regel):
+        r = regel.get("rahmen")
+        if not isinstance(r, (list, tuple)) or len(r) != 4 or not all(map(_ist_zahl, r)):
+            return "Rahmen"
+        if not (r[0] < r[2] and r[1] < r[3]):
+            return "Rahmen"
+        if regel.get("anker") and not (_ist_zahl(regel.get("anker_top")) and _ist_zahl(regel.get("anker_x0"))):
+            return "Beschriftung"
+    elif lage == "fest":
+        if not (_ist_zahl(regel.get("top")) and _ist_zahl(regel.get("x0"))):
+            return "Lage"
+    elif lage in ("rechts", "naechster", "unten"):
+        if not isinstance(regel.get("anker"), list):
+            return "Beschriftung"
+        if lage == "unten" and not (_ist_zahl(regel.get("dx")) and _ist_zahl(regel.get("dy"))):
+            return "Lage"
+    else:
+        return "unbekannte Lage"
+    if "typ" in regel and not isinstance(regel["typ"], str):
+        return "Typ"
+    return None
+
+
+def regeln_pruefen(v: dict) -> None:
+    """Beim Laden: beschädigte Feldregeln beiseitelegen (``_beschaedigt``: Feld -> (Grund, Regel)), statt beim
+    Lesen abzustürzen. Die Datei bleibt unverändert – ``vorlage_speichern`` schreibt sie zurück, solange das Feld
+    nicht neu angelernt ist."""
+    felder = v.get("felder")
+    if not isinstance(felder, dict):
+        if felder is not None:
+            v["_beschaedigt"] = {"felder": ("keine Feldliste", felder)}
+        v["felder"] = {}
+        return
+    kaputt = {f: (g, felder[f]) for f in list(felder) if (g := regel_fehler(felder[f]))}
+    for f, (g, _r) in kaputt.items():
+        del felder[f]
+        log.warning("Vorlage %s: Regel für %s beschädigt (%s) – übergangen", v.get("kennung"), f, g)
+    if kaputt:
+        v["_beschaedigt"] = kaputt
+
+
+def beschaedigt_hinweise(v: dict) -> list[tuple[str, str]]:
+    """-> [(Feld, Hinweistext)] für beschädigte Regeln der Vorlage."""
+    return [
+        (f, REGEL_BESCHAEDIGT.format(kennung=v.get("kennung", "?"), feld=feldname(f), grund=g))
+        for f, (g, _r) in (v.get("_beschaedigt") or {}).items()
+    ]
+
+
 def vorlagen_laden(profil: dict) -> list[dict]:
     out = []
     for p in sorted(ablage(profil).glob(f"{profil_name(profil)}-*.yaml")):
@@ -903,6 +970,7 @@ def vorlagen_laden(profil: dict) -> list[dict]:
             continue
         if isinstance(v, dict) and v.get("profil") == profil_name(profil):
             einheiten_aktualisieren(v)
+            regeln_pruefen(v)
             v["_datei"] = str(p)
             out.append(v)
     return out
@@ -912,6 +980,15 @@ def vorlage_speichern(v: dict, profil: dict) -> Path:
     ziel = ablage(profil) / f"{v['profil']}-{v['kennung']}.yaml"
     ziel.parent.mkdir(parents=True, exist_ok=True)
     daten_ = {k: w for k, w in v.items() if not k.startswith("_")}
+    kaputt = v.get("_beschaedigt") or {}
+    if kaputt:  # beschädigte, nicht neu angelernte Regeln unverändert zurückschreiben
+        if "felder" in kaputt and not daten_.get("felder"):
+            daten_["felder"] = kaputt["felder"][1]
+        elif isinstance(daten_.get("felder"), dict):
+            daten_["felder"] = {
+                **daten_["felder"],
+                **{f: r for f, (_g, r) in kaputt.items() if f != "felder" and f not in daten_["felder"]},
+            }
     kopf = (
         "# Angelernte PDF-Vorlage (automatisch erzeugt). Lesbar und änderbar; gelöscht wird sie\n"
         "# beim nächsten Paar PDF + CSV neu angelernt. Koordinaten in pt, Seite 0 = erste, -1 = letzte.\n"
@@ -3993,6 +4070,8 @@ def nur_pdf(
         r.hinweis("pruefen", "Anschrift: " + text.split(": ", 1)[-1], bf)
     if "BT-3" in v["felder"] and "BT-3" not in kopf:
         r.hinweis("pruefen", BELEGART_FEHLT, "BT-3")
+    for f, text in beschaedigt_hinweise(v):
+        r.hinweis("pruefen", text, f if f != "felder" else None)
     r.profil = profil_name(prof)
     r.sicht_pdf = (str(pfad), sorted({z.seite for z in zeilen}))
     _kontrolle_hinweise(r, v)

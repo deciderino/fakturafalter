@@ -299,3 +299,13 @@ def test_s63_hinweis_gleicher_text_und_etiketten(qapp, fenster, sprache):
         d.reject()
     finally:
         texte.sprache_setzen("de")
+
+
+# ---------------------------------------------------------------- S6.4 beschädigte Vorlage: Hinweis übersetzt
+def test_s64_hinweis_beschaedigt_uebersetzt():
+    assert anlernen.REGEL_NEU_SETZEN in texte.EN
+    texte.sprache_setzen("en")
+    try:
+        assert texte._(anlernen.REGEL_NEU_SETZEN).startswith("The position saved in the template")
+    finally:
+        texte.sprache_setzen("de")

@@ -136,3 +136,70 @@ def test_s61_entfernen_und_pflicht_bleibt(k):
     assert erg.status == "ok", erg.hinweise
     assert "BT-22" not in v2["felder"] and "BT-14" not in v2["felder"] and "BT-115" in v2["felder"]
     assert "BT-1" in v2["felder"]
+
+
+# ---------------------------------------------------------------- S6.4 alte und beschädigte Vorlagen
+KAPUTT = {
+    "ohne_rahmen": {"lage": "bereich", "seite": 0},
+    "rahmen_kurz": {"lage": "bereich", "seite": 0, "rahmen": [1, 2]},
+    "rahmen_text": {"lage": "bereich", "seite": 0, "rahmen": "oben links"},
+    "rahmen_verdreht": {"lage": "bereich", "seite": 0, "rahmen": [280, 240, 48, 252]},
+    "anker_ohne_position": {"lage": "bereich", "seite": 0, "rahmen": list(R_BEMERKUNG), "anker": ["Wir"]},
+    "keine_regel": "bereich",
+    "seite_text": {"lage": "bereich", "seite": "eins", "rahmen": list(R_BEMERKUNG)},
+    "unbekannte_lage": {"lage": "kreis", "seite": 0},
+}
+
+
+def test_s64_mitgelieferte_alte_vorlagen_gueltig():
+    """Ältere Vorlagen (mitgeliefert, vor S6 angelernt) gelten unverändert: keine Regel wird beanstandet."""
+    dateien = sorted((IND.parent / "steuerfaelle" / "angelernt").glob("*.yaml"))
+    assert len(dateien) == 3
+    for p in dateien:
+        v = yaml.safe_load(p.read_text(encoding="utf-8"))
+        assert v["felder"]
+        assert {f: pdferkennung.regel_fehler(r) for f, r in v["felder"].items() if pdferkennung.regel_fehler(r)} == {}
+
+
+@pytest.mark.parametrize("art", list(KAPUTT))
+def test_s64_beschaedigte_regel_klarer_hinweis_statt_absturz(k, art):
+    s = _mit_zusatz(sitzung(k))
+    erg, v = s.speichern(k.pfad_datei)
+    v["felder"]["BT-22"] = KAPUTT[art]
+    v["statistik"]["folge_treffer"] = 1
+    datei = pdferkennung.vorlage_speichern(v, s.profil)
+    s.profil["pdf_erkennung"] = {"nur_pdf": True, "nur_pdf_ab": 1}
+    # Assistent: kein Absturz; Feld steht da, mit klarem Hinweis; die übrigen Felder lesen weiter
+    s2 = sitzung(k, "NB-26-1003")
+    assert "BT-22" in s2.zusatz and s2.werte["BT-22"].wert == ""
+    assert s2.werte["BT-22"].hinweis == anlernen.REGEL_NEU_SETZEN
+    assert [f for f, _t in s2.vorlage_beschaedigt] == ["BT-22"]
+    assert s2.werte["BT-14"].wert == "Ihre Bestellung: B-4534"
+    # Nur PDF: kein Absturz, Rechnung zur Prüfung mit Hinweis auf das Feld
+    pdf = IND / "eingang" / "NB-26-1002.pdf"
+    r, grund = pdferkennung.nur_pdf(pdf, pdferkennung.zeilen_aus(adapter_pdf.seiten_lesen(pdf)), [s.profil], k)
+    assert r is not None, grund
+    h = [x for x in r.hinweise if x.feld == "BT-22"]
+    assert len(h) == 1 and h[0].stufe == "pruefen" and "Bemerkung zur Rechnung" in h[0].text
+    assert "neu setzen" in h[0].text and r.status == "pruefen"
+    assert r.bestellnummer == "B-4517"
+    # die Datei bleibt, wie sie war: erneutes Speichern schreibt die beschädigte Regel unverändert zurück
+    (v2,) = pdferkennung.vorlagen_laden(s.profil)
+    pdferkennung.vorlage_speichern(v2, s.profil)
+    assert yaml.safe_load(datei.read_text(encoding="utf-8"))["felder"]["BT-22"] == KAPUTT[art]
+
+
+def test_s64_neu_gesetzt_ersetzt_beschaedigte_regel(k):
+    s = _mit_zusatz(sitzung(k))
+    erg, v = s.speichern(k.pfad_datei)
+    v["felder"]["BT-22"] = KAPUTT["rahmen_kurz"]
+    datei = pdferkennung.vorlage_speichern(v, s.profil)
+    s2 = sitzung(k, "NB-26-1003")
+    s2.bereich_setzen("BT-22", 0, *R_BEMERKUNG)
+    assert s2.werte["BT-22"].wert.startswith("Wir liefern Ihnen") and not s2.werte["BT-22"].hinweis
+    for f in s2.fehlende():
+        s2.bestaetigen(f)
+    erg2, v2 = s2.speichern(k.pfad_datei)
+    assert erg2.status == "ok", erg2.hinweise
+    roh = yaml.safe_load(datei.read_text(encoding="utf-8"))["felder"]["BT-22"]
+    assert roh["lage"] == "bereich" and pdferkennung.regel_fehler(roh) is None
