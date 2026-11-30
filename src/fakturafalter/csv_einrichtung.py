@@ -738,7 +738,8 @@ _SYNONYME = {
     "BT-20": "zahlungsbedingung zahlungsbedingungen paymentterms",
     "BT-114": "rundungsbetrag rundungsdifferenz roundingamount",
     "BT-127": "positionstext positionsnotiz notiz",
-    "BT-154": "langtext artikelbeschreibung",
+    # ab rc6: „Beschreibung“ neben einer Bezeichnung ist die Beschreibung (BT-154); allein bleibt sie die Bezeichnung
+    "BT-154": "langtext artikelbeschreibung beschreibung description",
     "BT-156": "kundenartikelnummer ihreartikelnummer",
     "BT-157": "gtin ean",
     "BT-159": "ursprungsland herkunftsland",
@@ -996,6 +997,7 @@ _GESAMT_IM_POSITIONSBLOCK = frozenset(("gesamtnetto", "nettogesamt", "gesamtbetr
 # Spaltennamen, die Name oder Nummer des Kunden sein können – entschieden wird an den Werten
 _STEUER_WORTE = frozenset(("umsatzsteuer", "ust", "mwst", "steuer", "vat", "tax"))
 _KUNDE_MEHRDEUTIG = frozenset(("kunde", "kunden", "customer", "kd"))
+_BESCHREIBUNG_NAMEN = frozenset(("beschreibung", "description"))  # ab rc6, siehe spalten_vorschlagen
 
 
 def _sieht_nach_nummer_aus(werte: list[str]) -> bool:
@@ -1055,6 +1057,19 @@ def spalten_vorschlagen(
     # „Artikel“ allein ist meist die Bezeichnung; nur Artikelnummer, wenn es schon eine Bezeichnung gibt
     if "BT-153" not in aus and _norm(aus.get("BT-155") or "") == "artikel":
         aus["BT-153"] = aus.pop("BT-155")
+    # ab rc6: „Artikel“ + „Beschreibung“ -> Artikel ist die Bezeichnung (BT-153), Beschreibung die Beschreibung
+    # (BT-154). Nur wenn die Werte unter „Artikel“ nicht wie Nummern aussehen (z. B. „A-100“ bleibt Artikelnummer).
+    sp155, sp153 = aus.get("BT-155"), aus.get("BT-153")
+    if (
+        sp155
+        and sp153
+        and "BT-154" not in aus
+        and _norm(sp155) == "artikel"
+        and _norm(sp153) in _BESCHREIBUNG_NAMEN
+    ):
+        i = kopf.index(sp155)
+        if not (zeilen and _sieht_nach_nummer_aus([z[i] for z in zeilen if i < len(z)])):
+            aus["BT-153"], aus["BT-154"] = aus.pop("BT-155"), sp153
     # ab rc3 (A6-Nachtrag): Leistungsdatum, das innerhalb einer Rechnung je Zeile wechselt, ist das Datum der
     # Position (BT-134), nicht das der Rechnung – sonst ginge jede solche Rechnung auf „prüfen“
     sp, nr = aus.get("BT-72"), {**fest, **aus}.get("BT-1")
