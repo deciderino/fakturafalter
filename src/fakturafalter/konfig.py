@@ -447,6 +447,16 @@ def _profile_laden(k: "Konfig", d: dict, liste, *, art: str) -> tuple[list[dict]
     return geladen, behalten
 
 
+KUNDENSTAMM_HINWEIS = (
+    "Es gibt keinen Kundenstamm mehr. Trage in der XRechnung-Liste ein, für welche Kunden "
+    "zusätzlich eine XRechnung erzeugt werden soll. Bisherige Profile werden nicht "
+    "automatisch übernommen."
+)
+# ab rc6: Der Hinweis erscheint genau einmal. Danach steht dieser Schlüssel in ``optionen`` (die Einstellung
+# ``xrechnung_zusatz`` selbst wird nicht verändert).
+KUNDENSTAMM_GESEHEN = "kundenstamm_hinweis_gesehen"
+
+
 def lade_konfig(pfad: str | Path) -> Konfig:
     pfad = Path(pfad).resolve()
     d = lade_datei(pfad)
@@ -502,13 +512,15 @@ def lade_konfig(pfad: str | Path) -> Konfig:
     if ablage == "keine":
         k.xrechnung_zusatz = False
     k.xrechnung_ablage = ablage if ablage in ("ausgang", "unterordner") else "ausgang"
-    # Früher: XRechnung, wenn der Kundenstamm es verlangte. Jetzt gilt die Liste.
-    if opt.get("xrechnung_zusatz") and not k.xrechnung_liste and ablage != "keine":
-        k.konfig_hinweise.append(
-            "Es gibt keinen Kundenstamm mehr. Trage in der XRechnung-Liste ein, für welche Kunden "
-            "zusätzlich eine XRechnung erzeugt werden soll. Bisherige Profile werden nicht "
-            "automatisch übernommen."
-        )
+    # Früher: XRechnung, wenn der Kundenstamm es verlangte. Jetzt gilt die Liste. Ab rc6 nur einmal: die Oberfläche
+    # merkt sich nach der Anzeige ``optionen.kundenstamm_hinweis_gesehen: true``; der Schalter bleibt, wie er ist.
+    if (
+        opt.get("xrechnung_zusatz")
+        and not k.xrechnung_liste
+        and ablage != "keine"
+        and not opt.get(KUNDENSTAMM_GESEHEN)
+    ):
+        k.konfig_hinweise.append(KUNDENSTAMM_HINWEIS)
     k.updatepruefung = bool(opt.get("updatepruefung", k.updatepruefung))
     k.updates_vorab = bool(opt.get("updates_vorab", k.updates_vorab))
     k.stabil_sekunden = float(opt.get("stabil_sekunden", k.stabil_sekunden))

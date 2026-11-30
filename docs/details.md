@@ -51,6 +51,9 @@ Der Ausgang ist eine reine Postbox: Dein Archiv- oder DMS-Programm oder du selbs
   erste Lauf mit 0.9.6 startet.
 - **XRechnung-Zusatzdatei** (Einstellungen → Ausgabe, `optionen.xrechnung_ablage`): neben der PDF im Ausgang
   (Standard, wie bisher), im Unterordner `Ausgang/XRechnung` oder keine (`optionen.xrechnung_zusatz: false`).
+- **Hinweis „Es gibt keinen Kundenstamm mehr“** (ab 1.0.0-rc6 nur einmal): Er erscheint beim Start, wenn
+  „XRechnung zusätzlich erzeugen“ an und die XRechnung-Liste leer ist. Nach der Anzeige schreibt die App
+  `optionen.kundenstamm_hinweis_gesehen: true` in die Konfiguration; der Schalter selbst bleibt unverändert.
 
 ## Updateprüfung (ab 0.9.6)
 

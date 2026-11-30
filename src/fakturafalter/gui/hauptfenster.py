@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__, anlernen, logdatei, updatepruefung
-from ..konfig import lade_konfig
+from ..konfig import KUNDENSTAMM_GESEHEN, KUNDENSTAMM_HINWEIS, lade_konfig
 from . import aktionen, daten, orte, thema
 from .arbeiter import Arbeiter
 from .bausteine import Punkt, Schalter, ToastStapel, karte, knopf, lbl, symbol
@@ -930,6 +930,8 @@ class Hauptfenster(QMainWindow):
 
         for hinweis in getattr(self.k, "konfig_hinweise", None) or []:
             QMessageBox.information(self, _("Hinweis zu den Einstellungen"), hinweis)
+            if hinweis == KUNDENSTAMM_HINWEIS:
+                self._kundenstamm_hinweis_merken()
         from . import profilablehnung
 
         gesehen = set()
@@ -941,6 +943,20 @@ class Hauptfenster(QMainWindow):
             if profilablehnung.zeigen(self, meldung, titel):
                 self.datenassistent_oeffnen("csv")
                 break
+
+    def _kundenstamm_hinweis_merken(self) -> None:
+        """Ab rc6: Der Hinweis „Es gibt keinen Kundenstamm mehr“ kommt nur einmal. Gemerkt wird das in
+        ``optionen.kundenstamm_hinweis_gesehen``; „XRechnung zusätzlich erzeugen“ bleibt, wie es ist."""
+        try:
+            roh = orte.lesen(self.konfig_pfad)
+            opt = roh.get("optionen")
+            if not isinstance(opt, dict):
+                opt = roh["optionen"] = {}
+            opt[KUNDENSTAMM_GESEHEN] = True
+            orte.speichern(self.konfig_pfad, roh)
+            self.k.roh.setdefault("optionen", {})[KUNDENSTAMM_GESEHEN] = True
+        except Exception as e:  # noqa: BLE001 – nicht les- oder schreibbar: dann kommt der Hinweis eben wieder
+            log.warning("Hinweis zum Kundenstamm nicht gemerkt: %s", e)
 
     def einstellungen_oeffnen(self, bereich: int | str = 0) -> None:
         """Während die Einstellungen offen sind, ruht die Überwachung (keine halb geänderte Konfiguration im
