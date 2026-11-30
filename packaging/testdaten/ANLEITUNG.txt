@@ -13,7 +13,7 @@ oder als CSV exportieren).
 
 1.0.0-rc1: CSV-Profile aus 0.9.11 werden abgelehnt (Profilformat 2). Die alte
 Datei bleibt unverändert. Zuordnung im Assistenten neu einrichten oder bei 0.9.11
-bleiben. Es gibt keinen Kundenstamm mehr; der Kundenname steht in der CSV.
+bleiben. Es gibt keinen Kundenstamm mehr; der Name des Käufers steht in der CSV.
 XRechnung zusätzlich: Schalter und Liste unter Einstellungen → Ausgabe.
 Geplant: Anlagen aus der CSV, Abschlags-/Teil-/Schlussrechnungen.
 Nicht unterstützt: OCR, Layout-Erkennung ohne Vorlage.
@@ -363,7 +363,7 @@ Kopfzeile; Datumsangaben TT.MM.JJ).
    Anfangsregeln (Satzart-Wert), keine leeren Markerzeilen. Weiter ist aktiv,
    sobald jeder Block Zeilen hat (fehlende Anfangsregel wäre nur eine Warnung).
 2. **Spalten je Block:** Pflichtangaben (Rechnungsnummer, Datum, Bezeichnung,
-   Menge, Einzelpreis, Steuersatz, Kundenname; Kundennummer optional) müssen zugeordnet
+   Menge, Einzelpreis, Steuersatz, Name des Käufers; Kundennummer optional) müssen zugeordnet
    sein, sonst bleibt Weiter aus. Tabelle ist höher; im dunklen Theme bleiben
    Schrift und Fläche lesbar.
 3. Probe / Kommandozeile nach eingerichtetem Profil:
@@ -426,8 +426,8 @@ Datei: beispiele/beispiel-satzart-pos-kopf-und-restzeile.csv
    „Gesamtpreis der Position (nur Kontrolle)“; Enter wählt ihn, Escape leert
    die Suche. „ustsatz“ findet „Steuersatz oder Steuerschlüssel“, „belegname“
    findet „Rechnungsnummer“, „lieferdatum“ „Leistungs- oder Lieferdatum“.
-3. Die Pflichtkarte rechts nennt dieselben Wörter wie die Liste, beim Kunden
-   nur „Kundenname“.
+3. Die Pflichtangaben rechts nennen dieselben Wörter wie die Liste, beim Käufer
+   nur „Name des Käufers“ (ab 1.0.0-rc6; „kundenname“ findet das Feld weiter).
 4. Weg „eine Zeile je Position“ mit variante-a_positionen_utf8.csv: rechts
    neben der Tabelle steht dieselbe Suche für die angeklickte Spalte.
 5. Neben dem Feldnamen steht grau die BT-Nummer (z. B. BT-13). Der Tooltip
@@ -442,7 +442,7 @@ Datei: beispiele/variante-a_positionen_utf8.csv (Kunde „Beispiel Handel GmbH�
 Kundennummer K-1001).
 
 1. Einstellungen → Ausgabe: „XRechnung zusätzlich erzeugen“ an, Eintrag
-   Kundenname „Beispiel Handel GmbH“, Leitweg-ID „04011000-12345-03“ (fiktiv).
+   Name des Käufers „Beispiel Handel GmbH“, Leitweg-ID „04011000-12345-03“ (fiktiv).
 2. CSV in den Eingang legen. Erwartet: neben dem ZUGFeRD-PDF eine
    `…_xrechnung.xml` für die Rechnungen dieses Kunden, mit BT-10 04011000-12345-03,
    KoSIT gültig. Andere Kunden bekommen keine XRechnung.
@@ -524,6 +524,26 @@ Datei: beispiele/rc2/rechnungen-bt-koepfe-fiktiv.csv
 1. Einstellungen → Eingang & Vorlagen → „Neue CSV einrichten…“ und diese Datei
    wählen (oder im Assistenten die Datei setzen).
 2. Erwartet: die Spalten sind ohne Handzuordnung den Feldern zugeordnet
-   (Rechnungsnummer, Datum, Leistungsdatum, Kundenname, Bezeichnung, Menge,
+   (Rechnungsnummer, Datum, Leistungsdatum, Name des Käufers, Bezeichnung, Menge,
    Einheit, Einzelpreis, Steuersatz). Kein Pflichtfeld bleibt leer.
 3. In der Zuordnung steht neben dem verständlichen Namen grau die BT-Nummer.
+
+
+Test 30: Spalten je Block kompakt und Feldnamen nach EN 16931 (neu in 1.0.0-rc6)
+-------------------------------------------------------------------------------
+Datei: beispiele/beispiel-satzart-pos-kopf-und-restzeile.csv
+
+1. Einstellungen → Eingang & Vorlagen → „Neue CSV einrichten…“, diese Datei
+   wählen und bis „Spalten je Block“ gehen. Das Fenster auf 1024 × 640
+   verkleinern. Erwartet: jede Seite rollt, „Zurück“ und „Weiter“ bleiben
+   sichtbar.
+2. Rechts steht die schmale Spalte „Pflichtangaben“: grüner Haken und getönte
+   Zeile = zugeordnet (mit Block und Spalte), oranges „!“ = fehlt, graues „○“ =
+   optional. Sind alle zugeordnet, steht darunter grün „Alle Pflichtangaben
+   zugeordnet“. Im dunklen und im hellen Design prüfen.
+3. Erscheint über der Tabelle ein Hinweis, steht er in einer Zeile; den ganzen
+   Text zeigt der Tooltip.
+4. Die Feldliste beginnt mit „Pflichtangaben“; danach folgen die Gruppen nach
+   BT-Nummer. Die Felder heißen „Name des Käufers (Zeile 1)“, „Käufer – Ort“,
+   „Artikelnummer des Verkäufers“ usw. „kundenname“ in „Feld suchen …“ findet
+   „Name des Käufers“; „Käufer“ findet keine Felder des Verkäufers.
