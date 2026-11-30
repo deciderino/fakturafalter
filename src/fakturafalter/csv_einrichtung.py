@@ -246,7 +246,9 @@ FELD_TOOLTIP = {
     "kunden_name_2": "Weitere Namenszeile des Kunden, z. B. Abteilung oder z. Hd. Nicht die Straße.",
     "kunden_name_3": "Dritte Namenszeile des Kunden. Nicht die Straße.",
     "BT-1": (
-        "Eindeutige Nummer des Belegs. In manchen Exporten „Belegname“, „Belegnummer“ oder „Belegnr“."
+        "Eindeutige Nummer der Rechnung aus deiner Warenwirtschaft (ERP). In manchen Exporten „Belegname“, "
+        "„Belegnummer“ oder „Belegnr“. Ordnest du keine Spalte zu, nimmt Fakturafalter den Dateinamen ohne Endung: "
+        "RE-2026-0042.csv wird zu RE-2026-0042. Dann muss jede Datei genau eine Rechnung enthalten."
     ),
     "BT-2": "Ausstellungsdatum der Rechnung. In Exporten oft „Belegdatum“.",
     "BT-72": (
@@ -1290,7 +1292,24 @@ def _spalten_nach_namen(
 
 
 def fehlende_pflicht(zuordnung: dict[str, str]) -> list[str]:
-    return [FELD[f][1] for f, *_r, pflicht in FELDER if pflicht and not zuordnung.get(f)]
+    """Pflichtangaben ohne Spalte. Die Rechnungsnummer fehlt nie: ohne Spalte gilt der Dateiname (ab rc7)."""
+    return [FELD[f][1] for f, *_r, pflicht in FELDER if pflicht and f not in MIT_ERSATZ and not zuordnung.get(f)]
+
+
+# ab rc7: Pflichtangaben mit Ersatz, wenn keine Spalte zugeordnet ist (Rechnungsnummer -> Dateiname)
+MIT_ERSATZ = ("BT-1",)
+AUS_DATEINAME = "aus dem Dateinamen"
+NUMMER_DATEINAME_HINWEIS = (
+    "Keine Rechnungsnummer zugeordnet – der Dateiname wird verwendet: {nummer}. "
+    "Jede Datei muss dann genau eine Rechnung enthalten."
+)
+
+
+def nummer_beispiel(datei) -> str:
+    """Rechnungsnummer, die der Dateiname ergäbe (wie beim Einlesen: ohne Endung, NFC, getrimmt)."""
+    from .adapter_csv import nummer_von_datei
+
+    return nummer_von_datei(datei) if datei else ""
 
 
 # ab rc3: Die Quelle muss die Umsatzsteuer liefern – eine dieser Spalten genügt (auch ein Steuerblock je Satz)

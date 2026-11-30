@@ -107,8 +107,9 @@ def test_liste_pflichtstern_und_bt_nur_amtlich():
 
 def test_pflichtkarte_dieselben_woerter_wie_liste():
     fehlt = ce.fehlende_pflicht({})
-    labels = {ce.FELD[f][1] for f in ce.FELD if ce.FELD[f][4]}
+    labels = {ce.FELD[f][1] for f in ce.FELD if ce.FELD[f][4] and f not in ce.MIT_ERSATZ}
     assert set(fehlt) == labels
+    assert "Rechnungsnummer" not in fehlt  # ab rc7: ohne Spalte gilt der Dateiname
     assert "Name des Käufers (Zeile 1)" in fehlt and "Kundennummer" not in " ".join(fehlt)
 
 

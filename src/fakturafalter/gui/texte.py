@@ -2129,8 +2129,12 @@ DYNAMISCH += tuple(_RC5_SUMMENBLOCK)
 
 # ab 1.0.0-rc5: alle Feld-Tooltips (Datenassistent, Feldsuche, Weitere Felder) auf Englisch
 _RC5_TOOLTIPS = {
-    'Eindeutige Nummer des Belegs. In manchen Exporten „Belegname“, „Belegnummer“ oder „Belegnr“.': (
-        'Unique number of the document. In some exports “Belegname”, “Belegnummer” or “Belegnr”.'
+    'Eindeutige Nummer der Rechnung aus deiner Warenwirtschaft (ERP). In manchen Exporten „Belegname“, „Belegnummer“ '
+    'oder „Belegnr“. Ordnest du keine Spalte zu, nimmt Fakturafalter den Dateinamen ohne Endung: RE-2026-0042.csv wird '
+    'zu RE-2026-0042. Dann muss jede Datei genau eine Rechnung enthalten.': (
+        'Unique invoice number from your ERP system. In some exports “Belegname”, “Belegnummer” or “Belegnr”. If you '
+        'assign no column, Fakturafalter uses the file name without its extension: RE-2026-0042.csv becomes '
+        'RE-2026-0042. Each file must then contain exactly one invoice.'
     ),
     'Ausstellungsdatum der Rechnung. In Exporten oft „Belegdatum“.': (
         'Issue date of the invoice. In exports often “Belegdatum”.'
@@ -2490,3 +2494,13 @@ EN.update({
     "Deine eigene Artikel- oder Leistungsnummer (du bist der Verkäufer), z. B. ART-1042.": "Your own item or service number (you are the seller), e.g. ART-1042.",
     "Artikelnummer, die der Kunde für den Artikel verwendet (BT-156). Deine eigene ist „Artikelnummer des Verkäufers“.": "The buyer's own item number for the item (BT-156). Your own is “Seller's item number”.",
 })
+
+# ab 1.0.0-rc7: Rechnungsnummer aus dem Dateinamen
+_RC7_NUMMER = {
+    "aus dem Dateinamen": "from the file name",
+    "Keine Rechnungsnummer zugeordnet – der Dateiname wird verwendet: {nummer}. Jede Datei muss dann genau eine "
+    "Rechnung enthalten.": "No invoice number assigned – the file name is used: {nummer}. Each file must then "
+    "contain exactly one invoice.",
+}
+EN.update(_RC7_NUMMER)
+DYNAMISCH += tuple(_RC7_NUMMER)

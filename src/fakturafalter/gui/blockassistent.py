@@ -983,6 +983,7 @@ class SpaltenJeBlock(QWidget):
         self.felder: dict[int, dict[int, str]] = {}  # block_i -> {col_i: feld}
         self._hell = True
         self.ohne_steuer = False  # ab rc3: Kleinunternehmer – dann ist kein Steuerbetrag nötig (vom Assistenten)
+        self.nummer_beispiel = ""  # ab rc7: Rechnungsnummer aus dem Dateinamen (vom Assistenten)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         self.l_titel = QLabel(_("Spalten je Block zuordnen"))
@@ -1367,6 +1368,8 @@ class SpaltenJeBlock(QWidget):
                         "Hinweis: Kopffeld in mehreren Blöcken wird verglichen, Abweichung → Zu prüfen ({t})."
                     ).format(t=anz)
                 )
+        if not self.zuordnung_flach().get("BT-1"):  # ab rc7
+            teile.insert(0, _(ce.NUMMER_DATEINAME_HINWEIS).format(nummer=self.nummer_beispiel or "…"))
         self.l_hinweis.setze("ⓘ  " + " ".join(teile) if teile else "")
         self.box_hinweis.setVisible(bool(teile))
         c = thema.farben(self._hell)
@@ -1424,6 +1427,8 @@ class SpaltenJeBlock(QWidget):
         for f, lab in PFLICHT_SICHT:
             if zu.get(f):
                 zeilen.append(("ok", f, _(lab), wo.get(f, zu[f])))
+            elif f in ce.MIT_ERSATZ:  # ab rc7: ohne Spalte gilt der Dateiname
+                zeilen.append(("ok", f, _(lab), _(ce.AUS_DATEINAME)))
             else:
                 zeilen.append(("fehlt", f, _(lab), _("fehlt noch")))
         # ab rc3: die Umsatzsteuer kommt aus der Quelle – eine der Spalten genügt; ab rc4 optional
@@ -1458,6 +1463,7 @@ class SpaltenJeBlock(QWidget):
         self.l_pflicht_warnung.setText("\n".join(_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto))
         self.l_pflicht_warnung.setStyleSheet(f"color: {status_farbe('fehlt', self._hell)};")
         self.l_pflicht_warnung.setVisible(bool(brutto))
+        self._hinweis_text()
 
     def pflicht_zeilen(self) -> list[tuple[str, str, str]]:
         """Für Tests und Barrierefreiheit: (zustand, name, darunter) je Zeile der Pflichtspalte (ab rc6)."""

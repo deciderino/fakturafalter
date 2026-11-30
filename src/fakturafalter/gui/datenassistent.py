@@ -91,6 +91,7 @@ MONATE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August"
 NICHT = "– nicht verwenden –"
 # ab rc3 (A5): geratene Vorschläge (Wortanfang, mehrdeutiger Name) gelb markieren
 UNSICHER_TIPP = "Vorschlag geraten – bitte prüfen."
+NUMMER_FELD = "BT-1"  # ab rc7: Tooltip der Hinweiszeile „Dateiname als Rechnungsnummer“
 UNSICHER_HINWEIS = "Gelb markiert = Vorschlag geraten, bitte prüfen: {spalten}"
 
 
@@ -879,6 +880,9 @@ class CsvAssistent(_Assistent):
         self._map_spalte = -1
         self.l_fehlt = lbl("", "warn", umbruch=True)
         v.addWidget(self.l_fehlt)
+        self.l_nummer = lbl("", "hinweis", umbruch=True)  # ab rc7: Rechnungsnummer aus dem Dateinamen
+        self.l_nummer.setVisible(False)
+        v.addWidget(self.l_nummer)
         self.l_warnung = lbl("", "warn", umbruch=True)  # ab rc3: z. B. Preis mit Umsatzsteuer (A1)
         self.l_warnung.setVisible(False)
         v.addWidget(self.l_warnung)
@@ -1263,6 +1267,13 @@ class CsvAssistent(_Assistent):
             self.l_fehlt.setObjectName("warn" if fehlt else "gut")
             self.l_fehlt.style().unpolish(self.l_fehlt)
             self.l_fehlt.style().polish(self.l_fehlt)
+        nr_hinweis = ""
+        if self.art != "bloecke" and not z.get("BT-1"):  # ab rc7: ohne Spalte gilt der Dateiname
+            nr_hinweis = "ⓘ  " + _(ce.NUMMER_DATEINAME_HINWEIS).format(nummer=ce.nummer_beispiel(self.datei) or "…")
+        self.l_nummer.setText(nr_hinweis)
+        tip_nummer = feld_tooltip(NUMMER_FELD) if nr_hinweis else ""
+        self.l_nummer.setToolTip(tip_nummer)
+        self.l_nummer.setVisible(bool(nr_hinweis))
         brutto = ce.brutto_spalten(self._alle_zuordnungen())
         warnungen = [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto]
         if self._auffuellen_zeigen(z.get("BT-1")):
@@ -1659,10 +1670,12 @@ class CsvAssistent(_Assistent):
                     felder[i] = sp_zu
             self.spalten_seite.set_hell(self._thema_hell())
             self.spalten_seite.ohne_steuer = self._ohne_steuer(self.zuordnung())
+            self.spalten_seite.nummer_beispiel = ce.nummer_beispiel(self.datei)
             self.spalten_seite.setzen(zeilen, bloecke, felder)
         else:
             self.spalten_seite.set_hell(self._thema_hell())
             self.spalten_seite.ohne_steuer = self._ohne_steuer(self.zuordnung())
+            self.spalten_seite.nummer_beispiel = ce.nummer_beispiel(self.datei)
             self.spalten_seite.setzen(zeilen, bloecke)
         self._spalten_je_block_weiter()
 
@@ -2052,7 +2065,7 @@ class CsvAssistent(_Assistent):
         if not self.fmt or not getattr(t, "setRowCount", None):
             return
         z = self.zuordnung()
-        p = self.profil() if z.get("BT-1") else None
+        p = self.profil() if z else None  # ab rc7: auch ohne Rechnungsnummer (Dateiname)
         if not p:
             t.setRowCount(0)
             return
