@@ -31,6 +31,7 @@ Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
 13. [Kommandozeile](#13-kommandozeile)
 14. [Häufige Probleme](#14-haufige-probleme)
+- [Neu in 1.0.0-rc6](#neu-in-100-rc6)
 - [Neu in 1.0.0-rc5](#neu-in-100-rc5)
 - [Neu in 1.0.0-rc4](#neu-in-100-rc4)
 - [Neu in 1.0.0-rc3](#neu-in-100-rc3)
@@ -44,7 +45,8 @@ den Cent genau, ohne Toleranz. Fehlt in einer vollständig gelesenen CSV oder Ex
 rechnet Fakturafalter sie je Steuersatz und vermerkt das als Warnung; beim Nur-PDF bleibt es bei **Zu prüfen**.
 Geht die Prüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach **Zu prüfen**, nie
 still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf durch. Was in
-1.0.0-rc5 dazukam, steht im Abschnitt [Neu in 1.0.0-rc5](#neu-in-100-rc5), was in 1.0.0-rc4 dazukam, im
+1.0.0-rc6 dazukam, steht im Abschnitt [Neu in 1.0.0-rc6](#neu-in-100-rc6), was in
+1.0.0-rc5 dazukam, im Abschnitt [Neu in 1.0.0-rc5](#neu-in-100-rc5), was in 1.0.0-rc4 dazukam, im
 Abschnitt [Neu in 1.0.0-rc4](#neu-in-100-rc4), was in 1.0.0-rc3 dazukam, im Abschnitt
 [Neu in 1.0.0-rc3](#neu-in-100-rc3).
 
@@ -101,14 +103,14 @@ Trägt deine CSV die neun Pflichtnamen des [Standardformats](csv-standard.md)
 (`Rechnungsnummer`, `Rechnungsdatum`, `Leistungsdatum`, `Kundenname`,
 `Bezeichnung`, `Menge`, `Einheit`, `Einzelpreis`, `Steuersatz`), brauchst du
 keinen Assistenten: das **eingebaute Standardprofil** (ab 0.9.9, ab 1.0 mit
-Kundenname statt Kundennummer als Pflicht) greift mit letzter Priorität,
+dem Namen des Käufers statt der Kundennummer als Pflicht) greift mit letzter Priorität,
 sobald kein eigenes aktives Profil passt. Liefert die Quelle einen Steuerbetrag,
 zum Beispiel `Summe USt` oder `USt-Betrag` je Zeile, wird er übernommen und exakt
 geprüft. Fehlt er, rechnet Fakturafalter ab 1.0.0-rc4 die Umsatzsteuer und vermerkt
 das (siehe [Summenregel](#summenregel-quelle-hat-vorrang)). Unter Einstellungen → Eingang &
 Vorlagen → **CSV-Vorlage speichern…** kannst du eine Minimal- oder Vollvorlage
 (UTF-8 mit BOM, Semikolon) ablegen; der Absender steht in den Einstellungen,
-der Kundenname in der CSV.
+der Name des Käufers in der CSV.
 
 Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
 
@@ -144,9 +146,19 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    eine Spalte klicken und das Feld zuordnen; dieselbe Spalte darf in einem
    anderen Block ein anderes Feld sein. Weiter erst, wenn Rechnungsnummer,
    Rechnungsdatum, Bezeichnung, Menge, Einzelpreis (netto), Steuersatz oder
-   Steuerschlüssel und Kundenname zugeordnet sind (die Kundennummer ist
+   Steuerschlüssel und Name des Käufers zugeordnet sind (die Kundennummer ist
    optional). „Feld suchen …“ filtert die Liste. Ein Kopffeld in mehreren
    Blöcken wird verglichen (Abweichung → Zu prüfen).
+   Ab 1.0.0-rc6 zeigt rechts eine schmale Spalte **Pflichtangaben**, was noch
+   fehlt: grüner Haken und getönte Zeile = zugeordnet (mit Block und Spalte),
+   oranges „!“ = fehlt, graues „○“ = optional. Sind alle zugeordnet, steht
+   darunter grün „Alle Pflichtangaben zugeordnet“. Ein Hinweis steht in einer
+   Zeile; den ganzen Text zeigt der Tooltip. In der Feldliste kommen die
+   Pflichtangaben zuerst, danach die Gruppen aufsteigend nach BT-Nummer. Die
+   Feldnamen folgen der EN 16931 (z. B. „Name des Käufers“, „Käufer – Ort“,
+   „Artikelnummer des Verkäufers“); die Suche findet auch „Kundenname“. Das
+   Fenster lässt sich auf 1024 × 640 verkleinern; jede Seite rollt, „Zurück“
+   und „Weiter“ bleiben sichtbar.
 
 ![CSV-Assistent: Zeilen als Blöcke markieren und den Blockarten zuordnen](bilder/assistent-csv.gif)
 
@@ -485,7 +497,7 @@ wird. Die strukturierten Daten (XML) ändert das Sichtbild nicht.
 ### XRechnung-Liste
 
 Unter Einstellungen → Ausgabe schaltest du **XRechnung zusätzlich erzeugen**
-ein und pflegst eine einfache Liste: je Eintrag Kundenname und/oder
+ein und pflegst eine einfache Liste: je Eintrag Name des Käufers und/oder
 Kundennummer und optional eine Leitweg-ID (BT-10). Trifft Name oder Nummer
 einer Rechnung, legt Fakturafalter zusätzlich zur ZUGFeRD-PDF eine XRechnung
 (CII, lokal mit KoSIT geprüft) ab. Die Ablage wählst du daneben: im Ausgang
@@ -1007,6 +1019,51 @@ Den Kurs oder die Umsatzsteuer in EUR in den Export aufnehmen (Abschnitt 11).
 Fakturafalter rechnet nie mit einem selbst geholten Kurs.
 
 
+## Neu in 1.0.0-rc6
+
+1.0.0-rc6 macht den CSV-Assistenten übersichtlicher und behebt Fehler bei
+Textzeilen. CSV-Profile, Layouts und PDF-Vorlagen aus 1.0.0-rc5 bleiben gültig.
+
+### Spalten je Block
+
+- Das Fenster des Assistenten lässt sich auf 1024 × 640 verkleinern. Jede Seite
+  rollt, „Zurück“ und „Weiter“ bleiben sichtbar.
+- Rechts steht eine schmale Spalte **Pflichtangaben** mit Block und Spalte je
+  Feld: grüner Haken und getönte Zeile = zugeordnet, oranges „!“ = fehlt noch,
+  graues „○“ = optional. Sind alle zugeordnet, steht darunter grün „Alle
+  Pflichtangaben zugeordnet“. Die Zeichen sind im dunklen und im hellen Design
+  gut lesbar.
+- Ein Hinweis steht in einer Zeile; den ganzen Text zeigt der Tooltip.
+- Auch im normalen Aufbau zeigt die Vorschau grün „Alle Pflichtangaben
+  zugeordnet“, sobald nichts mehr fehlt.
+
+### Feldliste und Feldnamen
+
+- Die Feldliste beginnt mit der Gruppe **Pflichtangaben** (Bezeichnung, Menge,
+  Einzelpreis, Steuer, Rechnungsnummer, Rechnungsdatum, Name des Käufers).
+  Die übrigen Gruppen folgen aufsteigend nach BT-Nummer; Zusatzfelder ohne
+  eigene BT-Nummer stehen direkt hinter ihrem BT-Feld (z. B. „Name des Käufers
+  (Zeile 2)“ hinter BT-44).
+- Die Feldnamen folgen den Begriffen der EN 16931: **Käufer** und
+  **Verkäufer** statt „Kunde“, zum Beispiel „Name des Käufers“, „Käufer – Ort“,
+  „Kennung des Käufers (Kundennummer)“, „Artikelnummer des Verkäufers“ und
+  „Artikelnummer des Käufers“. Die Tooltips erklären in einfachen Worten. Die
+  Suche findet weiter die alten Wörter wie „Kundenname“; „Käufer“ findet keine
+  Felder des Verkäufers mehr.
+- Profile, Spaltennamen des Standardformats (z. B. `Kundenname`) und alle
+  Dateiformate bleiben unverändert.
+
+### Textzeilen
+
+- Der Schalter **„Vorsätze wie „Beschreibung:“ und „Art.-Nr.“ auf der Rechnung
+  weglassen“** steht jetzt im Schritt **Textzeilen** und wird für jeden Aufbau
+  gespeichert (siehe [Schnellstart: CSV](#3-schnellstart-csv)).
+- Das Textziel „Bezeichnung (BT-153)“ wirkt auch im normalen Aufbau. Eine
+  Leerzeile ergibt dabei keine leere Beschreibung mehr in der XML.
+- Spalten „Artikel“ und „Beschreibung“ werden als Bezeichnung (BT-153) und
+  Beschreibung (BT-154) vorgeschlagen.
+- Der Hinweis „Es gibt keinen Kundenstamm mehr“ erscheint nur noch einmal.
+
 ## Neu in 1.0.0-rc5
 
 1.0.0-rc5 enthält auch alles aus 1.0.0-rc4 (rc4 wurde nicht einzeln veröffentlicht, siehe
@@ -1148,7 +1205,7 @@ verkaeufer:
 
 In der Positionstabelle kannst du jetzt auch diese Spalten zuordnen, alle freiwillig: **Rabatt Betrag**,
 **Rabatt in %**, **Rabattgrund**, **Zuschlag Betrag**, **Zuschlag in %**, **Zuschlaggrund**, **Bestellposition**
-(BT-132), **Artikelnummer des Kunden** (BT-156), **GTIN / EAN** (BT-157) und **Herkunftsland** (BT-159). Die
+(BT-132), **Artikelnummer des Käufers** (BT-156), **GTIN / EAN** (BT-157) und **Herkunftsland** (BT-159). Die
 Spaltenauswahl erklärt jede Spalte im Tooltip. Spaltenüberschriften wie „Rabatt %“, „Ihre Art.-Nr.“, „Bestellpos.“,
 „EAN“ oder „Herkunft“ schlägt die App vor.
 
@@ -1371,13 +1428,13 @@ in der Oberfläche (Du-Form):
   Profile weiter.
 
 Der **Kundenstamm** (eigene `kundenstamm.csv` im Profil) entfällt. Der
-Kundenname (BT-44) ist Pflicht und kommt aus der Quelle; die Kundennummer ist
+Name des Käufers (BT-44) ist Pflicht und kommt aus der Quelle; die Kundennummer ist
 optional. Wer bisher das Ausgabeformat „aus dem Kundenstamm“ genutzt hat,
 trägt die betreffenden Kunden in die XRechnung-Liste ein und schaltet
 „XRechnung zusätzlich erzeugen“ ein. Für die XRechnung muss die
-E-Rechnungsadresse des Kunden (BT-49) in der Quelle stehen; fehlt sie, landet
+elektronische Adresse des Käufers (BT-49) in der Quelle stehen; fehlt sie, landet
 die Rechnung mit Hinweis in „Zu prüfen“. Verglichen wird der ganze
-Kundenname oder dessen erste Zeile, außerdem die Kundennummer.
+Name des Käufers oder dessen erste Zeile, außerdem die Kundennummer.
 
 Ab 1.0.0-rc2 gilt für **Layouts** das Layoutformat 2 (Abschnitt 5). Ein Layout
 aus älteren Versionen (bis 1.0.0-rc1) wird abgelehnt und im Editor neu eingerichtet; das
