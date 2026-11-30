@@ -145,8 +145,10 @@ assert not [k.bt for k in feldkatalog.KATALOG if k.csv and k.bt in _vorhanden], 
 FELDER.extend(feldkatalog.csv_felder())
 FELD = {f[0]: f for f in FELDER}
 
-# Gruppen der Feldliste im Assistenten (rc1).
+# Gruppen der Feldliste im Assistenten (rc1). Ab rc6: zuerst die Pflichtangaben, dann die übrigen Felder in Gruppen,
+# je Gruppe aufsteigend nach BT-Nummer; eigene Zusatzfelder stehen direkt hinter ihrem BT-Feld (``feld_sortierung``).
 GRUPPE_REIHENFOLGE = (
+    "pflicht",
     "position",
     "beleg",
     "kunde",
@@ -159,6 +161,7 @@ GRUPPE_REIHENFOLGE = (
     feldkatalog.GRUPPE,
 )
 GRUPPE_TITEL = {
+    "pflicht": "Pflichtangaben",
     "position": "Position",
     "beleg": "Beleg",
     "kunde": "Kunde / Käufer",
@@ -171,19 +174,21 @@ GRUPPE_TITEL = {
     feldkatalog.GRUPPE: feldkatalog.GRUPPE_TITEL,
 }
 _FELD_GRUPPE_IDS = {
+    # Reihenfolge wie bisher: erst die Zeile (Positionen), dann der Kopf
+    "pflicht": ("BT-153", "BT-129", "BT-146", "steuer", "BT-1", "BT-2", "BT-44"),
     "position": (
-        "BT-153", "BT-129", "BT-146", "steuer", "BT-126", "BT-155", "BT-130", "BT-149",
+        "BT-126", "BT-155", "BT-130", "BT-149",
         "gesamtpreis_position", "ust_position", "BT-148", "BT-147", "BT-138", "BT-136", "BT-139",
         "BT-141", "BT-143", "BT-144", "zeilenart", "BT-154", "BT-127", "BT-156",
         "BT-157", "BT-158", "BT-159", "BT-160", "BT-161", "zeichnungsnummer", "index",
         "BT-132", "BT-133", "BT-128", "BT-134", "BT-135",
     ),
     "beleg": (
-        "BT-1", "BT-2", "BT-72", "BT-73", "BT-74", "belegart", "BT-5", "kurs",
+        "BT-72", "BT-73", "BT-74", "belegart", "BT-5", "kurs",
         "kursdatum", "BT-25", "BT-26", "BT-22", "steuerhinweis",
     ),
     "kunde": (
-        "kundennummer", "BT-44", "kunden_name_2", "kunden_name_3", "BT-50", "hausnummer", "BT-51",
+        "kundennummer", "kunden_name_2", "kunden_name_3", "BT-50", "hausnummer", "BT-51",
         "BT-53", "BT-52", "BT-55", "BT-48", "BT-49", "BT-47",
     ),
     "summen": ("BT-109", "BT-110", "BT-112", "BT-115", "BT-113", "BT-111"),
@@ -561,6 +566,37 @@ def bt_kurz(fid: str) -> str:
     return fid if fid.startswith("BT-") else ""
 
 
+# ab rc6: Eigene Felder ohne eigene BT-Nummer im Standard stehen direkt hinter dem Feld, zu dem sie gehören
+_SORTIER_ANKER = {
+    "ust_position": "gesamtpreis_position",  # USt der Zeile neben dem Nettobetrag der Zeile (BT-131)
+    "zeilenart": "BT-135",  # steuert Nachlass/Zuschlag der Position: direkt vor den Positionsnachlässen (BT-136 ff.)
+    "kurs": "BT-5",  # Umrechnungskurs und Kursdatum hinter der Währung
+    "kursdatum": "kurs",
+}
+
+
+def _bt_zahl(bt: str) -> int:
+    try:
+        return int(bt.split("-")[1])
+    except (IndexError, ValueError):
+        return 10_000
+
+
+def feld_sortierung(fid: str) -> tuple:
+    """Sortierschlüssel der Feldliste (ab rc6): BT-Nummer aufsteigend; eigene Zusatzfelder direkt hinter ihrem
+    BT-Feld (z. B. Namenszeile 2/3 hinter BT-44, Hausnummer hinter BT-50, Kundennummer bei BT-46)."""
+    if fid in _SORTIER_ANKER:
+        basis = feld_sortierung(_SORTIER_ANKER[fid])
+        return basis + (1,)
+    if fid.startswith("BT-"):
+        # Kennungsattribute wie BT-18-1 (Schema) direkt hinter ihrem Feld
+        return (_bt_zahl(fid), 0) + tuple(int(t) for t in fid.split("-")[2:] if t.isdigit())
+    bts = FELD_STANDARD.get(fid, ())
+    if bts:
+        return (max(_bt_zahl(b) for b in bts), 1)
+    return (10_000, 1)
+
+
 def felder_in_gruppe(gruppe: str, *, wiederholend: bool) -> list[str]:
     """Feld-IDs einer Gruppe, Pflichtfelder zuerst. Positionsfelder nur im wiederholenden Block, der Steuerblock
     je Satz nur in einem nicht wiederholenden Block (ab rc3)."""
@@ -569,8 +605,10 @@ def felder_in_gruppe(gruppe: str, *, wiederholend: bool) -> list[str]:
     ids = [f for f in _FELD_GRUPPE_IDS.get(gruppe, ()) if f in FELD]
     if not wiederholend:
         ids = [f for f in ids if FELD[f][2] != "position"]
+    if gruppe == "pflicht":
+        return ids  # feste, gewohnte Reihenfolge: Bezeichnung, Menge, Einzelpreis, Steuer, Nummer, Datum, Käufer
     reihe = list(ids)
-    ids.sort(key=lambda f: (0 if FELD[f][4] else 1, reihe.index(f)))
+    ids.sort(key=lambda f: (feld_sortierung(f), reihe.index(f)))
     return ids
 
 

@@ -63,7 +63,7 @@ def test_suche_gruppen_nicht_waehlbar_und_nicht_verwenden_oben(qapp):
         for i in range(fs.liste.count())
         if not (fs.liste.item(i).flags() & Qt.ItemFlag.ItemIsSelectable)
     ]
-    assert koepfe[0] == "Position"
+    assert koepfe[0] == "Pflichtangaben" and koepfe[1] == "Position"  # ab rc6: Pflichtangaben zuerst
     # ab rc3: der Steuerblock je Satz fehlt in wiederholenden Blöcken (eine Zeile je Satz, nur Kopfblöcke)
     # ab rc4: „Weitere Felder“ ist eingeklappt und sein Kopf ein wählbarer Schalter (Aufklappen), kein Gruppentitel
     assert koepfe == [ce.GRUPPE_TITEL[g] for g in ce.GRUPPE_REIHENFOLGE if g not in ("steuerblock", "weitere")]
@@ -151,7 +151,7 @@ def test_eine_zeile_je_position_hat_suche_und_gruppen(fenster, qapp):
     gesperrt = [
         b.itemText(i) for i in range(b.count()) if not b.model().item(i).isEnabled()
     ]
-    assert gesperrt[0] == "Position" and "Kunde / Käufer" in gesperrt
+    assert gesperrt[:2] == ["Pflichtangaben", "Position"] and "Kunde / Käufer" in gesperrt  # ab rc6
     # Spalte wählen, über die Suche zuordnen
     leer = next(j for j, x in enumerate(d.spalten) if not x.currentData())
     d._map_spalte_waehlen(leer)
