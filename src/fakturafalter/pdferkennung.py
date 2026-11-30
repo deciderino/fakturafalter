@@ -71,24 +71,25 @@ STANDARD = {
     "nur_pdf_ab": 5,
 }
 _KAEUFER_NAMEN = {
-    "BT-44": "Kundenname",
-    "BT-50": "Straße des Kunden",
-    "BT-51": "Adresszusatz des Kunden",
-    "BT-53": "PLZ des Kunden",
-    "BT-52": "Ort des Kunden",
-    "BT-55": "Land des Kunden",
-    "BT-48": "USt-IdNr. des Kunden",
-    "BT-47": "Registernummer des Kunden",
-    "BT-49": "E-Mail-Adresse des Kunden für E-Rechnungen",
-    "BT-56": "Ansprechpartner des Kunden",
-    "BT-57": "Telefon des Kunden",
-    "BT-58": "E-Mail des Kunden",
+    # ab rc6 (t280u): Begriffe des Standards (Käufer); Tooltips erklären in einfachen Worten
+    "BT-44": "Name des Käufers",
+    "BT-50": "Straße des Käufers",
+    "BT-51": "Adresszusatz des Käufers",
+    "BT-53": "PLZ des Käufers",
+    "BT-52": "Ort des Käufers",
+    "BT-55": "Land des Käufers",
+    "BT-48": "USt-IdNr. des Käufers",
+    "BT-47": "Registernummer des Käufers",
+    "BT-49": "Elektronische Adresse des Käufers",
+    "BT-56": "Ansprechpartner des Käufers",
+    "BT-57": "Telefon des Käufers",
+    "BT-58": "E-Mail des Käufers",
 }
 ZUSATZFELDER = {
-    "kundennummer": "Kundennummer",
+    "kundennummer": "Kennung des Käufers (Kundennummer)",
     "BT-13": "Bestellnummer",
     "BT-20": "Zahlungsbedingung",
-    **{f: _KAEUFER_NAMEN.get(f, f"Kunde {f}") for f in KAEUFER_FELDER},
+    **{f: _KAEUFER_NAMEN.get(f, f"Käufer {f}") for f in KAEUFER_FELDER},
     # ab 0.9.7: Steuer-Sonderfälle, Leitweg-ID, Fremdwährung
     "steuerhinweis": "Steuerhinweis",
     "BT-10": "Leitweg-ID",
@@ -107,7 +108,7 @@ FREIE_FELDER: dict[str, tuple[str, str]] = {
     "BT-15": ("Wareneingangsnummer", "text"),
     "BT-17": ("Vergabe-/Losnummer", "text"),
     "BT-18": ("Objektkennung", "text"),
-    "BT-19": ("Buchungsreferenz des Kunden (Kostenstelle)", "text"),
+    "BT-19": ("Buchungsreferenz des Käufers (Kostenstelle)", "text"),
     "BT-115": ("Zahlbetrag", "betrag"),
     "BT-113": ("Bereits gezahlt (Anzahlung)", "betrag"),
     "BT-83": ("Verwendungszweck", "text"),
@@ -116,7 +117,7 @@ FREIE_FELDER: dict[str, tuple[str, str]] = {
     "BT-78": ("Lieferanschrift – PLZ", "text"),
     "BT-77": ("Lieferanschrift – Ort", "text"),
     "BT-22": ("Bemerkung zur Rechnung", "text"),
-    "BT-49": ("E-Rechnungsadresse des Kunden", "text"),
+    "BT-49": ("Elektronische Adresse des Käufers", "text"),
 }
 # ab rc4: die Felder des Feldkatalogs, die im Druck stehen können (Fälligkeitsdatum, Rundungsbetrag, Handelsname, …)
 FREIE_FELDER.update(feldkatalog.pdf_felder())
@@ -133,7 +134,7 @@ FREIE_GRUPPEN: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Summenblock", SUMMEN_ZUSATZ),
     ("Zahlung", ("BT-9", "BT-115", "BT-113", "BT-114", "BT-83", "BT-82")),
     ("Lieferanschrift", ("BT-70", "BT-75", "BT-78", "BT-77", "BT-76", "BT-165", "BT-79", "BT-71")),
-    ("Kunde", ("BT-45", "BT-54", "BT-57", "BT-58")),
+    ("Käufer", ("BT-45", "BT-54", "BT-57", "BT-58")),
     ("Sonstiges", ("BT-22", "BT-49")),
 )
 assert {f for _g, fs in FREIE_GRUPPEN for f in fs} == set(FREIE_FELDER), "jedes freie Feld steht in genau einer Gruppe"
@@ -722,7 +723,7 @@ def feldtyp(feld: str) -> str:
 
 def feldname(feld: str) -> str:
     if feld == ANSCHRIFT_BLOCK:
-        return "Anschrift des Kunden"
+        return "Anschrift des Käufers"
     if feld in BELEG_NAMEN:
         return BELEG_NAMEN[feld]
     if feld in PRUEFFELDER:

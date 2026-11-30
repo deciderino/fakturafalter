@@ -166,10 +166,10 @@ def test_fehlende_pflicht_kundenname():
         "steuer": "USt",
     }
     fehlt = ce.fehlende_pflicht(basis)
-    assert any("Kunde" in x or "Kunden" in x for x in fehlt)
+    assert any("Käufer" in x for x in fehlt)
     assert not ce.fehlende_pflicht({**basis, "BT-44": "Name"})
     # Kundennummer allein ersetzt den Pflicht-Kundennamen nicht
-    assert any("Kundenname" in x or "Kunde" in x for x in ce.fehlende_pflicht({**basis, "kundennummer": "Knr"}))
+    assert any("Name des Käufers" in x for x in ce.fehlende_pflicht({**basis, "kundennummer": "Knr"}))
 
 
 

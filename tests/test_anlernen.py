@@ -1212,8 +1212,8 @@ def test_zaehler_grund_klartext():
         == ""
     )
     assert g({"BT-2": False, "positionen": True}) == "Rechnungsdatum geändert"
-    assert g({"BT-44": False, "positionen": True}) == "Kundenname geändert"
-    assert g({"kaeufer_block": False}) == "Anschrift des Kunden geändert"
+    assert g({"BT-44": False, "positionen": True}) == "Name des Käufers geändert"
+    assert g({"kaeufer_block": False}) == "Anschrift des Käufers geändert"
     assert g({"BT-1": True, "positionen": False, "_position": 3}) == "Position 3 geändert"
     assert g({"positionen": False, "_position": 0}) == "Anzahl der Positionen geändert"
     assert not re.search(r"BT-\d", g({"BT-20": False}))

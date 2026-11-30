@@ -148,7 +148,7 @@ SPALTEN_TIPP = {
     "BT-143": "Zuschlag auf diese Position in Prozent (BT-143).",
     "BT-144": "Grund des Zuschlags auf diese Position (BT-144), z. B. Mindermengenzuschlag.",
     "BT-132": "Position in der Bestellung des Kunden (BT-132). Die Bestellnummer selbst ist ein Kopffeld (BT-13).",
-    "BT-156": "Artikelnummer, die der Kunde für den Artikel verwendet (BT-156). Deine eigene ist „Artikelnummer“.",
+    "BT-156": "Artikelnummer, die der Kunde für den Artikel verwendet (BT-156). Deine eigene ist „Artikelnummer des Verkäufers“.",
     "BT-157": "GTIN bzw. EAN des Artikels (BT-157), 8, 12, 13 oder 14 Ziffern. Eine andere Kennung geht nach "
     "„Zu prüfen“.",
     "BT-159": "Herkunftsland des Artikels (BT-159), als Code wie DE oder als Name wie Deutschland.",

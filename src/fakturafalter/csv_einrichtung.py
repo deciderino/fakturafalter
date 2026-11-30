@@ -32,18 +32,18 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-1", "Rechnungsnummer", "kopf", "text", True),
     ("BT-2", "Rechnungsdatum", "kopf", "datum", True),
     ("BT-72", "Leistungs- oder Lieferdatum", "kopf", "datum", False),
-    ("kundennummer", "Kundennummer", "kopf", "text", False),
-    ("BT-44", "Kundenname (Zeile 1)", "kopf", "text", True),
-    ("kunden_name_2", "Kundenname (Zeile 2)", "kopf", "text", False),
-    ("kunden_name_3", "Kundenname (Zeile 3)", "kopf", "text", False),
-    ("BT-50", "Kunde – Straße", "kopf", "text", False),
-    ("hausnummer", "Kunde – Hausnummer", "kopf", "text", False),  # ab rc3 (S3.4): wird an die Straße gehängt
-    ("BT-51", "Kunde – Adresszusatz", "kopf", "text", False),
-    ("BT-53", "Kunde – PLZ", "kopf", "text", False),
-    ("BT-52", "Kunde – Ort", "kopf", "text", False),
-    ("BT-55", "Kunde – Land", "kopf", "text", False),
-    ("BT-48", "Kunde – USt-IdNr.", "kopf", "text", False),
-    ("BT-49", "E-Rechnungsadresse des Kunden", "kopf", "text", False),
+    ("kundennummer", "Kennung des Käufers (Kundennummer)", "kopf", "text", False),
+    ("BT-44", "Name des Käufers (Zeile 1)", "kopf", "text", True),
+    ("kunden_name_2", "Name des Käufers (Zeile 2)", "kopf", "text", False),
+    ("kunden_name_3", "Name des Käufers (Zeile 3)", "kopf", "text", False),
+    ("BT-50", "Käufer – Straße", "kopf", "text", False),
+    ("hausnummer", "Käufer – Hausnummer", "kopf", "text", False),  # ab rc3 (S3.4): wird an die Straße gehängt
+    ("BT-51", "Käufer – Adresszusatz", "kopf", "text", False),
+    ("BT-53", "Käufer – PLZ", "kopf", "text", False),
+    ("BT-52", "Käufer – Ort", "kopf", "text", False),
+    ("BT-55", "Käufer – Land", "kopf", "text", False),
+    ("BT-48", "Käufer – USt-IdNr.", "kopf", "text", False),
+    ("BT-49", "Elektronische Adresse des Käufers", "kopf", "text", False),
     ("BT-10", "Leitweg-ID / Käuferreferenz", "kopf", "text", False),
     ("BT-13", "Bestellnummer", "kopf", "text", False),
     ("BT-112", "Rechnungsbetrag brutto", "kopf", "zahl", False),
@@ -62,7 +62,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("skonto_basisbetrag_2", "Skonto-Basisbetrag 2", "kopf", "zahl", False),
     ("zahlungsziel_tage", "Zahlungsziel (netto, ohne Skonto)", "kopf", "tage", False),
     ("BT-126", "Positionsnummer", "position", "text", False),
-    ("BT-155", "Artikelnummer", "position", "text", False),
+    ("BT-155", "Artikelnummer des Verkäufers", "position", "text", False),
     ("BT-153", "Bezeichnung der Position", "position", "text", True),
     ("BT-129", "Menge", "position", "zahl", True),
     ("BT-130", "Einheit", "position", "text", False),
@@ -93,7 +93,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-113", "Bereits gezahlt (Anzahlung)", "kopf", "zahl", False),
     ("zahlungsart", "Zahlungsart (Überweisung/Lastschrift)", "kopf", "text", False),
     ("BT-89", "Mandatsreferenz (Lastschrift)", "kopf", "text", False),
-    ("BT-91", "IBAN des Kunden (Lastschrift)", "kopf", "text", False),
+    ("BT-91", "IBAN des Käufers (Lastschrift)", "kopf", "text", False),
     ("BT-90", "Gläubiger-ID (Lastschrift)", "kopf", "text", False),
     ("BT-83", "Verwendungszweck", "kopf", "text", False),
     ("BT-22", "Bemerkung zur Rechnung", "kopf", "text", False),
@@ -104,7 +104,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-15", "Wareneingangsnummer", "kopf", "text", False),
     ("BT-17", "Vergabe-/Losnummer", "kopf", "text", False),
     ("BT-18", "Objektkennung", "kopf", "text", False),
-    ("BT-19", "Buchungsreferenz des Kunden (Kostenstelle)", "kopf", "text", False),
+    ("BT-19", "Buchungsreferenz des Käufers (Kostenstelle)", "kopf", "text", False),
     ("BT-70", "Lieferanschrift – Name", "kopf", "text", False),
     ("BT-75", "Lieferanschrift – Straße", "kopf", "text", False),
     ("liefer_hausnummer", "Lieferanschrift – Hausnummer", "kopf", "text", False),  # ab rc3 (S3.4)
@@ -115,7 +115,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-124", "Link auf Unterlage", "kopf", "text", False),
     ("BT-127", "Positionstext / Notiz", "position", "text", False),
     ("BT-154", "Artikelbeschreibung (lang)", "position", "text", False),
-    ("BT-156", "Artikelnummer des Kunden", "position", "text", False),
+    ("BT-156", "Artikelnummer des Käufers", "position", "text", False),
     ("BT-157", "GTIN / EAN", "position", "text", False),
     ("BT-158", "Warengruppe / Klassifizierung", "position", "text", False),
     ("BT-159", "Ursprungsland", "position", "text", False),
@@ -132,7 +132,7 @@ FELDER: list[tuple[str, str, str, str, bool]] = [
     ("BT-143", "Zuschlag % (Position)", "position", "prozent", False),
     ("BT-144", "Zuschlaggrund (Position)", "position", "text", False),
     # ab 0.9.7: Steuer-Sonderfälle und Fremdwährung
-    ("BT-47", "Kunde – Handelsregister / Registernummer", "kopf", "text", False),
+    ("BT-47", "Käufer – Handelsregister / Registernummer", "kopf", "text", False),
     ("steuerhinweis", "Steuerhinweis (z. B. Reverse Charge)", "kopf", "text", False),
     ("BT-5", "Währung", "kopf", "text", False),
     ("kurs", "Umrechnungskurs (1 EUR = … Fremdwährung)", "kopf", "zahl", False),
@@ -164,7 +164,7 @@ GRUPPE_TITEL = {
     "pflicht": "Pflichtangaben",
     "position": "Position",
     "beleg": "Beleg",
-    "kunde": "Kunde / Käufer",
+    "kunde": "Käufer",
     "summen": "Summen und Steuer",
     "steuerblock": "Steuer je Steuersatz (eine Zeile je Satz)",
     "nachlass": "Nachlässe und Zuschläge der Rechnung",
@@ -240,11 +240,11 @@ FELD_TOOLTIP = {
         "(wird später zugeordnet). Nicht die Summe USt. In Exporten oft „USt-Satz“."
     ),
     "BT-44": (
-        "Name oder Firma in der Anschrift, erste Zeile. In Exporten oft Kunde1 oder "
-        "Kundenbezeichnung 1."
+        "Der Kunde, an den die Rechnung geht: Name oder Firma in der Anschrift, erste Zeile. In Exporten oft "
+        "Kunde1 oder Kundenbezeichnung 1."
     ),
-    "kunden_name_2": "Weitere Namenszeile, z. B. Abteilung oder z. Hd. Nicht die Straße.",
-    "kunden_name_3": "Dritte Namenszeile. Nicht die Straße.",
+    "kunden_name_2": "Weitere Namenszeile des Kunden, z. B. Abteilung oder z. Hd. Nicht die Straße.",
+    "kunden_name_3": "Dritte Namenszeile des Kunden. Nicht die Straße.",
     "BT-1": (
         "Eindeutige Nummer des Belegs. In manchen Exporten „Belegname“, „Belegnummer“ oder „Belegnr“."
     ),
@@ -274,7 +274,7 @@ FELD_TOOLTIP = {
     "BT-129": "Abgerechnete Menge der Zeile, z. B. 4 oder 4,00.",
     "BT-130": "Mengeneinheit, z. B. Stück oder Stunde. Kann später einem Code zugeordnet werden.",
     "kundennummer": "Nummer des Kunden in der Warenwirtschaft (Käuferkennung, BT-46). Optional.",
-    "BT-155": "Eure Artikel- oder Leistungsnummer, z. B. ART-1042.",
+    "BT-155": "Deine eigene Artikel- oder Leistungsnummer (du bist der Verkäufer), z. B. ART-1042.",
 }
 
 
@@ -364,8 +364,9 @@ FELD_TOOLTIP.update(
 
 FELD_TOOLTIP.update(feldkatalog.tooltips())  # ab rc4
 
-# Offizielle Bezeichnungen nach EN 16931-1 (deutsche Fassung / englisch), rc2. Unsere Labels bleiben
-# verständlich („Kunde – Ort“); im Tooltip steht zusätzlich der Name im Standard.
+# Offizielle Bezeichnungen nach EN 16931-1 (deutsche Fassung / englisch), rc2. Ab rc6 (t280u) folgen die Labels den
+# Begriffen des Standards („Käufer – Ort“, „Name des Käufers“); der Tooltip erklärt in einfachen Worten und nennt am
+# Ende den Namen im Standard.
 STANDARD_NAME: dict[str, tuple[str, str]] = {
     "BT-1": ("Rechnungsnummer", "Invoice number"),
     "BT-2": ("Rechnungsdatum", "Invoice issue date"),
@@ -643,7 +644,7 @@ def suche_felder(frage: str, *, wiederholend: bool, weitere: bool = True) -> lis
             std = _such(" ".join(" ".join((bt, *STANDARD_NAME.get(bt, ()))) for bt in standard_bts(fid)))
             rolle = _such(_KUNDE_KAEUFER.get(fid, ""))
             if "verkaeufer" not in q:  # „Käufer“ soll nicht über „Verkäufer“ treffen
-                tip, std, rolle = (x.replace("verkaeufer", "-") for x in (tip, std, rolle))
+                label, tip, std, rolle = (x.replace("verkaeufer", "-") for x in (label, tip, std, rolle))
             if (
                 q in label
                 or q in tip
@@ -1318,7 +1319,7 @@ UNGENUTZT_HINWEIS = (
 
 
 def _klingt_wie(q: str, fid: str) -> bool:
-    """Spaltenname (normalisiert) gleicht dem Feldnamen, einem Teil davon („Telefon“ = „Kunde – Telefon“, „Warengruppe“ =
+    """Spaltenname (normalisiert) gleicht dem Feldnamen, einem Teil davon („Telefon“ = „Käufer – Telefon“, „Warengruppe“ =
     „Warengruppe / Klassifizierung“) oder einem langen Stichwort. Kurze Wörter („Netto“, „Zahlung“) zählen nicht."""
     name = FELD[fid][1]
     teile = {_such(name)} | {_such(t) for t in re.split(r"\s[–/]\s", name)} | {_such(re.sub(r"\s*\(.*?\)", "", name))}

@@ -69,7 +69,7 @@ FELDER: dict[str, tuple[str, str, bool]] = {
     "BT-112": ("Bruttobetrag", "betrag", True),
     "BT-20": ("Fälligkeit oder Zahlungsbedingung", "text", False),
     "BT-13": ("Bestellnummer (freiwillig)", "text", False),
-    "kundennummer": ("Kundennummer (freiwillig)", "text", False),
+    "kundennummer": ("Käufer: Kundennummer (freiwillig)", "text", False),
     # Gutschrift: nur über einen Rahmen um den Titel bzw. die Bezugszeile (keine Suche auf der ganzen Seite)
     "BT-3": ("Belegart: Titel im Druck (freiwillig)", "text", False),
     "BT-25": ("Bezug: Nummer der Ursprungsrechnung (bei Gutschrift)", "text", False),
@@ -189,7 +189,7 @@ SPALTEN: dict[str, str] = {
     "BT-149": "Preiseinheit (z. B. pro 100)",
     "gesamt": "Gesamt",
     "steuer": "USt-Satz",
-    "BT-155": "Artikelnummer",
+    "BT-155": "Artikelnummer des Verkäufers",
     "BT-126": "Positionsnummer",
     # ab rc4 (L08): weitere Spalten, alle freiwillig
     "BT-136": "Rabatt Betrag",
@@ -199,7 +199,7 @@ SPALTEN: dict[str, str] = {
     "BT-143": "Zuschlag in %",
     "BT-144": "Zuschlaggrund",
     "BT-132": "Bestellposition",
-    "BT-156": "Artikelnummer des Kunden",
+    "BT-156": "Artikelnummer des Käufers",
     "BT-157": "GTIN / EAN",
     "BT-159": "Herkunftsland",
     "ignorieren": "ignorieren",

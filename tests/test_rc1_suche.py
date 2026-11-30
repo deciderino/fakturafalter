@@ -109,7 +109,7 @@ def test_pflichtkarte_dieselben_woerter_wie_liste():
     fehlt = ce.fehlende_pflicht({})
     labels = {ce.FELD[f][1] for f in ce.FELD if ce.FELD[f][4]}
     assert set(fehlt) == labels
-    assert "Kundenname (Zeile 1)" in fehlt and "Kundennummer" not in " ".join(fehlt)
+    assert "Name des Käufers (Zeile 1)" in fehlt and "Kundennummer" not in " ".join(fehlt)
 
 
 @pytest.mark.parametrize(
@@ -151,7 +151,7 @@ def test_eine_zeile_je_position_hat_suche_und_gruppen(fenster, qapp):
     gesperrt = [
         b.itemText(i) for i in range(b.count()) if not b.model().item(i).isEnabled()
     ]
-    assert gesperrt[:2] == ["Pflichtangaben", "Position"] and "Kunde / Käufer" in gesperrt  # ab rc6
+    assert gesperrt[:2] == ["Pflichtangaben", "Position"] and "Käufer" in gesperrt  # ab rc6
     # Spalte wählen, über die Suche zuordnen
     leer = next(j for j, x in enumerate(d.spalten) if not x.currentData())
     d._map_spalte_waehlen(leer)

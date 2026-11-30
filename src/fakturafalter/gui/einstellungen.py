@@ -997,7 +997,7 @@ class Einstellungen(QDialog):
         box.setText(
             _(
                 "Eine CSV-Vorlage im Standardformat speichern (UTF-8 mit BOM, Semikolon). "
-                "Absender muss gepflegt sein; der Kundenname steht in der CSV."
+                "Absender muss gepflegt sein; der Name des Käufers steht in der CSV."
             )
         )
         b_min = box.addButton(_("Minimal"), QMessageBox.ActionRole)
@@ -1332,8 +1332,8 @@ class Einstellungen(QDialog):
         v.addWidget(
             lbl(
                 _(
-                    "Ist der Schalter an, bekommt jede Rechnung, deren Kundenname oder "
-                    "Kundennummer in der Liste steht, zusätzlich zum ZUGFeRD-PDF eine "
+                    "Ist der Schalter an, bekommt jede Rechnung, deren Käufer (Name oder "
+                    "Kundennummer) in der Liste steht, zusätzlich zum ZUGFeRD-PDF eine "
                     "XRechnung (CII). Die Leitweg-ID (BT-10) ist optional und wird gesetzt, "
                     "wenn die Datei keine mitbringt. Lokal prüft Fakturafalter mit KoSIT."
                 ),
@@ -1344,7 +1344,7 @@ class Einstellungen(QDialog):
         self.t_xr = QTableWidget(0, 3)
         self.t_xr.setObjectName("xrechnung_liste")
         self.t_xr.setHorizontalHeaderLabels(
-            [_("Kundenname"), _("Kundennummer"), _("Leitweg-ID (optional)")]
+            [_("Name des Käufers"), _("Kennung des Käufers (Kundennummer)"), _("Leitweg-ID (optional)")]
         )
         self.t_xr.verticalHeader().setVisible(False)
         self.t_xr.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)

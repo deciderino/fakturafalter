@@ -267,7 +267,7 @@ class _Assistent(QDialog):
     def _probe_tabelle(self) -> QTableWidget:
         t = QTableWidget(0, 4)
         t.setObjectName("probe")
-        t.setHorizontalHeaderLabels([_("Rechnung"), _("Kunde"), _("Brutto"), _("Ergebnis")])
+        t.setHorizontalHeaderLabels([_("Rechnung"), _("Käufer"), _("Brutto"), _("Ergebnis")])
         h = t.horizontalHeader()
         for j in range(3):
             h.setSectionResizeMode(j, QHeaderView.ResizeMode.ResizeToContents)

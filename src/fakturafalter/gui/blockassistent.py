@@ -42,7 +42,7 @@ TYPEN = ("kopf", "positionen", "summen", "zahlung", "lieferung")
 def typ_name(typ: str) -> str:
     return {
         "kopf": _("Kopf"),
-        "kunde": _("Kunde"),
+        "kunde": _("Käufer"),
         "beleg": _("Beleg"),
         "positionen": _("Positionen"),
         "summen": _("Summen"),
@@ -643,7 +643,7 @@ class Legende(QWidget):
                 w.deleteLater()
         pal = thema.block_palette(self._hell)
         for typ, label in (
-            ("kopf", _("Kopf / Kunde / Beleg")),
+            ("kopf", _("Kopf / Käufer / Beleg")),
             ("positionen", _("Positionen (wiederholend)")),
             ("summen", _("Summen")),
         ):
@@ -1472,7 +1472,7 @@ PFLICHT_SICHT = (
     ("steuer", "Steuersatz oder Steuerschlüssel"),
     ("BT-1", "Rechnungsnummer"),
     ("BT-2", "Rechnungsdatum"),
-    ("BT-44", "Kundenname"),
+    ("BT-44", "Name des Käufers"),
 )
 PFLICHT_BREITE = 270
 

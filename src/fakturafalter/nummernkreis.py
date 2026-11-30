@@ -54,7 +54,7 @@ PLATZHALTER = {
     "tag": "Tag des Rechnungsdatums (01–31)",
     "datum": "Rechnungsdatum JJJJ-MM-TT",
     "kundennummer": "Kundennummer",
-    "kunde": "Name des Kunden (gekürzt)",
+    "kunde": "Name des Käufers (gekürzt)",
     "belegart": "Belegart (Rechnung, Gutschrift …)",
     "belegart_kurz": "Belegart kurz (RE, GS, KO …)",
 }

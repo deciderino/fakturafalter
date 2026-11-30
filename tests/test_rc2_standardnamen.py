@@ -37,7 +37,7 @@ def test_jedes_bt_feld_hat_standardnamen():
 def test_tooltip_endet_mit_standard():
     assert ce.tooltip("BT-52").endswith("Im Standard: BT-52 Ort des Käufers (Buyer city)")
     assert ce.tooltip("BT-52").startswith("Ort des Kunden.")
-    assert ce.FELD["BT-52"][1] == "Kunde – Ort"  # Label bleibt verständlich
+    assert ce.FELD["BT-52"][1] == "Käufer – Ort"  # ab rc6: Begriff des Standards
     assert ce.tooltip("kundennummer").endswith("BT-46 Kennung des Käufers (Buyer identifier)")
     assert ce.standard_zeile("BT-52", "en") == "In the standard: BT-52 Buyer city"
     for fid in ce.FELD:
@@ -75,7 +75,7 @@ def test_feldsuche_zeigt_bt_grau(qapp):
         if fid:
             gefunden[fid] = (it.text(), it.data(BT_ROLLE), it.toolTip())
     text, bt, tip = gefunden["BT-52"]
-    assert text == "Kunde – Ort" and bt == "BT-52" and tip.endswith("(Buyer city)")
+    assert text == "Käufer – Ort" and bt == "BT-52" and tip.endswith("(Buyer city)")
     assert gefunden["kundennummer"][1] == ""
     fs.suche.setText("Buyer city")
     sichtbar = [fs.liste.item(i).data(Qt.ItemDataRole.UserRole) for i in range(fs.liste.count())]
