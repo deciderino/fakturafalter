@@ -428,7 +428,7 @@ def lesen(
                 if erste.lower() not in t.lower():
                     r.hinweis(
                         "warnung",
-                        f"Anschrift im Druck passt nicht zum erkannten Kundennamen ({r.kaeufer.name})",
+                        f"Anschrift im Druck passt nicht zum erkannten Namen des Käufers ({r.kaeufer.name})",
                         feld,
                     )
         rechnungen.append(r)

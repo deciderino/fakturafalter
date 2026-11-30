@@ -147,5 +147,5 @@ def test_xrechnung_ohne_e_rechnungsadresse_zur_pruefung(konfig):
     assert lauf.ergebnisse
     for e in lauf.ergebnisse:
         assert e.status == "pruefen"
-        assert any("E-Rechnungsadresse des Kunden (BT-49) fehlt" in h for h in e.hinweise), e.hinweise
+        assert any("elektronische Adresse des Käufers (BT-49) fehlt" in h for h in e.hinweise), e.hinweise
         assert not [p for p in e.dateien if str(p).endswith(".xml")]

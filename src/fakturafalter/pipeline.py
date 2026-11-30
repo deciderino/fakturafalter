@@ -517,7 +517,7 @@ def xrechnung_vorpruefen(r: Rechnung, k: Konfig) -> bool:
         if not any(getattr(h, "feld", None) == "BT-49" for h in r.hinweise):
             melden(
                 "pruefen",
-                "XRechnung vorgesehen, aber die E-Rechnungsadresse des Kunden (BT-49) fehlt.",
+                "XRechnung vorgesehen, aber die elektronische Adresse des Käufers (BT-49) fehlt.",
                 "BT-49",
             )
         return True

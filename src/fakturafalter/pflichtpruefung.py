@@ -300,9 +300,9 @@ def _lastschrift(r: Rechnung, k: Kontext):
         yield "BT-90", ("Zahlung per Lastschrift, aber die Gläubiger-ID (BT-90) fehlt – im Absenderprofil "
                         "eintragen (XRechnung BR-DE-30).")
     if _leer(z.lastschrift_iban):
-        yield "BT-91", "Zahlung per Lastschrift, aber die IBAN des Kunden (BT-91) fehlt (XRechnung BR-DE-31)."
+        yield "BT-91", "Zahlung per Lastschrift, aber die IBAN des Käufers (BT-91) fehlt (XRechnung BR-DE-31)."
     elif not iban_gueltig(z.lastschrift_iban):
-        yield "BT-91", f"IBAN des Kunden (BT-91) „{z.lastschrift_iban}“ ist ungültig."
+        yield "BT-91", f"IBAN des Käufers (BT-91) „{z.lastschrift_iban}“ ist ungültig."
 
 
 @regel("korrektur_bezug", "alle", "Gutschrift/Rechnungskorrektur 381/384 nennt die Ursprungsrechnung (BG-3)")

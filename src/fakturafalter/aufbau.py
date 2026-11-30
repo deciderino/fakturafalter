@@ -601,7 +601,7 @@ def rechnung_bauen(
             r.hinweis(
                 "pruefen",
                 (
-                    f"Lieferland {la.land} weicht vom Land des Kunden ab – bitte die vollständige "
+                    f"Lieferland {la.land} weicht vom Land des Käufers ab – bitte die vollständige "
                     "Lieferanschrift (Name, Straße, PLZ, Ort) angeben."
                 ),
                 "BT-80",
@@ -814,7 +814,7 @@ def _namenszeilen(r: Rechnung, wert) -> None:
     if not z1:
         r.hinweis(
             "pruefen",
-            "Kundenname (Zeile 1) fehlt, obwohl Zeile 2 oder 3 belegt ist "
+            "Name des Käufers (Zeile 1) fehlt, obwohl Zeile 2 oder 3 belegt ist "
             "(Zeile 1 ist Pflicht; Zeile 2/3 rückt nicht nach oben)",
             "BT-44",
         )
@@ -1110,8 +1110,8 @@ def _xrechnung_aus_liste(r: Rechnung, konfig: Konfig) -> None:
         # XRechnung 3.0 verlangt die elektronische Adresse des Käufers (PEPPOL-EN16931-R010)
         r.hinweis(
             "pruefen",
-            "XRechnung vorgesehen (Kunde steht in der XRechnung-Liste), aber die "
-            "E-Rechnungsadresse des Kunden (BT-49) fehlt. Bitte in der Quelle ergänzen, "
+            "XRechnung vorgesehen (Käufer steht in der XRechnung-Liste), aber die "
+            "elektronische Adresse des Käufers (BT-49) fehlt. Bitte in der Quelle ergänzen, "
             "z. B. Spalte „E-Rechnungsadresse“.",
             "BT-49",
         )
