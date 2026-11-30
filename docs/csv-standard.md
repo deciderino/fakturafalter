@@ -26,6 +26,7 @@ Versionsgeschichte (§ 10) drehen muss:
 | **verfügbar ab 1.0.0-rc2** | BT-Nummern als Spaltennamen, Excel (`.xlsx`) und LibreOffice Calc (`.ods`) über ein Profil. |
 | **ab 1.0.0-rc4** | Summenregel (Quelle hat Vorrang, fehlende Umsatzsteuer wird berechnet, § 6), weitere Felder über den Assistenten (§ 4.9), Belegarten 389, 875, 876, 877. |
 | **ab 1.0.0-rc5** | Keine Änderung am CSV-Format. Ein fester Belegrabatt oder -zuschlag ohne Steuersatz bei mehreren Sätzen wird über einen Steuerblock je Steuersatz aufgelöst, wenn das eindeutig ist (§ 4.7). |
+| **ab 1.0.0-rc7** | Keine Änderung am Standardformat: die Spalte `Rechnungsnummer` bleibt hier Pflicht. Neu nur für eigene Profile aus dem Assistenten: ohne Spalte für die Rechnungsnummer gilt der Dateiname (eine Datei = eine Rechnung), siehe [csv-format.md](csv-format.md#rechnungsnummer-aus-dem-dateinamen-ab-100-rc7). |
 | **geplant, später** | Beschlossen, aber noch nicht in der aktuellen Lieferung (nach 1.0). |
 | **nicht unterstützt** | Wird nicht umgesetzt, siehe § 8 (früher: nicht vorgesehen). |
 
@@ -642,8 +643,7 @@ Strukturiertes Skonto (§ 4.6) und das eingebaute Standardprofil sind
 - **Bruttopreise** in Nettopreise umrechnen (der Assistent warnt bei „brutto“
   oder „inkl.“ im Spaltennamen), **Breitformat** (Positionen nebeneinander in
   einer Zeile), **mehrere Absender** in einem Export, **Stücklisten**, **Zahl und
-  Text in einer Zelle** („10 Stk“), **getrennte Kopf- und Positionsdateien**,
-  **Rechnungsnummer aus dem Dateinamen**.
+  Text in einer Zelle** („10 Stk“), **getrennte Kopf- und Positionsdateien**.
 - **Eine eigene Schrift gegen eine gleichnamige austauschen**, ohne die App neu
   zu starten (Layout-Editor).
 

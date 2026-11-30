@@ -232,6 +232,18 @@ wenn der Sichtteil neu aufgebaut wird: CSV/XML ohne Druck oder Einstellungen →
   in `absender_profile`), Bilder und Briefpapier liegen im Ordner `layout/` daneben. Ohne Block gilt das bisherige
   Layout unverändert; „Zurücksetzen auf Standard“ entfernt den Block. Beispiel: [beispiele/layout/](../beispiele/layout/).
 
+## Rechnungsnummer aus dem Dateinamen (ab 1.0.0-rc7)
+
+`adapter_csv.nummer_aus_dateiname(profil)`: kein BT-1 in `felder`, `bloecke` oder `saetze` und kein
+`aufbau.rechnung_schluessel` (außer `fortlaufend`) → BT-1 = `Path.stem`, NFC, getrimmt, sonst unverändert
+(KoSIT 1.6.3/XRechnung 3.0.2 kennen für BT-1 nur BR-02 „nicht leer“ und CII-DT-001; Umlaute, Leerzeichen,
+Sonderzeichen und 300 Zeichen wurden offline ohne Meldung angenommen). Herkunft `dateiname:<Datei>`, Info-Hinweis an
+BT-1. Mehr als eine Rechnung in der Datei → `ProfilFehler` (Dateifehler, nichts erzeugt). Abweichende Kopfwerte
+bekommen den Zusatz „stehen mehrere Rechnungen in der Datei?“. Doppelte: unverändert (`nummer_einmalig`, Ausgabe
+existiert → „prüfen“; gleicher Stamm im Lauf → Fehler). Nummernkreis-Regeln gelten unverändert. Assistent:
+`fehlende_pflicht` ohne BT-1 (`MIT_ERSATZ`), Pflichtspalte „✓ aus dem Dateinamen“, Hinweiszeile.
+*nicht unterstützt:* PDF/XML-Eingang, eingebautes Standardprofil.
+
 ## Rechnungsnummer und Dateiname (ab 0.9.5)
 
 `optionen.nummernkreise.{rechnung,gutschrift}` mit `pruefmuster`, `luecken_warnen`, `dateiname`,
@@ -242,6 +254,8 @@ Formatprüfung – wie bisher.
 - Prüfmuster → Pflichtregel `nummer_muster` (Stufe „prüfen“ an BT-1). Ungültiges Muster ebenfalls „prüfen“.
 - Lückenwarnung (Stufe „warnung“): Vorgänger = größte bekannte Nummer desselben Kreises aus `protokoll.tsv` und
   dem laufenden Stapel; der letzte `#`-Block ist der Zähler, alles andere (Jahr, Präfix) der Kreis.
+- Ohne Dateinamen-Muster: `<Nummer>_zugferd.pdf`; ab 1.0.0-rc7 auch hier Umlaute umschreiben (ä → ae, ß → ss,
+  é → e), danach alles außer `A–Z a–z 0–9 . _ -` → `_`.
 - Dateiname: Platzhalterwerte werden bereinigt (Umlaute umschreiben, nur `A–Z a–z 0–9 . _ -`), wörtliche Teile
   dürfen `\ / : * ? " < > | , ;` nicht enthalten, reservierte Windows-Namen (CON, NUL …) bekommen ein `_`
   vorangestellt, Stamm höchstens 180 Zeichen. Existiert die Datei im Ausgang schon: „Zu prüfen“, nichts wird

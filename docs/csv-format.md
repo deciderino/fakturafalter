@@ -21,6 +21,8 @@ richtest du weiterhin mit „Neue CSV einrichten…“ ein.
 - Datum **TT.MM.JJJJ** (`02.10.2026`)
 - **eine Zeile je Position**; die Kopfwerte (Rechnungsnummer, Datum, Kunde …) stehen in jeder
   Zeile der Rechnung gleich. Zeilen mit derselben Rechnungsnummer bilden eine Rechnung.
+  Ohne Spalte für die Rechnungsnummer gilt ab 1.0.0-rc7 der Dateiname, und die ganze Datei ist
+  eine Rechnung (siehe [Rechnungsnummer aus dem Dateinamen](#rechnungsnummer-aus-dem-dateinamen-ab-100-rc7)).
   Eine Zeile ohne Menge und Preis, aber mit Text (z. B. in der Bezeichnung), ist eine
   **Textzeile**; eine Zeile, die nur Kopffelder trägt, eine **gewollte Leerzeile**.
   Beides gilt ab 0.9.8.1 auch in diesem Standardaufbau (nicht nur bei `bloecke`).
@@ -97,7 +99,7 @@ und vermerkt das als Warnung, aber nur, wenn die Datei vollständig gelesen wurd
 
 | Spalte (Beispielname) | Bedeutung | BT | Beispiel |
 |---|---|---|---|
-| Rechnungsnr | fortlaufende, einmalige Rechnungsnummer | BT-1 | `SK-2026-0412` |
+| Rechnungsnr | fortlaufende, einmalige Rechnungsnummer; ohne Spalte gilt der Dateiname (ab 1.0.0-rc7) | BT-1 | `SK-2026-0412` |
 | Datum | Rechnungsdatum | BT-2 | `02.10.2026` |
 | Lieferdatum | Tag der Lieferung/Leistung – **oder** stattdessen zwei Spalten Leistung von/bis (BT-73/BT-74) **oder** eine Spalte Leistungsmonat (`10/2026`, § 31 Abs. 4 UStDV) | BT-72 | `01.10.2026` |
 | Kundenbezeichnung 1 (oder Kunde) | Name des Käufers, Zeile 1 (Zeilen 2 und 3 optional, siehe unten) | BT-44 | `Café Morgenrot` |
@@ -195,10 +197,11 @@ Zeilensteuer, …) gehören nur in den **einen wiederholenden** Block
   gesperrt, wenn kein Block existiert oder ein Block keine Zeilen hat; fehlende
   Anfangsregel und abweichende Anzahl wiederholender Blöcke sind Warnungen.
   Danach **Spalten je Block** – dieselbe Position darf je Block ein anderes Feld
-  sein. Weiter erst, wenn die Pflichtfelder zugeordnet sind: Rechnungsnummer,
+  sein. Weiter erst, wenn die Pflichtfelder zugeordnet sind:
   Rechnungsdatum, Bezeichnung der Position, Menge, Einzelpreis (netto),
   Steuersatz oder Steuerschlüssel und Name des Käufers (BT-44). Die Kundennummer ist
-  optional. Über der Feldliste steht „Feld suchen …“ (gruppierte Liste, filtert
+  optional. Die Rechnungsnummer ist Pflicht, aber ohne Spalte gilt ab 1.0.0-rc7 der
+  Dateiname („✓ aus dem Dateinamen“ in der Spalte Pflichtangaben, dazu eine Hinweiszeile). Über der Feldliste steht „Feld suchen …“ (gruppierte Liste, filtert
   beim Tippen nach Label, Tooltip und typischen Spaltennamen). Gespeichert werden Name und 1-basierte
   Position; beim Lesen hat der Name Vorrang, wenn die Kopfzeile ihn trägt. Ein
   Kopffeld in mehreren Blöcken wird verglichen (Abweichung → Zu prüfen). Probe
@@ -368,6 +371,24 @@ als Pflicht zugeordnet werden. `kunden_name_2` und `kunden_name_3` bleiben optio
 Beispiel: `beispiele/variante-k_kundenbezeichnung_erp.csv` mit `beispiele/profil-variante-k.yaml`.
 Rechnungsnummer prüfen und Dateinamen festlegen: siehe [Handbuch](handbuch.md#dateiname-und-rechnungsnummer-ab-095).
 
+### Rechnungsnummer aus dem Dateinamen (ab 1.0.0-rc7)
+
+Ordnet das Profil **kein Feld** für die Rechnungsnummer (BT-1) zu – weder `felder.kopf.BT-1` noch
+`aufbau.rechnung_schluessel` noch BT-1 in einem Block –, gilt der Dateiname ohne Endung als Rechnungsnummer
+(Unicode NFC, außen getrimmt, sonst unverändert). Gilt für CSV (eine Zeile je Position, Blöcke, Satzart,
+Festbreite) und Excel/ODS. Es gibt keinen neuen Profilschlüssel; der Assistent lässt
+`rechnung_schluessel` dann weg.
+
+- Eine Datei = eine Rechnung. Ergibt die Datei mehrere Rechnungen (z. B. mehrere K-Zeilen), ist das ein
+  Dateifehler: „… enthält n Rechnungen, aber das Profil hat keine Spalte für die Rechnungsnummer …“.
+- Abweichende Kopfwerte innerhalb der Datei → „Zu prüfen“ mit dem Zusatz „stehen mehrere Rechnungen in der Datei?“.
+- `export.csv` in jedem Lauf → ab dem 2. Lauf „Zu prüfen“ (Nummer `export` laut Protokoll schon erzeugt bzw.
+  Ausgabe existiert). Gleicher Name im selben Lauf → Fehler „kommt im Eingang mehrfach vor“.
+- Zugeordnete, aber leere Spalte → weiter „Rechnungsnummer fehlt“ (kein Ersatz durch den Dateinamen).
+- Prüfmuster, Lückenwarnung und Dateinamen-Muster gelten unverändert.
+- *nicht unterstützt:* PDF- und XML-Eingang (Nummer muss im Druck bzw. in der XML stehen), das eingebaute
+  Standardprofil (Spalte `Rechnungsnummer` bleibt Pflicht).
+
 ## Steuerfälle und Fremdwährung (ab 0.9.7)
 
 Alles freiwillig; ohne diese Spalten bleibt es bei Regelbesteuerung in EUR.
@@ -437,7 +458,8 @@ Beispiel: `beispiele/industrie/absender-normteile.csv` (erfunden).
 - *unterstützt:* eine Zeile je Position, Blöcke mit eigener Kopfzeile, Satzart-Spalte, Festbreite, Skonto in zwei Stufen (maschinenlesbar in BT-20), Excel `.xlsx` und LibreOffice `.ods` (ab 1.0.0-rc2), BT-Nummern als Spaltennamen (ab 1.0.0-rc2).
 - *ab 1.0.0-rc4:* Belegarten 389 (Gutschriftverfahren), 875, 876 und 877 in der Spalte „Belegart“; weitere Felder (Gruppe „Weitere Felder“). Eine Schlussrechnung mit Anzahlung geht über `Belegart`, `Anzahlung` und `Bezugsrechnung`.
 - *ab 1.0.0-rc5:* keine Änderung am CSV-Format; ein fester Belegrabatt ohne Steuersatz bei mehreren Sätzen wird über den Steuerblock aufgelöst, wenn das eindeutig ist (siehe oben).
+- *ab 1.0.0-rc7:* Rechnungsnummer aus dem Dateinamen, wenn das Profil keine zuordnet (siehe oben).
 - *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389), Zahlungsempfänger und Steuervertreter als feste Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit (BT-7, BT-8) und Schema-Attribute von Kennungen, mehrere Werte für ein Feld (z. B. mehrere Bemerkungen), weitere Steuerfälle.
 - *nicht unterstützt:* OCR und eingebettete Anlagen aus der CSV (der Link auf eine Unterlage, BT-124, geht), Zahlungskarte (BG-18), eigene Einheit für die Basismenge des Preises (BT-150), mehrere Ursprungsrechnungen, ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine gleichnamige eigene Schrift ohne Neustart austauschen.
-- *nicht unterstützt:* Bruttopreise umrechnen, Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des XML-Eingangs (weitere XML-Formate).
+- *nicht unterstützt:* Bruttopreise umrechnen, Breitformat (Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle („10 Stk“), getrennte Kopf- und Positionsdateien, eine Weiterentwicklung des XML-Eingangs (weitere XML-Formate).
 - *nicht unterstützt:* Layout-Erkennung ohne Vorlage, Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`) und das alte Excel-Format `.xls` (Tipp: als PDF speichern und „Nur PDF“ anlernen, oder als CSV exportieren).

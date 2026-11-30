@@ -134,7 +134,9 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    Namen („Im Standard: BT-13 Bestellreferenz (Purchase order reference)“).
    „Feld suchen …“ findet auch „Käufer“, „Verkäufer“, „Buyer“, „Seller“ oder
    „BT-13“. Heißt eine Spalte schon `BT-13` (oder `bt_13`), ist sie gleich
-   zugeordnet (ab 1.0.0-rc2).
+   zugeordnet (ab 1.0.0-rc2). Ordnest du keine Spalte als **Rechnungsnummer**
+   zu, gilt der Dateiname (siehe
+   [Rechnungsnummer aus dem Dateinamen](#rechnungsnummer-aus-dem-dateinamen-ab-100-rc7)).
 5. Nur bei **Blöcken** (eine Datei = eine Rechnung): nach dem Format kommt
    **Blöcke festlegen**. Die CSV erscheint als farbige Tabelle. Blöcke fügst du
    hinzu, entfernst oder benennst du um; Grenzen ziehst du mit der Maus, oder
@@ -144,14 +146,16 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
    Blöcken zusammen. Die **Anfangsregel** wird aus den ersten inhaltlichen
    Zeilen abgeleitet, nicht aus Zeilennummern. Danach **Spalten je Block:** auf
    eine Spalte klicken und das Feld zuordnen; dieselbe Spalte darf in einem
-   anderen Block ein anderes Feld sein. Weiter erst, wenn Rechnungsnummer,
-   Rechnungsdatum, Bezeichnung, Menge, Einzelpreis (netto), Steuersatz oder
-   Steuerschlüssel und Name des Käufers zugeordnet sind (die Kundennummer ist
-   optional). „Feld suchen …“ filtert die Liste. Ein Kopffeld in mehreren
+   anderen Block ein anderes Feld sein. Weiter erst, wenn Rechnungsdatum,
+   Bezeichnung, Menge, Einzelpreis (netto), Steuersatz oder Steuerschlüssel und
+   Name des Käufers zugeordnet sind (die Kundennummer ist optional). Die
+   Rechnungsnummer ordnest du zu, wenn die Datei eine liefert; sonst gilt der
+   Dateiname (ab 1.0.0-rc7, siehe unten). „Feld suchen …“ filtert die Liste. Ein Kopffeld in mehreren
    Blöcken wird verglichen (Abweichung → Zu prüfen).
    Ab 1.0.0-rc6 zeigt rechts eine schmale Spalte **Pflichtangaben**, was noch
    fehlt: grüner Haken und getönte Zeile = zugeordnet (mit Block und Spalte),
-   oranges „!“ = fehlt, graues „○“ = optional. Sind alle zugeordnet, steht
+   oranges „!“ = fehlt, graues „○“ = optional. Ohne Spalte für die
+   Rechnungsnummer steht dort „✓ aus dem Dateinamen“. Sind alle zugeordnet, steht
    darunter grün „Alle Pflichtangaben zugeordnet“. Ein Hinweis steht in einer
    Zeile; den ganzen Text zeigt der Tooltip. In der Feldliste kommen die
    Pflichtangaben zuerst, danach die Gruppen aufsteigend nach BT-Nummer. Die
@@ -536,10 +540,44 @@ läuft dabei erneut. Technische Details stehen in der **Logdatei** (Schaltfläch
 „Logdatei öffnen“ in der Prüfansicht, oder der Ordner `logs/` neben der
 Konfiguration).
 
+### Rechnungsnummer aus dem Dateinamen (ab 1.0.0-rc7)
+
+Die Rechnungsnummer kommt aus deiner Warenwirtschaft (ERP): aus einer Spalte
+der CSV/Excel-Datei **oder** aus dem Dateinamen. Ordnest du im Assistenten
+keine Spalte als Rechnungsnummer zu, gilt der **Dateiname ohne Endung**:
+`RE-2026-0042.csv` → Rechnungsnummer `RE-2026-0042` →
+`RE-2026-0042_zugferd.pdf`. Der Assistent zeigt das in einer Hinweiszeile
+(„Keine Rechnungsnummer zugeordnet – der Dateiname wird verwendet: …“) und in
+der Spalte Pflichtangaben („✓ aus dem Dateinamen“); Prüfansicht und Logdatei
+nennen es als Info. Einen Schalter dafür gibt es nicht.
+
+- Der Name wird nur außen getrimmt, sonst unverändert übernommen (Leerzeichen,
+  Umlaute, Länge). Der Name der Ausgabedatei wird wie immer bereinigt
+  (ä → ae, Sonderzeichen → `_`).
+- **Eine Datei = eine Rechnung.** Ergibt eine Datei mehrere Rechnungen (z. B.
+  mehrere Kopfzeilen bei Satzart K/P), ist das ein **Fehler**: es wird nichts
+  erzeugt, die Meldung nennt den Weg (Rechnungsnummer im Assistenten zuordnen
+  oder je Rechnung eine Datei exportieren). Weichen im normalen Aufbau
+  Kopfwerte ab (z. B. zwei Rechnungsdaten), geht die Datei nach „Zu prüfen“
+  mit dem Zusatz „stehen mehrere Rechnungen in der Datei?“.
+- **Gleicher Dateiname zweimal:** Schreibt deine Warenwirtschaft jedes Mal
+  `export.csv`, geht die Datei **ab dem 2. Lauf nach „Zu prüfen“** (Nummer
+  `export` schon erzeugt bzw. Ausgabe existiert). Die Warenwirtschaft muss die
+  Datei je Rechnung eindeutig benennen. Zwei Dateien mit gleichem Namen im
+  selben Lauf (z. B. `.csv` und `.xlsx`) sind ein Fehler.
+- Prüfmuster, Lückenwarnung und Dateinamen-Muster (siehe unten) gelten für die
+  Nummer aus dem Dateinamen genauso.
+- Ist eine Spalte zugeordnet, aber leer, bleibt es ein Fehler („Rechnungsnummer
+  fehlt“); der Dateiname springt dann nicht ein.
+- *nicht unterstützt:* PDF- und XML-Eingang – dort muss die Nummer im Druck bzw.
+  in der XML stehen. Das eingebaute Standardprofil braucht weiter die Spalte
+  `Rechnungsnummer`.
+
 ### Dateiname und Rechnungsnummer (ab 0.9.5)
 
-Die Rechnungsnummer kommt **immer aus der CSV bzw. XML**, also aus deiner
-Warenwirtschaft. Fakturafalter vergibt keine Nummern und ändert sie nie. Unter
+Die Rechnungsnummer kommt **immer aus der Quelle**, also aus deiner
+Warenwirtschaft (Spalte, Dateiname oder XML). Fakturafalter vergibt keine
+Nummern und ändert sie nie. Unter
 **Einstellungen → Ausgabe → „Dateiname und Rechnungsnummer“** stellst du je
 Belegart (Rechnungen, Gutschriften) ein:
 
@@ -551,7 +589,8 @@ Belegart (Rechnungen, Gutschriften) ein:
   Umlaute werden umschrieben (ä → ae), Zeichen, die Windows oder Linux nicht
   mögen, durch `_` ersetzt. Die Vorschau unter den Feldern zeigt das Ergebnis
   beim Tippen. Leer = wie bisher (`<Nummer>_zugferd.pdf`); bei Gutschriften
-  heißt leer „wie bei Rechnungen“.
+  heißt leer „wie bei Rechnungen“. Ab 1.0.0-rc7 werden Umlaute auch ohne
+  Muster umschrieben (`März` → `Maerz`, vorher `M_rz`).
 - **Prüfmuster** (optional): `JJJJ` = Jahr, `JJ` = Jahr zweistellig,
   `MM` = Monat, `#` = eine Ziffer, `*` = beliebige Zeichen, alles andere wörtlich
   (Groß-/Kleinschreibung egal). Beispiele: `JJJJ######` für `2026000101`,
@@ -1460,7 +1499,7 @@ Stand der Funktionen in 1.0:
 - *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle
   Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export,
   Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte Kopf- und
-  Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des
+  Positionsdateien, eine Weiterentwicklung des
   XML-Eingangs (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
 - *nicht unterstützt:* Zahlungskarte (BG-18), eine eigene Einheit für die
   Basismenge des Preises (BT-150 ist immer die Mengeneinheit), mehrere
