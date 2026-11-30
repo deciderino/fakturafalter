@@ -729,6 +729,7 @@ class AnfangsBox(QFrame):
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(16, 12, 16, 12)
         self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setObjectName("anfangsbox")  # ab rc6: Rahmen nur am Kasten, nicht an jedem QLabel darin
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self._normal()
 
@@ -748,7 +749,7 @@ class AnfangsBox(QFrame):
         self.setMinimumHeight(0)
         hg, _fg, ln = ("#ffffff", "#1a202c", LINIE_HELL) if self._hell else ("#1a202c", "#e0e0e0", LINIE_DUNKEL)
         self.setStyleSheet(
-            f"QFrame {{ background: {hg}; border: 1px solid {ln}; border-radius: 8px; }}"
+            f"QFrame#anfangsbox {{ background: {hg}; border: 1px solid {ln}; border-radius: 8px; }}"
         )
         typ = (self.block or {}).get("name") or (self.block or {}).get("typ") or ""
         titel = QLabel(_("Anfangsregel dieses Blocks ({t})").format(t=typ_name(typ)))
@@ -821,7 +822,7 @@ class AnfangsBox(QFrame):
         self.setMinimumHeight(220)
         wh, wt, _ln = warn_farben(self._hell)
         self.setStyleSheet(
-            f"QFrame {{ background: {wh}; border: 1px solid {wt}; border-radius: 8px; }}"
+            f"QFrame#anfangsbox {{ background: {wh}; border: 1px solid {wt}; border-radius: 8px; }}"
         )
         bl = self.block or {}
         start = int(bl.get("start") or 1)
@@ -1008,6 +1009,7 @@ class SpaltenJeBlock(QWidget):
         v.addWidget(self.tabelle, 3)
         unten = QHBoxLayout()
         self.box_spalte = QFrame()
+        self.box_spalte.setObjectName("kasten_spalte")  # ab rc6: Stilregel nur für den Kasten, nicht für die QLabels darin
         self.box_spalte.setFrameShape(QFrame.Shape.StyledPanel)
         sv = QVBoxLayout(self.box_spalte)
         self.l_spalte = QLabel(_("Spalte"))
@@ -1024,6 +1026,7 @@ class SpaltenJeBlock(QWidget):
         sv.addWidget(self.b_feld, 1)
         sv.addWidget(self.l_andere)
         self.box_hinweis = QFrame()
+        self.box_hinweis.setObjectName("kasten_hinweis")
         self.box_hinweis.setFrameShape(QFrame.Shape.StyledPanel)
         hv = QVBoxLayout(self.box_hinweis)
         self.l_hinweis_titel = QLabel(_("Hinweis"))
@@ -1035,6 +1038,7 @@ class SpaltenJeBlock(QWidget):
         hv.addWidget(self.l_hinweis)
         hv.addStretch(1)
         self.box_pflicht = QFrame()
+        self.box_pflicht.setObjectName("kasten_pflicht")
         self.box_pflicht.setFrameShape(QFrame.Shape.StyledPanel)
         pv = QVBoxLayout(self.box_pflicht)
         self.l_pflicht_titel = QLabel(_("Pflichtangaben der Rechnung"))
@@ -1365,17 +1369,17 @@ class SpaltenJeBlock(QWidget):
             sh, sl = "#1a202c", LINIE_DUNKEL
             ph, pl = "#1a202c", LINIE_DUNKEL
         self.box_hinweis.setStyleSheet(
-            f"QFrame {{ background: {hh}; border: 1px solid {hl}; border-radius: 8px; }}"
+            f"QFrame#kasten_hinweis {{ background: {hh}; border: 1px solid {hl}; border-radius: 8px; }}"
             f"QLabel {{ color: {hf}; }}"
         )
         if getattr(self, "l_hinweis_titel", None) is not None:
             self.l_hinweis_titel.setStyleSheet(f"color: {hl};")
         self.l_hinweis.setStyleSheet(f"color: {hf};")
         self.box_spalte.setStyleSheet(
-            f"QFrame {{ background: {sh}; border: 1px solid {sl}; border-radius: 8px; }}"
+            f"QFrame#kasten_spalte {{ background: {sh}; border: 1px solid {sl}; border-radius: 8px; }}"
         )
         self.box_pflicht.setStyleSheet(
-            f"QFrame {{ background: {ph}; border: 1px solid {pl}; border-radius: 8px; }}"
+            f"QFrame#kasten_pflicht {{ background: {ph}; border: 1px solid {pl}; border-radius: 8px; }}"
         )
 
     def zuordnung_je(self) -> dict[str, dict[str, str]]:
