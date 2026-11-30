@@ -202,7 +202,13 @@ def _kopffeldzeile(row: dict, felder_pos: dict, felder_kopf: dict, tz: dict) -> 
 
 
 def kommentar_an(pos: dict, text: str, leerzeile: bool, tz: dict, zeile: int, pfad) -> None:
-    """Kommentar-/Leerzeile unter der Position: Sichtseite ohne Vorsatz, XML über kommentar_unten → BT-154."""
+    """Kommentar-/Leerzeile unter der Position: Sichtseite ohne Vorsatz, XML über kommentar_unten → BT-154.
+
+    Ab rc6 gilt das gewählte Textziel auch hier: „Bezeichnung (BT-153)“ hängt den Text an die Bezeichnung an
+    (wie im Block-Modus); bis rc5 landete er trotzdem in der Beschreibung."""
+    if str(tz.get("ziel") or "BT-154") == "BT-153":
+        cb.text_an_roh(pos, text, leerzeile, tz, zeile, pfad)
+        return
     lst = pos.setdefault("_kommentar_unten", [])
     if not isinstance(lst, list):
         lst = list(lst)
