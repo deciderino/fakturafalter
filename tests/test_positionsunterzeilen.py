@@ -183,5 +183,6 @@ def test_ohne_vorsatz_beschriftung_rc2():
     from fakturafalter.gui import texte
 
     src = open(texte.__file__.replace("texte.py", "datenassistent.py"), encoding="utf-8").read()
-    assert "Unterzeilen ohne Vorsatz anzeigen (z. B. ohne „Beschreibung:“, „Art.-Nr.“)" in src
+    # ab rc6 neu beschriftet und in den Schritt „Textzeilen“ verschoben (test_rc6_vorsatz.py)
+    assert "Vorsätze wie „Beschreibung:“ und „Art.-Nr.“ auf der Rechnung weglassen" in src
     assert "Spaltenüberschriften auf der Sichtseite ausblenden" not in src

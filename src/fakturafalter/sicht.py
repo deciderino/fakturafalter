@@ -564,7 +564,7 @@ def unterzeilen(
 
     def mit_label(pref: str, wert: str, grau: bool = False) -> None:
         """Unterzeile mit Vorsatz („Art.-Nr.“, „Beschreibung:“ …). Mit ``kommentar_ohne_bezeichnungen``
-        (Assistent: „Unterzeilen ohne Vorsatz anzeigen“) steht nur der Wert da."""
+        (Assistent: „Vorsätze wie „Beschreibung:“ … weglassen“) steht nur der Wert da."""
         if not wert:
             return
         dazu(wert if ohne else f"{pref} {wert}", grau)

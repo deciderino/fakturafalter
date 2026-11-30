@@ -1,0 +1,176 @@
+aufbau:
+  art: bloecke
+  kopfzeile_schwelle: 2
+  textzeile:
+    leer:
+    - BT-129
+    - BT-146
+    - text
+    leerzeile_modus: beides
+    platzhalter: '#LEER'
+    preis_ohne_menge: pruefen
+    text_spalte: Artikel
+    trenner: '
+
+      '
+    verwaist: BT-22
+    ziel: BT-154
+    zwischen: vorher
+beschreibung: 'Blöcke, eingerichtet mit dem Assistenten aus d_block_beschreibungsspalte.csv:
+  Semikolon · UTF-8 · Dezimalkomma'
+bloecke:
+- anfang:
+  - art: kopfzeile
+  felder:
+    BT-1:
+      optional: true
+      position: 1
+      spalte: Rechnungsnr
+    BT-2:
+      optional: true
+      position: 2
+      spalte: Datum
+      typ: datum
+    BT-3:
+      fest: '380'
+    BT-44:
+      optional: true
+      position: 5
+      spalte: Kunde
+    BT-5:
+      fest: EUR
+    BT-50:
+      optional: true
+      position: 6
+      spalte: Strasse
+    BT-52:
+      optional: true
+      position: 8
+      spalte: Ort
+    BT-53:
+      optional: true
+      position: 7
+      spalte: PLZ
+    BT-72:
+      optional: true
+      position: 3
+      spalte: Leistungsdatum
+      typ: datum
+    kundennummer:
+      optional: true
+      position: 4
+      spalte: Kundennummer
+  id: kopf
+  kopfzeile:
+  - Rechnungsnr
+  - Datum
+  - Leistungsdatum
+  - Kundennummer
+  - Kunde
+  - Strasse
+  - PLZ
+  - Ort
+  name: kopf
+  typ: kopf
+  wiederholend: false
+- anfang:
+  - art: kopfzeile
+  felder:
+    BT-1:
+      optional: true
+      position: 1
+      spalte: Rechnungsnr
+    BT-129:
+      position: 4
+      spalte: Menge
+      typ: zahl
+    BT-130:
+      mapping: einheiten
+      optional: true
+      position: 5
+      spalte: Einheit
+    BT-146:
+      position: 6
+      spalte: Einzelpreis
+      typ: zahl
+    BT-153:
+      spalte: Artikel
+    BT-154:
+      optional: true
+      spalte: Beschreibung
+    steuer:
+      mapping: steuer
+      position: 7
+      spalte: USt-Satz
+  id: positionen
+  kopfzeile:
+  - Rechnungsnr
+  - Artikel
+  - Beschreibung
+  - Menge
+  - Einheit
+  - Einzelpreis
+  - USt-Satz
+  name: positionen
+  typ: positionen
+  wiederholend: true
+- anfang:
+  - art: kopfzeile
+  felder:
+    BT-109:
+      optional: true
+      position: 4
+      spalte: Gesamt Netto
+      typ: zahl
+      zweck: pruefung
+    BT-112:
+      optional: true
+      position: 5
+      spalte: Gesamt Brutto
+      typ: zahl
+      zweck: pruefung
+    skonto_satz:
+      optional: true
+      position: 1
+      spalte: Skonto
+      typ: prozent
+    skonto_tage:
+      optional: true
+      position: 2
+      spalte: Zahlungsziel mit Skonto
+      typ: tage
+    zahlungsziel_tage:
+      optional: true
+      position: 3
+      spalte: Zahlungsziel ohne Abzug
+      typ: tage
+  id: summen
+  kopfzeile:
+  - Skonto
+  - Zahlungsziel mit Skonto
+  - Zahlungsziel ohne Abzug
+  - Gesamt Netto
+  - Gesamt Brutto
+  name: summen
+  typ: summen
+  wiederholend: false
+datei:
+  kodierung: utf-8
+  kopfzeile: false
+  muster: '*.csv'
+  textbegrenzer: '"'
+  trennzeichen: ;
+datum:
+  format: '%d.%m.%Y'
+mappings:
+  einheiten:
+    Stunde: HUR
+    Stück: H87
+    unbekannt: allgemein
+  steuer:
+    unbekannt: satz
+profil: analyse-d_block_beschreibungsspalte
+version: 2
+zahlen:
+  dezimal: ','
+  tausender: .

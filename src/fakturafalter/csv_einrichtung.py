@@ -1457,14 +1457,19 @@ def profil_bauen(
         p["aufbau"]["textzeile"] = textzeile
     if einheit_fehlt_stueck:
         p["aufbau"]["einheit_fehlt_stueck"] = True
-    p["sicht"] = sicht or {
+    p["sicht"] = sicht or sicht_standard()
+    return p
+
+
+def sicht_standard() -> dict:
+    """Darstellung auf der Sichtseite, wie sie ohne Angabe im Profil gilt (``aufbau.sicht_konfig``)."""
+    return {
         "positionsnummer": True,
         "einheit": "kurz",
         "menge_exakt": True,
         "kommentar_ohne_bezeichnungen": False,
         "felder": {},
     }
-    return p
 
 
 def profil_zuordnung(profil: dict) -> dict[str, str]:
@@ -2214,8 +2219,9 @@ def profil_bauen_bloecke(
     einheiten: dict[str, str],
     textzeile: dict,
     satzart_spalte=None,
+    sicht: dict | None = None,
 ) -> dict:
-    """Profil art=bloecke aus dem Assistenten."""
+    """Profil art=bloecke aus dem Assistenten. ``sicht`` wie bei ``profil_bauen`` (ab rc6 auch im Block-Modus)."""
     st: dict = {w: STEUER_WAHL[a] for w, a in steuer.items() if STEUER_WAHL.get(a)}
     st["unbekannt"] = "satz" if steuer_ist_satz(list(steuer)) else "pruefen"
     eh: dict = {w: c for w, c in einheiten.items() if c}
@@ -2338,4 +2344,5 @@ def profil_bauen_bloecke(
                     break
     if sa not in (None, ""):
         p["aufbau"]["satzart_spalte"] = sa
+    p["sicht"] = sicht or sicht_standard()
     return p

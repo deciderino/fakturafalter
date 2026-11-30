@@ -901,6 +901,20 @@ class CsvAssistent(_Assistent):
         )
         tv.addWidget(lbl(_("Text ohne Menge/Preis kommt nach")))
         tv.addWidget(self.f_textziel)
+        # ab rc6 hier statt im Schritt „Darstellung“ (eine Stelle, gilt für jeden Aufbau); Schlüssel unverändert
+        # sicht.kommentar_ohne_bezeichnungen
+        self.c_kommentar_ohne = QCheckBox(_("Vorsätze wie „Beschreibung:“ und „Art.-Nr.“ auf der Rechnung weglassen"))
+        self.c_kommentar_ohne.setToolTip(
+            _(
+                "Unter der Position steht nur der Text, z. B. „Farbe schwarz“ statt „Beschreibung: Farbe schwarz“. "
+                "Gilt für angehängte Textzeilen und für Spalten wie Beschreibung, Art.-Nr. oder Kostenstelle. "
+                "Die E-Rechnung (XML) bleibt gleich."
+            )
+        )
+        self.c_kommentar_ohne.setChecked(
+            bool(((self.alt or {}).get("sicht") or {}).get("kommentar_ohne_bezeichnungen"))
+        )
+        tv.addWidget(self.c_kommentar_ohne)
         self.f_platz = QLineEdit("#LEER")
         self.f_platz.setPlaceholderText(_("leer = kein Platzhalter"))
         self.f_platz.setMinimumHeight(48)
@@ -2154,17 +2168,6 @@ class CsvAssistent(_Assistent):
                 umbruch=True,
             )
         )
-        self.c_kommentar_ohne = QCheckBox(_("Unterzeilen ohne Vorsatz anzeigen (z. B. ohne „Beschreibung:“, „Art.-Nr.“)"))
-        self.c_kommentar_ohne.setToolTip(
-            _(
-                "Unter einer Position steht dann nur der Wert, z. B. „A-100“ statt „Art.-Nr. A-100“ und "
-                "„Montage vor Ort“ statt „Beschreibung: Montage vor Ort“. Gilt für Art.-Nr., Ihre Art.-Nr., GTIN, "
-                "Beschreibung, Ursprungsland, Bestellpos., Kostenstelle, Objekt, Leistungszeitraum und Hinweis. "
-                "Zeichnungs-Nr./Index, Merkmale, Listenpreis und Zu-/Abschläge behalten ihren Text."
-            )
-        )
-        self.c_kommentar_ohne.setChecked(False)
-        v.addWidget(self.c_kommentar_ohne)
         v.addWidget(
             lbl(
                 _(
@@ -2189,7 +2192,6 @@ class CsvAssistent(_Assistent):
             self.c_posnr,
             self.c_menge_exakt,
             self.c_einheit_fehlt_stueck,
-            self.c_kommentar_ohne,
             self.f_einheit_sicht,
         ):
             if isinstance(wdg, QCheckBox):
@@ -2203,8 +2205,6 @@ class CsvAssistent(_Assistent):
             self.c_menge_exakt.setChecked(bool(alt_s["menge_exakt"]))
         if alt_s.get("einheit") and self.f_einheit_sicht.findData(alt_s["einheit"]) >= 0:
             self.f_einheit_sicht.setCurrentIndex(self.f_einheit_sicht.findData(alt_s["einheit"]))
-        if "kommentar_ohne_bezeichnungen" in alt_s:
-            self.c_kommentar_ohne.setChecked(bool(alt_s["kommentar_ohne_bezeichnungen"]))
         alt_a = (self.alt or {}).get("aufbau") or {}
         self.c_einheit_fehlt_stueck.setChecked(bool(alt_a.get("einheit_fehlt_stueck")))
         return w
@@ -2261,6 +2261,8 @@ class CsvAssistent(_Assistent):
 
     def _sicht_aus_seite(self) -> dict:
         felder = {}
+        if not hasattr(self, "_darst_felder"):  # Seite „Darstellung“ noch nicht besucht: Angaben des Profils behalten
+            felder = dict(((self.alt or {}).get("sicht") or {}).get("felder") or {})
         for i, k in enumerate(getattr(self, "_darst_felder", []) or []):
             titel = self.t_darstellung.cellWidget(i, 1)
             box = self.t_darstellung.cellWidget(i, 2)
@@ -2405,8 +2407,10 @@ class CsvAssistent(_Assistent):
                 kenn = self._satzarten_map()
                 if kenn:
                     p["aufbau"]["satzarten"] = kenn
+        # ab rc6: Darstellung für jeden Aufbau speichern (bis rc5 nur „eine Zeile je Position“ – im Block-Modus ging
+        # z. B. „Vorsätze weglassen“ beim Speichern verloren)
+        p["sicht"] = self._sicht_aus_seite()
         if self.art == "zeile_je_position" and getattr(self, "c_posnr", None):
-            p["sicht"] = self._sicht_aus_seite()
             if getattr(self, "f_platz_zjp", None):
                 p.setdefault("aufbau", {}).setdefault("textzeile", {})
                 p["aufbau"]["textzeile"]["platzhalter"] = self.f_platz_zjp.text()
@@ -2414,8 +2418,6 @@ class CsvAssistent(_Assistent):
             p = {**{k: v for k, v in self.alt.items() if not k.startswith("_")}, **p}
             if (self.alt.get("datei") or {}).get("muster"):
                 p["datei"]["muster"] = self.alt["datei"]["muster"]
-            if self.art == "zeile_je_position" and getattr(self, "c_posnr", None):
-                p["sicht"] = self._sicht_aus_seite()
         if getattr(self, "f_preis_stellen", None):  # ab rc3: nur eine feste Zahl wird gespeichert
             zahlen = p.setdefault("zahlen", {})
             ps = self.f_preis_stellen.currentData() or "quelle"

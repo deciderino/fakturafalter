@@ -1,0 +1,4 @@
+Rechnungsnr;Datum;Leistungsdatum;Kunde;Strasse;PLZ;Ort;Bezeichnung;Menge;Einheit;Einzelpreis;USt-Satz
+RE-2026-9001;12.11.2026;11.11.2026;Beispiel Technik GmbH;Musterweg 4;38100;Braunschweig;Schutzblech hinten;2;Stück;49,00;19
+RE-2026-9001;12.11.2026;11.11.2026;Beispiel Technik GmbH;Musterweg 4;38100;Braunschweig;Farbe schwarz, Lieferung KW 48;;;;
+RE-2026-9001;12.11.2026;11.11.2026;Beispiel Technik GmbH;Musterweg 4;38100;Braunschweig;Montage vor Ort;1;Stunde;65,00;19
