@@ -1,6 +1,6 @@
 # CSV-Exportspezifikation für Fakturafalter
 
-**Spezifikation 1.10** · Stand 29.11.2026 (Europe/Berlin) · Grundlage App **1.0.0-rc5**
+**Spezifikation 1.11** · Stand 30.11.2026 (Europe/Berlin) · Grundlage App **1.0.0-rc6**
 
 Diese Beschreibung richtet sich an Systemadmins und Entwickler einer
 **Warenwirtschaft (ERP)**. Sie legt fest, wie ein Rechnungs-CSV aussehen soll,
@@ -90,12 +90,12 @@ Verarbeitung wandert die Quelle nach `Erledigt`, die ZUGFeRD-PDF nach `Ausgang`.
 ## 3. Satzaufbau
 
 - Genau **eine Datenzeile je Rechnungsposition**.
-- **Kopffelder** (Rechnungsnummer, Datum, Kunde, …) stehen in **jeder** Zeile
+- **Kopffelder** (Rechnungsnummer, Datum, Käufer, …) stehen in **jeder** Zeile
   derselben Rechnung, auch in Kommentarzeilen, und müssen **identisch** sein.
 - Gruppierung: Spalte `Rechnungsnummer`. Fehlt sie in einer Zeile, landet die
   Zeile in einer namenlosen Gruppe und die Rechnung ist unvollständig.
 - **Widerspruch in Kopffeldern:** Ein mit dem Assistenten erzeugtes Profil
-  prüft heute nur **Rechnungsdatum** und **Kundennummer**. Weichen sie innerhalb
+  prüft heute nur **Rechnungsdatum** und **Kennung des Käufers** (Spalte `Kundennummer`). Weichen sie innerhalb
   der Rechnung ab, geht die Datei nach „Zu prüfen“. Andere Kopffelder werden
   aus der **ersten** Zeile der Rechnung genommen, spätere Abweichungen bleiben
   ohne Hinweis. *verfügbar ab 0.9.9:* das Standardprofil prüft alle wiederholten
@@ -159,14 +159,14 @@ Mustang/KoSIT kann zu lange oder unzulässige Werte ablehnen), *Datum*
 
 ### 4.3 Käufer
 
-Der **Kundenname (BT-44)** ist Pflicht und kommt aus der Quelle. Eine
-**Kundennummer** (BT-46, intern `kundennummer`) ist optional. Es gibt keinen
+Der **Name des Käufers** (BT-44, Spalte `Kundenname`) ist Pflicht und kommt aus der Quelle. Die
+**Kennung des Käufers** (BT-46, Spalte `Kundennummer`, intern `kundennummer`) ist optional. Es gibt keinen
 Kundenstamm mehr: Name, Anschrift und die übrigen Käuferangaben stehen in der
 CSV (oder in XML / im Rechnungsdruck). Fehlt der Name: Zu prüfen.
 
 | Spaltenname | BT | Pflicht | Typ | Beispiel | Wenn fehlt |
 |---|---|---|---|---|---|
-| Kundennummer | — | opt. | Text, Käuferkennung (BT-46) | `K-1001` | leer. Reicht allein nicht; der Kundenname bleibt Pflicht. |
+| Kundennummer | — | opt. | Text, Käuferkennung (BT-46) | `K-1001` | leer. Reicht allein nicht; der Name des Käufers bleibt Pflicht. |
 | Kundenbezeichnung 2 | — | opt. | Text, zweite Namenszeile; in der XML mit Leerzeichen an BT-44 gehängt | | leer |
 | Kundenbezeichnung 3 | — | opt. | wie Zeile 2 | | leer |
 | Straße | BT-50 | bed. | Text | `Beispielweg 5` | leer; die nachgelagerte Prüfung kann die Rechnung ablehnen |
@@ -551,9 +551,9 @@ XRechnung). Unklares oder Ungültiges geht **nicht still** in den Ausgang.
 **Zu prüfen** (Auswahl, die Datei bleibt im Ordner `Pruefen`):
 
 - Pflichtfeld fehlt oder ist unlesbar (Nummer, Datum, Bezeichnung, Menge,
-  Einheit, Einzelpreis, Leistungsdatum bzw. -zeitraum, Kundenname).
+  Einheit, Einzelpreis, Leistungsdatum bzw. -zeitraum, Name des Käufers).
 - Kopfwiderpruch bei den im Profil genannten Feldern (heute typisch Datum und
-  Kundennummer).
+  Kennung des Käufers).
 - Kontrollbetrag weicht ab (ab 1.0.0-rc3 ohne Toleranz), die Steueraufteilung
   ist nicht eindeutig, oder der Steuerbetrag fehlt und die Datei wurde nicht
   vollständig gelesen (ab 1.0.0-rc4).
@@ -565,7 +565,7 @@ XRechnung). Unklares oder Ungültiges geht **nicht still** in den Ausgang.
 - Preis ohne Menge (Standardoption).
 - Ungültige IBAN, USt-IdNr., Leitweg-ID (wenn sie wie eine aussieht).
 - Gutschrift/Korrektur ohne Bezugsrechnung; Lastschrift ohne Mandat, Gläubiger-ID
-  oder Kunden-IBAN.
+  oder IBAN des Käufers.
 - Steuerfall ohne nötigen Befreiungsgrund oder ohne die dazu gehörenden
   Parteien-/Länderangaben.
 - Fremdwährung mit USt, aber ohne Kurs und ohne USt in EUR.
@@ -658,8 +658,8 @@ Strukturiertes Skonto (§ 4.6) und das eingebaute Standardprofil sind
 3. **Eine Zeile je Position**, Kopffelder in jeder Zeile gleich, auch bei
    Kommentaren. Mehrere Rechnungen in einer Datei über die Rechnungsnummer
    unterscheiden.
-4. Die Pflichtspalten sind immer vorhanden, darunter `Kundenname` (BT-44).
-   `Kundennummer` ist optional und ersetzt den Namen nicht.
+4. Die Pflichtspalten sind immer vorhanden, darunter `Kundenname` (BT-44, Name des Käufers).
+   `Kundennummer` (BT-46, Kennung des Käufers) ist optional und ersetzt den Namen nicht.
 5. `Einheit` als Klartext der Liste in § 5.1 (`Stück` → H87, `Stunde` → HUR,
    `pauschal` → LS).
 6. `Steuersatz` als `19 %` / `7 %` oder benannter Fall (`igL`, `Reverse Charge`,
@@ -689,7 +689,7 @@ RE-2026-1001;02.11.2026;31.10.2026;Beispiel Handel GmbH;Montage vor Ort;1;Stunde
 RE-2026-1002;03.11.2026;03.11.2026;Beispiel Handel GmbH;Beratung Einrichtung;3;Stunde;90,00;19 %;Beispielweg 5;12345;Musterstadt
 ```
 
-Voraussetzung: Absender in den Einstellungen; der Kundenname steht in der CSV.
+Voraussetzung: Absender in den Einstellungen; der Name des Käufers steht in der CSV.
 
 ### Vollbeispiel
 
@@ -742,3 +742,4 @@ Spezifikation erhöhen und die Änderung in der Liste unten eintragen.
 | 1.8 | 29.11.2026 | App 1.0.0-rc3. Beträge und Steuer kommen aus der Quelle und werden exakt gegengeprüft (keine Toleranz, § 6); ein Steuerbetrag ist Pflicht. Neue optionale Spalten `Zahlbetrag`, `USt-Betrag`, `Hausnummer`, `Liefer-Hausnummer`. Kodierung, Zeilenende und Trennzeichen werden besser erkannt (§ 2). Der Export-Standard bleibt CSV, eine Zeile je Position. |
 | 1.9 | 29.11.2026 | App 1.0.0-rc4. Summenregel (§ 6): Werte der Quelle haben Vorrang und werden exakt geprüft; fehlt die Umsatzsteuer ganz, berechnet die App sie je Steuersatz und vermerkt das (nur bei vollständig gelesener Datei). Zahlbetrag = Brutto − Anzahlung + Rundungsbetrag, negative Anzahlung Zu prüfen, Kopfwerte aus jeder Zeile, Zeilen mit Menge und Preis bleiben Positionen. 28 weitere Felder über den Assistenten (§ 4.9), u. a. BT-9 und BT-114. Belegarten 389, 875, 876, 877 (§ 5.3). DOS-Kodierung nur bei klarem Beleg (§ 2). Der Export-Standard bleibt CSV, eine Zeile je Position. |
 | 1.10 | 29.11.2026 | App 1.0.0-rc5. Keine Änderung am CSV-Format. Fester Belegrabatt/-zuschlag ohne Steuersatz bei mehreren Sätzen: Auflösung über den Steuerblock je Satz, sonst Zu prüfen, nie anteilig (§ 4.7). Statusmarker nach dem Plan für 1.0 (§ 8): geplant nach 1.0 u. a. fester Belegtyp je Profil, Zahlungsempfänger und Steuervertreter, mehrere Bankverbindungen, BT-7/BT-8 und Schema-Attribute, mehrere Werte, weitere Steuerfälle; eingebettete Anlagen und ein Schlussrechnungs-Muster nicht mehr geplant. |
+| 1.11 | 30.11.2026 | App 1.0.0-rc6. Keine Änderung am CSV-Format: Spaltennamen (z. B. `Kundenname`, `Kundennummer`, `Kunde-USt-IdNr.`) und Profil-Schlüssel bleiben. Beschreibungen nennen die Begriffe der EN 16931 (Name/Kennung des Käufers, Verkäufer). |

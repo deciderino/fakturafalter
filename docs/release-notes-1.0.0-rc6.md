@@ -67,8 +67,9 @@ Unverändert gegenüber rc5:
 
 ## Dokumente
 
-README, Handbuch (Abschnitt „Neu in 1.0.0-rc6“), `details.md`, `csv-format.md`
-und die Testdaten-Anleitung (Test 30) beschreiben die Neuerungen. Mitmachen und
+README, Handbuch (Abschnitt „Neu in 1.0.0-rc6“), `details.md`, `csv-format.md`,
+`csv-standard.md` (Spezifikation 1.11, Format unverändert) und die
+Testdaten-Anleitung (Test 30) beschreiben die Neuerungen. Mitmachen und
 Rückmeldungen: [Issues](https://github.com/deciderino/fakturafalter/issues).
 
 ## Von rc5 umsteigen
