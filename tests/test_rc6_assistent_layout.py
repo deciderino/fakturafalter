@@ -214,3 +214,20 @@ def test_englisch(qapp):
         s.close()
     finally:
         texte.sprache_setzen("de")
+
+
+def test_feldliste_ohne_waagerechte_bildlaufleiste(qapp):
+    # rc6: schmale Feldliste – kein waagerechter Balken, lange Namen enden mit „…“
+    from PySide6.QtCore import Qt
+
+    from fakturafalter.gui.feldsuche import FeldSuche
+
+    for quer in (False, True):
+        fs = FeldSuche(wiederholend=True, quer=quer)
+        fs.resize(520, 300)
+        fs.show()
+        qapp.processEvents()
+        assert fs.liste.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert not fs.liste.horizontalScrollBar().isVisible()
+        assert fs.liste.textElideMode() == Qt.TextElideMode.ElideRight
+        fs.close()
