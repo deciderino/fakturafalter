@@ -164,7 +164,12 @@ class _Melder:
 
 
 def sicherer_name(s: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", s).strip("_") or "ohne_nummer"
+    """Nummer -> Dateiname. Ab 1.0.0-rc7 Umlaute wie beim Dateinamen-Muster (ä -> ae, ß -> ss, é -> e)."""
+    import unicodedata
+
+    t = unicodedata.normalize("NFC", str(s or "")).translate(nummernkreis._UMLAUTE)
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", t).strip("_") or "ohne_nummer"
 
 
 def _json_default(o):

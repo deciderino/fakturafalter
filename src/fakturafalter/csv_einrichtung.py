@@ -1496,12 +1496,13 @@ def profil_bauen(
         "datum": {"format": fmt.datum},
         "aufbau": {
             "art": "zeile_je_position",
-            "rechnung_schluessel": zuordnung["BT-1"],
             "kopf_muss_gleich_sein": gleich,
         },
         "felder": {"kopf": kopf, "position": pos},
         "mappings": {"einheiten": eh, "steuer": st},
     }
+    if zuordnung.get("BT-1"):  # ab rc7: ohne Rechnungsnummer gilt der Dateiname (eine Datei = eine Rechnung)
+        p["aufbau"] = {"art": "zeile_je_position", "rechnung_schluessel": zuordnung["BT-1"], **p["aufbau"]}
     _tabelle_ins_profil(p, fmt)
     if auffuellen_noetig(fmt, zuordnung):  # ab rc3 (S3.2)
         p["aufbau"]["auffuellen"] = True

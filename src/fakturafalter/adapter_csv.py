@@ -298,7 +298,14 @@ def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
     rechnungen = []
     spalten = getattr(gruppen, "spalten", None) or {}
     pos_spalten = _positionsspalten(profil)
+    ohne_nr = nummer_aus_dateiname(profil)
+    if ohne_nr and len(gruppen) > 1:
+        raise ProfilFehler(MEHRERE_OHNE_NUMMER.format(datei=pfad.name, n=len(gruppen)))
     for nr, (kopf, pos, fehler) in gruppen.items():
+        aus_datei = ""
+        if ohne_nr:
+            fehler = [_mit_zusatz(f) for f in fehler]
+            aus_datei = _nummer_in_kopf(kopf, pfad)
         r = rechnung_bauen(kopf, pos, profil, konfig, quelle=str(pfad))
         r.spalten = {  # Platzhalter im Layout (rc2): nur Kopfwerte, keine Positionsspalten
             k: v for k, v in (spalten.get(nr) or {}).items() if k not in pos_spalten
@@ -312,6 +319,8 @@ def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
         r.profil = str(
             profil.get("profil") or profil.get("name") or Path(profil.get("_datei", "profil")).stem
         )
+        if aus_datei:
+            r.hinweis("info", NUMMER_AUS_DATEINAME.format(nummer=aus_datei), "BT-1")
         rechnungen.append(r)
     from . import csv_standard
 
@@ -319,6 +328,60 @@ def lesen(pfad: Path, profil: dict, konfig: Konfig) -> list[Rechnung]:
         for r in rechnungen:
             csv_standard.hinweise_unbekannt(r, _dateikopf(pfad, profil), profil)
     return rechnungen
+
+
+# ab 1.0.0-rc7: Ordnet das Profil keine Rechnungsnummer (BT-1) zu, gilt der Dateiname ohne Endung als Nummer.
+# Dann gilt: eine Datei = eine Rechnung. Eine zugeordnete, aber leere Spalte bleibt ein Datenfehler („fehlt“).
+MEHRERE_OHNE_NUMMER = (
+    "{datei} enthält {n} Rechnungen, aber das Profil hat keine Spalte für die Rechnungsnummer. Der Dateiname passt "
+    "nur für eine Rechnung. Bitte im Assistenten die Rechnungsnummer zuordnen oder je Rechnung eine Datei exportieren."
+)
+NUMMER_AUS_DATEINAME = (
+    "Rechnungsnummer {nummer} aus dem Dateinamen übernommen (im Profil ist keine Spalte dafür zugeordnet)."
+)
+ZUSATZ_OHNE_NUMMER = (
+    " – stehen mehrere Rechnungen in der Datei? Ohne Spalte für die Rechnungsnummer gilt: eine Datei = eine Rechnung."
+)
+_ABWEICHUNG = ("weicht innerhalb der Rechnung ab", "weicht zwischen Block")
+
+
+def _hat_bt1(d) -> bool:
+    if isinstance(d, dict):
+        return any(k == "BT-1" or _hat_bt1(v) for k, v in d.items())
+    if isinstance(d, list):
+        return any(_hat_bt1(x) for x in d)
+    return False
+
+
+def nummer_aus_dateiname(profil: dict) -> bool:
+    """True, wenn das Profil kein Feld für die Rechnungsnummer (BT-1) hat – weder als Feld noch als Schlüsselspalte."""
+    schl = str((profil.get("aufbau") or {}).get("rechnung_schluessel") or "").strip()
+    if schl and schl.lower() != "fortlaufend":
+        return False
+    return not any(_hat_bt1(profil.get(t)) for t in ("felder", "bloecke", "saetze"))
+
+
+def nummer_von_datei(pfad: Path | str) -> str:
+    """Dateiname ohne Endung, Unicode NFC, außen getrimmt; sonst unverändert (BT-1 ist frei)."""
+    import unicodedata
+
+    return unicodedata.normalize("NFC", Path(pfad).stem).strip()
+
+
+def _nummer_in_kopf(kopf: dict, pfad: Path) -> str:
+    """Dateinamen als BT-1 in den Kopf setzen (vor ``rechnung_bauen``) -> gesetzte Nummer oder ""."""
+    if kopf is None or str((kopf.get("BT-1") or ("",))[0] or "").strip():
+        return ""
+    nr = nummer_von_datei(pfad)
+    if nr:  # leer -> Pflichtregel meldet „fehlt“
+        kopf["BT-1"] = (nr, Herkunft(f"dateiname:{pfad.name}", 1.0))
+    return nr
+
+
+def _mit_zusatz(f):
+    if isinstance(f, Pruefen) and any(a in f for a in _ABWEICHUNG) and ZUSATZ_OHNE_NUMMER not in f:
+        return Pruefen(str(f) + ZUSATZ_OHNE_NUMMER)
+    return f
 
 
 def _positionsspalten(profil: dict) -> set[str]:
