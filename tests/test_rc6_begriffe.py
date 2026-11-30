@@ -77,3 +77,12 @@ def test_englisch_vorhanden():
 def test_feldkatalog_kaeufer():
     namen = " ".join(str(x) for x in feldkatalog.uebersetzungen())
     assert "Kunde –" not in namen
+
+
+def test_pflichtspalte_heisst_wie_feldliste():
+    # rc6: die Spalte „Pflichtangaben“ und die Feldliste nennen ein Feld gleich („Name des Käufers (Zeile 1)“)
+    from fakturafalter.gui import blockassistent as ba
+
+    for fid, label in ba.PFLICHT_SICHT:
+        assert label == ce.FELD[fid][1], (fid, label)
+        assert label in texte.EN, label

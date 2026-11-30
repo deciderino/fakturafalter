@@ -1472,7 +1472,7 @@ PFLICHT_SICHT = (
     ("steuer", "Steuersatz oder Steuerschlüssel"),
     ("BT-1", "Rechnungsnummer"),
     ("BT-2", "Rechnungsdatum"),
-    ("BT-44", "Name des Käufers"),
+    ("BT-44", "Name des Käufers (Zeile 1)"),  # wie in der Feldliste (rc6)
 )
 PFLICHT_BREITE = 270
 
