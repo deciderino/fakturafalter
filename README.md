@@ -87,7 +87,8 @@ Die Kernpunkte im Einzelnen:
 - **Lokal und offen.** Rechnungsdaten verlassen den Rechner nicht, ohne Cloud und ohne Telemetrie. Apache-2.0,
   für Windows und Linux; Java-Laufzeit und Prüfwerkzeuge sind im Paket enthalten. CSV-Assistent und Layout-Editor
   passen Fakturafalter an deinen Export und deine Sichtseite an. Optional: Prüfmuster für die Rechnungsnummer
-  und eigene Dateinamen.
+  und eigene Dateinamen. Liefert der CSV/Excel-Export keine Spalte für die Rechnungsnummer, gilt der Dateiname
+  (ab 1.0.0-rc7; eine Datei = eine Rechnung, `export.csv` geht ab dem 2. Lauf nach „Zu prüfen“).
 
 
 **Neu in 1.0.0-rc6:** Der CSV-Assistent ist übersichtlicher. Bei „Spalten je Block“ zeigt rechts eine schmale
@@ -281,7 +282,7 @@ erkennbaren Zeilen. Details im [Handbuch](docs/handbuch.md#nur-pdf).
   anlernen, oder aus der Warenwirtschaft als CSV exportieren.
 - *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle Positionen nebeneinander in einer
   Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte
-  Kopf- und Positionsdateien, Rechnungsnummer aus dem Dateinamen, eine Weiterentwicklung des XML-Eingangs
+  Kopf- und Positionsdateien, eine Weiterentwicklung des XML-Eingangs
   (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
 - *nicht unterstützt:* Zahlungskarten (BG-18), eine eigene Einheit für die Basismenge des Preises (BT-150 ist
   immer die Mengeneinheit), mehrere Ursprungsrechnungen, die ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine
