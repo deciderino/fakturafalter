@@ -90,6 +90,14 @@ Die Kernpunkte im Einzelnen:
   und eigene Dateinamen.
 
 
+**Neu in 1.0.0-rc6:** Der CSV-Assistent ist übersichtlicher. Bei „Spalten je Block“ zeigt rechts eine schmale
+Spalte die Pflichtangaben: grüner Haken = zugeordnet, oranges „!“ = fehlt, graues „○“ = optional; sind alle
+zugeordnet, steht dort grün „Alle Pflichtangaben zugeordnet“. Das Fenster lässt sich auf 1024 × 640 verkleinern,
+jede Seite rollt. Die Feldliste beginnt mit den Pflichtangaben, danach geht es nach BT-Nummer. Die Feldnamen
+folgen der EN 16931 („Name des Käufers“, „Käufer – Ort“, „Artikelnummer des Verkäufers“); Profile und
+Dateiformate bleiben gleich. Dazu Korrekturen bei Textzeilen (Textziel „Bezeichnung“ im normalen Aufbau, Schalter
+für Vorsätze im Schritt „Textzeilen“). Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc6).
+
 **Neu in 1.0.0-rc5:** Im PDF-Anlernen gibt es unter „Weiteres Feld hinzufügen …“ die Gruppe „Summenblock“: die
 USt-Zeilen je Steuersatz sowie ein Abzug (Rabatt) oder Zuschlag (z. B. Fracht) auf die ganze Rechnung. Alle drei
 sind freiwillig und werden exakt geprüft. Einen Abzug bei mehreren Steuersätzen verteilt Fakturafalter nie
@@ -102,7 +110,7 @@ in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer, rechnet F
 das. 28 weitere Felder der EN 16931 (u. a. Fälligkeitsdatum, Rundungsbetrag, Handelsname und Telefon des Kunden)
 sind im CSV-Assistenten unter „Weitere Felder“ und zum Teil im PDF-Anlernen unter „Weiteres Feld hinzufügen …“
 wählbar, alle freiwillig. Im PDF-Anlernen gibt es neue Positionsspalten (Rabatt und Zuschlag je Position,
-Bestellposition, Artikelnummer des Kunden, GTIN, Herkunftsland). Die Layout-Kontrolle im Nur-PDF schickt einen
+Bestellposition, Artikelnummer des Käufers, GTIN, Herkunftsland). Die Layout-Kontrolle im Nur-PDF schickt einen
 Druck nach „Zu prüfen“, wenn darauf etwas steht, das die Vorlage nicht liest (z. B. ein anderer Belegtitel oder
 ein Abzug). Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc4).
 
@@ -115,7 +123,7 @@ eigenen Rahmen. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc3).
 
 **Neu in 1.0 (rc1 und rc2):** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per
 Ziehen ins Fenster, BT-Nummern als Spaltennamen und im Assistenten (verständlicher Name, graue BT-Nummer,
-Suche nach Käufer oder BT-13). Der Kundenstamm entfällt; der Kundenname steht in der Quelle. Optional eine
+Suche nach Käufer oder BT-13). Der Kundenstamm entfällt; der Name des Käufers steht in der Quelle. Optional eine
 einfache XRechnung-Liste. Der Layout-Editor ist flexibler (Layoutformat 2: Absender und Fußzeile frei wählbar,
 „Briefpapier enthält …“, Pflichtangaben-Prüfung nach § 14 Abs. 4 UStG, Platzhalter wie `{BT-13}`).
 CSV-Profile aus 0.9.11 und Layouts bis 1.0.0-rc1 werden abgelehnt, die Datei bleibt unverändert;
@@ -227,14 +235,14 @@ Abweichungen oder fehlende Angaben landen in „Zu prüfen“. Nichts geht still
 
 | Eingang | Empfehlung | Hinweis |
 |---|---|---|
-| **CSV** (Export aus der Warenwirtschaft) | empfohlen | Passen die Pflichtnamen des [Standardformats](docs/csv-standard.md) (ab 1.0 inkl. Kundenname), greift das eingebaute Profil; sonst einmal zuordnen mit dem CSV-Assistenten. Format siehe [csv-format.md](docs/csv-format.md) |
+| **CSV** (Export aus der Warenwirtschaft) | empfohlen | Passen die Pflichtnamen des [Standardformats](docs/csv-standard.md) (ab 1.0 inkl. `Kundenname`), greift das eingebaute Profil; sonst einmal zuordnen mit dem CSV-Assistenten. Format siehe [csv-format.md](docs/csv-format.md) |
 | **Excel / LibreOffice Calc** (`.xlsx`, `.ods`) | möglich (ab 1.0.0-rc2) | wie eine CSV über ein Profil aus dem Assistenten; Tabellenblatt und Kopfzeile wählst du dort |
 | **XML** (ZUGFeRD / Factur-X, XRechnung; CII oder UBL) | empfohlen | ohne Zuordnung; andere XML-Formate (z. B. DATEV, Lexware) werden nicht gelesen |
 | **CSV oder XML + Original-PDF** | optional | Haken „Zusätzlich das PDF der Rechnung verwenden“: der Original-Druck bleibt die Sichtseite |
 | **Nur PDF** (Angaben aus dem Rechnungsdruck) | möglich | Layout einmal anlernen; CSV oder XML sind zuverlässiger, siehe unten |
 
 **Ausgabe:** ZUGFeRD als PDF/A-3 (Profil EN 16931, eingebettete `factur-x.xml`), optional zusätzlich eine
-XRechnung (CII), wenn in den Einstellungen „XRechnung zusätzlich erzeugen“ an ist und Kundenname oder Kundennummer einen Eintrag der einfachen Liste trifft – neben der PDF oder im Unterordner `XRechnung`
+XRechnung (CII), wenn in den Einstellungen „XRechnung zusätzlich erzeugen“ an ist und Name oder Kundennummer des Käufers einen Eintrag der einfachen Liste trifft – neben der PDF oder im Unterordner `XRechnung`
 (Einstellungen → Ausgabe). Weitere Funktionen:
 - Kundenbezeichnung 1–3 als eigene Adresszeilen.
 - Artikel-, Zeichnungs- und Bestellangaben unter der Positionsbezeichnung.
