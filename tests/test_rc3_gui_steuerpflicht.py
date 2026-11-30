@@ -90,16 +90,19 @@ def _spalten_je_block(qapp, steuer_feld):
 
 def test_block_assistent_steuerblock_erfuellt_pflicht(qapp):
     s = _spalten_je_block(qapp, "steuerblock_ust")
-    assert "✓  Steuerbetrag" in s.l_pflicht.text()
-    assert s.l_pflicht_status.text() == "Alle Pflichtangaben der Rechnung sind zugeordnet."
+    # ab rc6: Pflichtspalte mit Markierung je Zeile
+    assert ("ok", "Steuerbetrag", "Summen · Sp. 4 USt") in s.pflicht_zeilen()
+    assert s.l_pflicht_status.text() == "✓  Alle Pflichtangaben zugeordnet"
     s.close()
 
 
 def test_block_assistent_ohne_steuerbetrag_hinweis(qapp):
     s = _spalten_je_block(qapp, None)
     # rc4: Steuerbetrag ist optional (rc3: Pflicht, „eins davon genügt“)
-    assert "○  Steuerbetrag – optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst" in s.l_pflicht.text()
-    assert s.l_pflicht_status.text() == "Alle Pflichtangaben der Rechnung sind zugeordnet."
+    assert (
+        "optional", "Steuerbetrag (optional)", "fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst"
+    ) in s.pflicht_zeilen()
+    assert s.l_pflicht_status.text() == "✓  Alle Pflichtangaben zugeordnet"
     s.close()
 
 

@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -104,19 +105,15 @@ class FeldSuche(QWidget):
 
     geaendert = Signal(str)  # Feld-ID oder ""
 
-    def __init__(self, parent=None, wiederholend: bool = False) -> None:
+    def __init__(self, parent=None, wiederholend: bool = False, quer: bool = False) -> None:
         super().__init__(parent)
         self._wiederholend = wiederholend
         self._sperre = False
         self._weitere_offen = False  # ab rc4: Gruppe „Weitere Felder“ ohne Suche eingeklappt
         self._letztes_feld = ""
-        v = QVBoxLayout(self)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(6)
         self.l_beispiel = QLabel("")
         self.l_beispiel.setObjectName("hinweis")
         self.l_beispiel.setWordWrap(True)
-        v.addWidget(self.l_beispiel)
         self.suche = _SuchZeile()
         self.suche.setPlaceholderText(_("Feld suchen …"))
         self.suche.setClearButtonEnabled(True)
@@ -124,16 +121,37 @@ class FeldSuche(QWidget):
         self.suche.setAccessibleName(_("Feld suchen"))
         self.suche.textChanged.connect(self._fuellen)
         self.suche.returnPressed.connect(self._enter)
-        v.addWidget(self.suche)
         self.liste = QListWidget()
         self.liste.setItemDelegate(BtDelegate(self.liste))
         self.liste.setMinimumHeight(180)
         self.liste.currentItemChanged.connect(self._wahl)
-        v.addWidget(self.liste, 1)
         self.l_tip = QLabel("")
         self.l_tip.setObjectName("hinweis")
         self.l_tip.setWordWrap(True)
-        v.addWidget(self.l_tip)
+        if quer:
+            # ab rc6 (Spalten je Block): nebeneinander – Suche | Feldliste | Erklärung; ``links`` nimmt weitere Zeilen auf
+            h = QHBoxLayout(self)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(12)
+            self.links = QVBoxLayout()
+            self.links.setSpacing(6)
+            self.links.addWidget(self.l_beispiel)
+            self.links.addWidget(self.suche)
+            self.links.addStretch(1)
+            h.addLayout(self.links, 3)
+            self.liste.setMinimumHeight(150)
+            h.addWidget(self.liste, 4)
+            self.l_tip.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            h.addWidget(self.l_tip, 3)
+        else:
+            v = QVBoxLayout(self)
+            v.setContentsMargins(0, 0, 0, 0)
+            v.setSpacing(6)
+            self.links = v
+            v.addWidget(self.l_beispiel)
+            v.addWidget(self.suche)
+            v.addWidget(self.liste, 1)
+            v.addWidget(self.l_tip)
         self._fuellen()
 
     def set_wiederholend(self, an: bool) -> None:

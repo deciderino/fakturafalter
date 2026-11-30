@@ -224,6 +224,7 @@ class _Assistent(QDialog):
         self.setWindowTitle(titel)
         self.setObjectName("wurzel")
         self.resize(1000, 800)
+        self.setSizeGripEnabled(True)  # ab rc6: Ziehgriff unten rechts; der Inhalt jeder Seite scrollt
         self.toasts = ToastStapel(self, abstand_unten=90)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -371,8 +372,9 @@ class CsvAssistent(_Assistent):
             self._seite_spalten_je_block(),
         )
         for i, s in enumerate(seiten):
-            # Block- und Spaltenseite: nur die Tabelle scrollt, kein äußerer QScrollArea.
-            self.stapel.addWidget(s if i in (7, 8) else rollen(s))
+            # ab rc6 scrollt jede Seite (auch „Blöcke festlegen“ und „Spalten je Block“): das Fenster lässt sich
+            # kleiner ziehen, Kopf und Fuß mit Zurück/Weiter bleiben stehen
+            self.stapel.addWidget(rollen(s))
         self._schritte_anpassen()
         ziel = 0
         if (
@@ -1251,12 +1253,16 @@ class CsvAssistent(_Assistent):
             self.l_fehlt.style().unpolish(self.l_fehlt)
             self.l_fehlt.style().polish(self.l_fehlt)
         else:
+            # ab rc6: vollständig -> eine grüne Zeile „✓ Alle Pflichtangaben zugeordnet“ (wie im Block-Assistenten)
             self.l_fehlt.setText(
                 _("Noch zuordnen: {was}").format(was=", ".join(_(x) for x in fehlt))
                 if fehlt
-                else ""
+                else "✓  " + _("Alle Pflichtangaben zugeordnet")
             )
-            self.l_fehlt.setVisible(bool(fehlt))
+            self.l_fehlt.setVisible(True)
+            self.l_fehlt.setObjectName("warn" if fehlt else "gut")
+            self.l_fehlt.style().unpolish(self.l_fehlt)
+            self.l_fehlt.style().polish(self.l_fehlt)
         brutto = ce.brutto_spalten(self._alle_zuordnungen())
         warnungen = [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto]
         if self._auffuellen_zeigen(z.get("BT-1")):

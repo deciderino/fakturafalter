@@ -1811,6 +1811,16 @@ EN.update(_PROFILE_098)
 DYNAMISCH += tuple(_PROFILE_098)
 
 EN.update({
+    # 1.0.0-rc6: Spalten je Block kompakt, Markierung der Pflichtangaben
+    "Pflichtangaben aus den Spalten dieser Datei. Absender, Währung und übrige Angaben prüft die Probe.": "Required details from the columns of this file. The preview checks seller, currency and the remaining details.",
+    "{b} · Sp. {n} {s}": "{b} · col. {n} {s}",
+    "Steuerbetrag (optional)": "VAT amount (optional)",
+    "fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst": "if missing, Fakturafalter calculates the VAT itself",
+    "Noch offen: {l}": "Still open: {l}",
+    "Alle Pflichtangaben zugeordnet": "All required details assigned",
+})
+
+EN.update({
     " (wiederholend)": " (repeating)",
     "Absender, Währung und übrige Angaben prüft die Probe. Die Pflichtangaben dieser Seite stehen rechts.": "The preview still checks seller, currency and the remaining fields. Required invoice fields for this step are on the right.",
     "Aktiver Block: {t}. Klick auf eine Spalte – dieselbe Position darf in einem anderen Block ein anderes Feld sein.": "Active block: {t}. Click a column – the same position may be a different field in another block.",

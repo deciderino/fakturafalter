@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from .. import csv_bloecke
 from .. import csv_einrichtung as ce
 from . import thema
-from .feldsuche import FeldSuche
+from .feldsuche import FeldSuche, feld_tooltip
 from .texte import _
 
 # Fallback-Konstanten (hell); laufende Palette kommt aus thema.block_palette().
@@ -1004,63 +1004,77 @@ class SpaltenJeBlock(QWidget):
         # ab rc3: Klick auf den Spaltenkopf wählt die Spalte wie ein Klick in eine Zelle
         self.tabelle.horizontalHeader().setSectionsClickable(True)
         self.tabelle.horizontalHeader().sectionClicked.connect(lambda col: self._zelle(-1, col))
-        self.tabelle.setMinimumHeight(280)
+        self.tabelle.setMinimumHeight(170)  # ab rc6: Fenster lässt sich verkleinern, die Seite scrollt
         self.tabelle.horizontalHeader().setStretchLastSection(True)
-        v.addWidget(self.tabelle, 3)
-        unten = QHBoxLayout()
+        # ab rc6: Hinweis als eine schmale Zeile unter den Reitern (ganzer Text im Tooltip); ohne Hinweis keine Zeile
+        self.box_hinweis = QFrame()
+        self.box_hinweis.setObjectName("kasten_hinweis")
+        hz = QHBoxLayout(self.box_hinweis)
+        hz.setContentsMargins(10, 4, 10, 4)
+        self.l_hinweis = EinzeilerLabel()
+        hz.addWidget(self.l_hinweis, 1)
+        self.box_hinweis.setVisible(False)
+        v.addWidget(self.box_hinweis)
+        rumpf = QHBoxLayout()
+        rumpf.setSpacing(12)
+        links = QVBoxLayout()
+        links.setSpacing(10)
+        links.addWidget(self.tabelle, 3)
+        # Feldwahl unter der Tabelle, nebeneinander: Spalte + Beispielwert + Suche | Feldliste | Erklärung
         self.box_spalte = QFrame()
         self.box_spalte.setObjectName("kasten_spalte")  # ab rc6: Stilregel nur für den Kasten, nicht für die QLabels darin
-        self.box_spalte.setFrameShape(QFrame.Shape.StyledPanel)
         sv = QVBoxLayout(self.box_spalte)
+        sv.setContentsMargins(12, 10, 12, 10)
         self.l_spalte = QLabel(_("Spalte"))
         ff = QFont()
         ff.setBold(True)
         self.l_spalte.setFont(ff)
         self.l_beispiel = QLabel("")
         self.l_beispiel.setVisible(False)
-        self.b_feld = FeldSuche()
+        self.b_feld = FeldSuche(quer=True)
         self.b_feld.geaendert.connect(self._feld_geaendert)
         self.l_andere = QLabel("")
         self.l_andere.setWordWrap(True)
-        sv.addWidget(self.l_spalte)
+        self.b_feld.links.insertWidget(0, self.l_spalte)
+        self.b_feld.links.insertWidget(self.b_feld.links.count() - 1, self.l_andere)
         sv.addWidget(self.b_feld, 1)
-        sv.addWidget(self.l_andere)
-        self.box_hinweis = QFrame()
-        self.box_hinweis.setObjectName("kasten_hinweis")
-        self.box_hinweis.setFrameShape(QFrame.Shape.StyledPanel)
-        hv = QVBoxLayout(self.box_hinweis)
-        self.l_hinweis_titel = QLabel(_("Hinweis"))
-        self.l_hinweis_titel.setFont(ff)
-        self.l_hinweis_titel.setStyleSheet(f"color: {HINWEIS_RD};")
-        self.l_hinweis = QLabel("")
-        self.l_hinweis.setWordWrap(True)
-        hv.addWidget(self.l_hinweis_titel)
-        hv.addWidget(self.l_hinweis)
-        hv.addStretch(1)
+        links.addWidget(self.box_spalte, 2)
+        rumpf.addLayout(links, 1)
+        # Pflichtangaben als schmale Spalte rechts: je Angabe eine Zeile mit Markierung (✓ / ! / ○)
         self.box_pflicht = QFrame()
         self.box_pflicht.setObjectName("kasten_pflicht")
-        self.box_pflicht.setFrameShape(QFrame.Shape.StyledPanel)
+        self.box_pflicht.setFixedWidth(PFLICHT_BREITE)
         pv = QVBoxLayout(self.box_pflicht)
-        self.l_pflicht_titel = QLabel(_("Pflichtangaben der Rechnung"))
+        pv.setContentsMargins(10, 10, 10, 10)
+        pv.setSpacing(4)
+        self.l_pflicht_titel = QLabel(_("Pflichtangaben"))
         self.l_pflicht_titel.setFont(ff)
-        self.l_pflicht = QLabel("")
-        self.l_pflicht.setWordWrap(True)
+        self.l_pflicht_titel.setToolTip(
+            _("Pflichtangaben aus den Spalten dieser Datei. Absender, Währung und übrige Angaben prüft die Probe.")
+        )
+        pv.addWidget(self.l_pflicht_titel)
+        self.pflicht_liste = QVBoxLayout()
+        self.pflicht_liste.setSpacing(4)
+        pv.addLayout(self.pflicht_liste)
+        pv.addStretch(1)
         self.l_pflicht_status = QLabel("")
         self.l_pflicht_status.setWordWrap(True)
-        pv.addWidget(self.l_pflicht_titel)
-        pv.addWidget(self.l_pflicht)
+        self.l_pflicht_status.setFont(ff)
         pv.addWidget(self.l_pflicht_status)
-        pv.addStretch(1)
-        unten.addWidget(self.box_spalte, 2)
-        unten.addWidget(self.box_pflicht, 3)
-        unten.addWidget(self.box_hinweis, 2)
-        v.addLayout(unten)
+        self.l_pflicht_warnung = QLabel("")  # ab rc3 (A1): Preis mit Umsatzsteuer wird nicht umgerechnet
+        self.l_pflicht_warnung.setWordWrap(True)
+        self.l_pflicht_warnung.setVisible(False)
+        pv.addWidget(self.l_pflicht_warnung)
+        rumpf.addWidget(self.box_pflicht)
+        v.addLayout(rumpf, 1)
+        self._pflicht_zeilen: list[PflichtZeile] = []
 
     def set_hell(self, hell: bool) -> None:
         self._hell = bool(hell)
         self._tabelle_stil()
         if getattr(self, "l_hinweis", None) is not None:
             self._hinweis_text()
+            self._pflicht_aktualisieren()
 
     def _tabelle_stil(self) -> None:
         if self._hell:
@@ -1353,34 +1367,19 @@ class SpaltenJeBlock(QWidget):
                         "Hinweis: Kopffeld in mehreren Blöcken wird verglichen, Abweichung → Zu prüfen ({t})."
                     ).format(t=anz)
                 )
-        teile.append(
-            _(
-                "Absender, Währung und übrige Angaben prüft die Probe. "
-                "Die Pflichtangaben dieser Seite stehen rechts."
-            )
-        )
-        self.l_hinweis.setText("\n\n".join(teile))
-        if self._hell:
-            hh, hf, hl = thema.hinweis_farben(True)
-            sh, sl = "#ffffff", LINIE_HELL
-            ph, pl = "#f7fafc", LINIE_HELL
-        else:
-            hh, hf, hl = thema.hinweis_farben(False)
-            sh, sl = "#1a202c", LINIE_DUNKEL
-            ph, pl = "#1a202c", LINIE_DUNKEL
+        self.l_hinweis.setze("ⓘ  " + " ".join(teile) if teile else "")
+        self.box_hinweis.setVisible(bool(teile))
+        c = thema.farben(self._hell)
+        hh, hf, hl = thema.hinweis_farben(self._hell)
         self.box_hinweis.setStyleSheet(
-            f"QFrame#kasten_hinweis {{ background: {hh}; border: 1px solid {hl}; border-radius: 8px; }}"
-            f"QLabel {{ color: {hf}; }}"
+            f"QFrame#kasten_hinweis {{ background: {hh}; border: none; border-left: 3px solid {hl}; }}"
         )
-        if getattr(self, "l_hinweis_titel", None) is not None:
-            self.l_hinweis_titel.setStyleSheet(f"color: {hl};")
         self.l_hinweis.setStyleSheet(f"color: {hf};")
-        self.box_spalte.setStyleSheet(
-            f"QFrame#kasten_spalte {{ background: {sh}; border: 1px solid {sl}; border-radius: 8px; }}"
-        )
-        self.box_pflicht.setStyleSheet(
-            f"QFrame#kasten_pflicht {{ background: {ph}; border: 1px solid {pl}; border-radius: 8px; }}"
-        )
+        for kasten in (self.box_spalte, self.box_pflicht):
+            kasten.setStyleSheet(
+                f"QFrame#{kasten.objectName()} {{ background: {c['card']}; border: 1px solid "
+                f"{LINIE_HELL if self._hell else LINIE_DUNKEL}; border-radius: 8px; }}"
+            )
 
     def zuordnung_je(self) -> dict[str, dict[str, str]]:
         """id (und typ als Fallback) → {feld: spaltenname} plus feld_pos am Block."""
@@ -1419,39 +1418,156 @@ class SpaltenJeBlock(QWidget):
             name = typ_name(str(bl.get("name") or bl.get("typ") or ""))
             kopf = list(bl.get("kopf") or [])
             for col, f in (self.felder.get(i) or {}).items():
-                sp = kopf[col] if col < len(kopf) and kopf[col] else _("Spalte {n}").format(n=col + 1)
-                wo[f] = _("Block {b}, Spalte {n} {s}").format(b=name, n=col + 1, s=sp)
-        sicht = [
-            ("BT-153", _("Bezeichnung der Position")),
-            ("BT-129", _("Menge")),
-            ("BT-146", _("Einzelpreis (netto)")),
-            ("steuer", _("Steuersatz oder Steuerschlüssel")),
-            ("BT-1", _("Rechnungsnummer")),
-            ("BT-2", _("Rechnungsdatum")),
-            ("BT-44", _("Kundenname")),
-        ]
-        zeilen = []
-        for f, lab in sicht:
+                sp = kopf[col] if col < len(kopf) and kopf[col] else ""
+                wo[f] = _("{b} · Sp. {n} {s}").format(b=name, n=col + 1, s=sp).rstrip()
+        zeilen: list[tuple[str, str, str, str]] = []  # (zustand, feld, name, darunter)
+        for f, lab in PFLICHT_SICHT:
             if zu.get(f):
-                zeilen.append("✓  " + lab + " – " + wo.get(f, zu[f]))
+                zeilen.append(("ok", f, _(lab), wo.get(f, zu[f])))
             else:
-                zeilen.append("○  " + lab + " – " + _("fehlt noch"))
-        # ab rc3: die Umsatzsteuer kommt aus der Quelle – eine der Spalten genügt
+                zeilen.append(("fehlt", f, _(lab), _("fehlt noch")))
+        # ab rc3: die Umsatzsteuer kommt aus der Quelle – eine der Spalten genügt; ab rc4 optional
         steuer = next((f for f in ce.STEUERQUELLEN if zu.get(f)), None)
         if steuer:
-            zeilen.append("✓  " + _("Steuerbetrag") + " – " + wo.get(steuer, zu[steuer]))
-        elif not self.ohne_steuer:  # ab rc4: kein Pflichtfeld mehr
-            zeilen.append("○  " + _("Steuerbetrag") + " – " + _("optional – fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst"))
-        self.l_pflicht.setText("\n".join(zeilen))
+            zeilen.append(("ok", steuer, _("Steuerbetrag"), wo.get(steuer, zu[steuer])))
+        elif not self.ohne_steuer:
+            zeilen.append(
+                ("optional", "", _("Steuerbetrag (optional)"), _("fehlt er, rechnet Fakturafalter die Umsatzsteuer selbst"))
+            )
+        self._pflicht_stand = zeilen
+        while len(self._pflicht_zeilen) < len(zeilen):
+            z = PflichtZeile()
+            self._pflicht_zeilen.append(z)
+            self.pflicht_liste.addWidget(z)
+        for i, z in enumerate(self._pflicht_zeilen):
+            if i < len(zeilen):
+                zustand, f, lab, unter = zeilen[i]
+                z.setzen(zustand, lab, unter, self._hell, tooltip=feld_tooltip(f) if f else "")
+                z.setVisible(True)
+            else:
+                z.setVisible(False)
+        c = thema.farben(self._hell)
         fehlt = ce.fehlende_pflicht(zu) + ce.fehlende_steuer(zu, self.ohne_steuer)
         if fehlt:
-            self.l_pflicht_status.setText(
-                _("Noch nicht zugeordnet: {l}.").format(l=", ".join(_(x) for x in fehlt))
-            )
+            self.l_pflicht_status.setText(_("Noch offen: {l}").format(l=", ".join(_(x) for x in fehlt)))
+            self.l_pflicht_status.setStyleSheet(f"color: {status_farbe('fehlt', self._hell)};")
         else:
-            self.l_pflicht_status.setText(_("Alle Pflichtangaben der Rechnung sind zugeordnet."))
+            self.l_pflicht_status.setText("✓  " + _("Alle Pflichtangaben zugeordnet"))
+            self.l_pflicht_status.setStyleSheet(f"color: {status_farbe('ok', self._hell)};")
         brutto = ce.brutto_spalten(zu)  # ab rc3 (A1): Preis mit Umsatzsteuer wird nicht umgerechnet
-        if brutto:
-            self.l_pflicht_status.setText(
-                "\n".join([self.l_pflicht_status.text()] + [_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto])
-            )
+        self.l_pflicht_warnung.setText("\n".join(_(ce.BRUTTO_WARNUNG).format(spalte=sp) for sp in brutto))
+        self.l_pflicht_warnung.setStyleSheet(f"color: {status_farbe('fehlt', self._hell)};")
+        self.l_pflicht_warnung.setVisible(bool(brutto))
+
+    def pflicht_zeilen(self) -> list[tuple[str, str, str]]:
+        """Für Tests und Barrierefreiheit: (zustand, name, darunter) je Zeile der Pflichtspalte (ab rc6)."""
+        return [(z, lab, unter) for z, _f, lab, unter in getattr(self, "_pflicht_stand", [])]
+
+
+# ab rc6: Pflichtspalte im Schritt „Spalten je Block“ – Reihenfolge und Namen der Angaben
+PFLICHT_SICHT = (
+    ("BT-153", "Bezeichnung der Position"),
+    ("BT-129", "Menge"),
+    ("BT-146", "Einzelpreis (netto)"),
+    ("steuer", "Steuersatz oder Steuerschlüssel"),
+    ("BT-1", "Rechnungsnummer"),
+    ("BT-2", "Rechnungsdatum"),
+    ("BT-44", "Kundenname"),
+)
+PFLICHT_BREITE = 270
+
+# Markierung (Skizze rc6, Kontraste dort gemessen): (Kästchen, Zeichen, Zeilenton)
+MARKER_FARBEN = {
+    (False, "ok"): ("#66bb6a", "#1a202c", "#233a26"),
+    (False, "fehlt"): ("#ffb74d", "#1a202c", "#3d2a1a"),
+    (True, "ok"): ("#2e7d32", "#ffffff", "#e8f5e9"),
+    (True, "fehlt"): ("#c05621", "#ffffff", "#fff3e0"),
+}
+MARKER_ZEICHEN = {"ok": "✓", "fehlt": "!", "optional": "○"}
+
+
+def status_farbe(zustand: str, hell: bool) -> str:
+    """Schrift der Statuszeile und von „fehlt noch“: grün bzw. orange, mind. 4,5:1 auf Karte und Zeilenton."""
+    if zustand == "ok":
+        return "#2e7d32" if hell else "#66bb6a"
+    return "#9c4221" if hell else "#ffb74d"
+
+
+class EinzeilerLabel(QLabel):
+    """Eine Zeile; passt der Text nicht, endet er mit „…“ und steht ganz im Tooltip (ab rc6)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._voll = ""
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def setze(self, text: str) -> None:
+        self._voll = text or ""
+        self.setToolTip(self._voll)
+        self._kuerzen()
+
+    def voller_text(self) -> str:
+        return self._voll
+
+    def resizeEvent(self, ev) -> None:  # noqa: N802 (Qt)
+        super().resizeEvent(ev)
+        self._kuerzen()
+
+    def _kuerzen(self) -> None:
+        breite = max(40, self.width() - 4)
+        self.setText(self.fontMetrics().elidedText(self._voll, Qt.TextElideMode.ElideRight, breite))
+
+
+class PflichtZeile(QFrame):
+    """Eine Pflichtangabe: Markierungsfeld (26 × 26) + Name + darunter klein, wo sie steht (ab rc6).
+    Zugeordnet: grüner Haken, Zeile grün getönt; fehlt: oranges „!“, Zeile orange getönt; optional: grauer Kreis.
+    Der Zustand hängt nie nur an der Farbe (drei verschiedene Zeichen)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("pflichtzeile")
+        self.zustand = ""
+        h = QHBoxLayout(self)
+        h.setContentsMargins(6, 4, 6, 4)
+        h.setSpacing(8)
+        self.marker = QLabel("")
+        self.marker.setObjectName("marker")
+        self.marker.setFixedSize(26, 26)
+        self.marker.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        h.addWidget(self.marker, 0, Qt.AlignmentFlag.AlignTop)
+        tv = QVBoxLayout()
+        tv.setSpacing(0)
+        self.l_name = QLabel("")
+        self.l_name.setWordWrap(True)
+        self.l_unter = QLabel("")
+        self.l_unter.setWordWrap(True)
+        f = QFont(self.l_unter.font())
+        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        self.l_unter.setFont(f)
+        tv.addWidget(self.l_name)
+        tv.addWidget(self.l_unter)
+        h.addLayout(tv, 1)
+
+    def setzen(self, zustand: str, name: str, unter: str, hell: bool, tooltip: str = "") -> None:
+        self.zustand = zustand
+        c = thema.farben(hell)
+        self.l_name.setText(name)
+        self.l_unter.setText(unter)
+        self.setToolTip(tooltip)
+        self.setAccessibleName(f"{name}: {unter}")
+        fett = QFont(self.marker.font())
+        fett.setBold(True)
+        self.marker.setFont(fett)
+        self.marker.setText(MARKER_ZEICHEN.get(zustand, ""))
+        if zustand in ("ok", "fehlt"):
+            kasten, zeichen, ton = MARKER_FARBEN[(bool(hell), zustand)]
+            self.setStyleSheet(f"QFrame#pflichtzeile {{ background: {ton}; border: none; border-radius: 6px; }}")
+            self.marker.setStyleSheet(f"background: {kasten}; color: {zeichen}; border-radius: 5px;")
+            self.l_name.setStyleSheet(f"color: {c['fg']};")
+            unter_farbe = status_farbe("fehlt", hell) if zustand == "fehlt" else c["sec"]  # „sub“ hätte dunkel nur 4,4:1
+            self.l_unter.setStyleSheet(f"color: {unter_farbe};")
+        else:  # optional: keine Tönung, grauer Kreis
+            self.setStyleSheet("QFrame#pflichtzeile { background: transparent; border: none; }")
+            self.marker.setStyleSheet(f"background: transparent; color: {c['sub']};")
+            self.l_name.setStyleSheet(f"color: {c['fg']};")
+            self.l_unter.setStyleSheet(f"color: {c['sub']};")
