@@ -148,7 +148,8 @@ def test_gruppe_weitere_felder_ist_eingeklappt_ohne_suche():
     mit = ce.suche_felder("", wiederholend=True)
     assert not set(fk_ids := [k.bt for k in fk.KATALOG]) & set(ohne), fk_ids
     assert set(fk_ids) <= set(mit)
-    assert ce.weitere_felder(True) == [k.bt for k in fk.KATALOG if k.csv]
+    # ab rc6 (t278u): aufsteigend nach BT-Nummer wie die übrigen Gruppen
+    assert ce.weitere_felder(True) == sorted((k.bt for k in fk.KATALOG if k.csv), key=ce.feld_sortierung)
     assert "BT-140" not in ce.weitere_felder(False)  # Positionsfelder nur im wiederholenden Block
     # eine Suche findet die Felder auch eingeklappt
     assert "BT-45" in ce.suche_felder("Handelsname", wiederholend=True, weitere=False)
