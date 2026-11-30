@@ -99,7 +99,7 @@ mit `ANLEITUNG.txt`.
 
 Lokal, ohne CI, nur fiktive Daten.
 
-- Volle Testsuite: TESTZAHL-PLATZHALTER
+- Volle Testsuite: 2208 Tests, alle bestanden (0 Fehler, 0 übersprungen).
 - Mustang 2.26 (veraPDF) und KoSIT 1.6.3 mit XRechnung-Konfiguration 3.0.2:
   alle Beispielrechnungen aus AppImage und Windows-ZIP gültig (PDF/A-3b,
   EN 16931); die einzige Warnung ist CII-SR-475 bei einem UBL-Eingang mit zwei
@@ -112,9 +112,9 @@ Lokal, ohne CI, nur fiktive Daten.
 ## Prüfsummen (SHA256)
 
 ```
-<sha256>  Fakturafalter-1.0.0-rc6-x86_64.AppImage
-<sha256>  Fakturafalter-1.0.0-rc6-Windows-x86_64.zip
-<sha256>  Fakturafalter-1.0.0-rc6-Testdaten.zip
+ddc0be613e0766c00d6e7d2399a8e5d1fcb28a42eac8fac0d964279b1fe95c1b  Fakturafalter-1.0.0-rc6-x86_64.AppImage
+3014f1abbb297e67b992202e71870392ba034bfd5d24f759c8897a677d553876  Fakturafalter-1.0.0-rc6-Windows-x86_64.zip
+874f1d4f2d99732d2fc055a53fdee78afaf18c630de83c5c4bf3aa795381073b  Fakturafalter-1.0.0-rc6-Testdaten.zip
 ```
 
 ## Credits
