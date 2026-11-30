@@ -152,10 +152,26 @@ Weichen die Spaltennamen ab, richtest du die Datei einmal ein:
 
 6. **Textzeilen** und **Darstellung:** ob Kommentare oder gewollte Leerzeilen
    vorkommen; 0 und 0,00 gelten als leer; Text zwischen zwei Positionen gehört
-   standardmäßig zur oberen. Platzhalter `#LEER`. Schalter für fehlende Einheit
-   („Stück eintragen“, Sichtseite „Stk.“, oder die Schreibweise aus der CSV)
-   und „Unterzeilen ohne Vorsatz anzeigen“. Später erreichst du das über
-   **Darstellung…** an der Profilkarte.
+   standardmäßig zur oberen. Platzhalter `#LEER`. Im Schritt **Textzeilen**
+   steht direkt unter „Text ohne Menge/Preis kommt nach“ der Schalter
+   **„Vorsätze wie „Beschreibung:“ und „Art.-Nr.“ auf der Rechnung
+   weglassen“** (ab 1.0.0-rc6 hier, vorher als „Unterzeilen ohne Vorsatz
+   anzeigen“ im Schritt „Darstellung“). Er gilt für jeden Aufbau, auch für den
+   Positionsblock einer Blockdatei, und für Excel. Unter der Position steht dann
+   nur der Text, z. B. „Farbe schwarz“ statt „Beschreibung: Farbe schwarz“; die
+   XML bleibt gleich. Im Schritt **Darstellung:** Schalter für fehlende Einheit
+   („Stück eintragen“, Sichtseite „Stk.“, oder die Schreibweise aus der CSV).
+   Später erreichst du die Darstellung über **Darstellung…** an der
+   Profilkarte; „Zurück“ führt von dort zu den Textzeilen.
+
+   **Text zur folgenden Position:** Stellst du „Text zwischen zwei Positionen“
+   auf „Zur folgenden Position“, steht der Text auf der Rechnung über der
+   folgenden Position. In der E-Rechnung (XML) landet er im normalen Aufbau
+   (eine Zeile je Position, auch Excel) aber nur als Hinweis zur Rechnung
+   (BT-22), nicht bei der Position. Die Rechnung bleibt gültig und der Text
+   geht nicht verloren. Im Blockaufbau hängt er als Beschreibung (BT-154) an der
+   folgenden Position. Soll der Text in der XML sicher bei einer Position
+   stehen, bleib beim Standard „Zur vorherigen Position“.
 7. **Probe:** zeigt je Rechnung „bereit“ oder „braucht Prüfung“ – es wird
    nichts erzeugt. Optional **Sichtseite ansehen…**. Dann **Speichern**. Die
    Zuordnung erscheint als Karte unter „CSV-Zuordnungen“.

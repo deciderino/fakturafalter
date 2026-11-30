@@ -141,3 +141,63 @@ def test_kosit_und_mustang(fenster, qapp, tmp_path, monkeypatch):
         assert e.gueltig and not e.fehler and not e.technisch, e
         assert not [w for w in e.warnungen if "R008" in w], e  # keine leeren Elemente
         print("PRUEFUNG", Path(e.datei).name, e.werkzeug, "gültig", "Warnungen:", e.warnungen)
+
+
+@pytest.mark.parametrize("fall", ["a", "c", "e"])
+def test_text_zur_folgenden_position(fenster, qapp, tmp_path, fall):
+    """„Text zwischen zwei Positionen: zur folgenden Position“ (Handbuch, ab rc6 dokumentiert): im normalen Aufbau
+    (CSV und Excel) steht der Text auf der Sichtseite über der folgenden Position, in der XML aber nur als Hinweis
+    zur Rechnung (BT-22), nicht bei der Position. Im Blockaufbau hängt er als Beschreibung (BT-154) an der
+    folgenden Position."""
+    name, art, _v = FAELLE[fall]
+    a = assistent(fenster, qapp, DATEN / name, f_zwischen="nachher")
+    p = a.profil()
+    a.reject()
+    assert p["aufbau"]["textzeile"]["zwischen"] == "nachher"
+    k = lade_konfig(BEISPIELE / "konfiguration.yaml")
+    for n in ("eingang", "ausgang", "erledigt", "fehler", "pruefen"):
+        setattr(k, n, tmp_path / "lauf" / n)
+    k.eingang.mkdir(parents=True)
+    k.csv_profile = [p]
+    lauf = pipeline.verarbeiten([Path(shutil.copy(DATEN / name, k.eingang / name))], k)
+    (e,) = lauf.ergebnisse
+    assert e.status == "ok", e.hinweise
+    pdf = next(Path(x) for x in e.dateien if str(x).endswith(".pdf"))
+    with pdfplumber.open(pdf) as d:
+        zeilen = [z.strip() for s in d.pages for z in (s.extract_text() or "").splitlines()]
+    with pikepdf.open(pdf) as d:
+        baum = etree.fromstring(next(iter(d.attachments.values())).get_file().read_bytes())
+    prod = [
+        (x.findtext("ram:Name", namespaces=NS), x.findtext("ram:Description", namespaces=NS))
+        for x in baum.iterfind(".//ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedTradeProduct", NS)
+    ]
+    hinweise = [x.text for x in baum.iterfind(".//ram:IncludedNote/ram:Content", NS)]
+    text = "Farbe schwarz, Lieferung KW 48"
+    if art == "bloecke":
+        assert prod == [("Schutzblech hinten", None), ("Montage vor Ort", text)]
+        assert text not in hinweise
+    else:
+        assert prod == [("Schutzblech hinten", None), ("Montage vor Ort", None)]
+        assert text in hinweise
+        # Sichtseite: der Text steht vor der folgenden Position
+        i = next(n for n, z in enumerate(zeilen) if z.endswith(text))
+        assert "Montage vor Ort" in zeilen[i + 1]
+
+
+def test_darstellung_an_der_profilkarte_zurueck_zu_textzeilen(fenster, qapp):
+    """Handbuch: „Darstellung…“ an der Profilkarte öffnet den Schritt „Darstellung“; „Zurück“ führt zu den
+    Textzeilen mit dem Vorsatz-Schalter (Haken aus dem Profil übernommen)."""
+    from fakturafalter.gui.datenassistent import CsvAssistent
+
+    a = assistent(fenster, qapp, DATEN / "a_normal_textzeile.csv", haken=True)
+    p = a.profil()
+    a.reject()
+    d = CsvAssistent(fenster, fenster, p, start="darstellung")  # wie Hauptfenster.datenassistent_oeffnen
+    d.show()
+    qapp.processEvents()
+    assert d.stapel.currentIndex() == 4
+    d.b_zurueck.click()
+    qapp.processEvents()
+    assert d.stapel.currentIndex() == 3
+    assert d.c_kommentar_ohne.isVisible() and d.c_kommentar_ohne.isChecked()
+    d.reject()

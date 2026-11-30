@@ -174,8 +174,9 @@ Zeilensteuer, …) gehören nur in den **einen wiederholenden** Block
 - **Textzeilen** (wie im Standardaufbau, ab 0.9.9 vollständig angeschlossen):
   Menge und Preis leer oder `0` / `0,00`, Text vorhanden → der Text hängt
   standardmäßig als Beschreibung (BT-154) an der Position darüber (`zwischen:
-  vorher`; Option `nachher`: untere Position). Eine Textzeile *vor* der ersten
-  Position: Standard Hinweistext (BT-22), optionale `verwaist`.
+  vorher`; Option `nachher`: untere Position, im Blockaufbau ebenfalls als
+  BT-154). Eine Textzeile *vor* der ersten Position: Standard Hinweistext
+  (BT-22), optionale `verwaist`.
 - **Gewollte Leerzeile** auf der Sichtseite: Platzhalter (Standard `#LEER`)
   und/oder eine Zeile, die nur Kopffelder trägt (`leerzeile_modus`).
 - Steht nur der Preis, entscheidet `preis_ohne_menge` (`pruefen` / `eins` / `kommentar`).
@@ -258,8 +259,10 @@ In den Aufbauten `zeile_je_position` und `bloecke` gilt:
 - `sicht.menge_exakt: true` (Standard): die Sichtseite zeigt die Menge wie in der CSV (`40,00`). In der XML bleibt der Zahlenwert normal.
 - `sicht.einheit: csv` zeigt den Einheitentext aus der CSV; Standard `kurz` (z. B. `Stk.`). In der XML steht weiter der Rec-20-Code in BT-130.
 - `aufbau.einheit_fehlt_stueck: true` (ab 0.9.8.3): Positionen mit Menge und Preis, aber leerer Einheit, erhalten Stück (Rec 20 H87). Auf der Sichtseite steht die Einheit ab 1.0.0-rc2 wie bei den übrigen Positionen, also als Kurzform „Stk.“ (bei „Einheit wie in der CSV“ der CSV-Text einer anderen Stück-Position derselben Rechnung, sonst „Stk.“). Im Protokoll erscheint der Hinweis „Einheit fehlte, Stück angenommen“ (kein Prüffall). Standard `false`: fehlende Einheit bleibt „Zu prüfen“. Die Option wirkt in der gemeinsamen Rechnungserzeugung, also auch in anderen Aufbauten, wenn sie im Profil steht. Kommentarzeilen bleiben unverändert.
-- Kommentarzeilen stehen auf der Sichtseite ohne Vorsatz „Beschreibung:“ direkt unter der Position (XML: BT-154). Der Vorsatz gilt nur für eine eigene Beschreibungsspalte. `sicht.kommentar_ohne_bezeichnungen: true` (Assistent: „Unterzeilen ohne Vorsatz anzeigen (z. B. ohne „Beschreibung:“, „Art.-Nr.“)“, ab 1.0.0-rc2 richtig beschriftet) zeigt in den Unterzeilen nur den Wert, ohne Vorsatz: Art.-Nr., Ihre Art.-Nr., GTIN, Beschreibung, Ursprungsland, Bestellpos., Kostenstelle, Objekt, Leistungszeitraum, Hinweis. Zeichnungs-Nr./Index, Merkmale, Listenpreis und Zu-/Abschläge behalten ihren Text.
-- Im Assistenten folgen (beim Blockaufbau nach „Blöcke festlegen“ und „Spalten je Block“) die Schritte „Textzeilen“ und „Darstellung“ (PDF-Bezeichnung umbenennen, optionale Felder ausblenden, Schalter „Wenn die Einheit fehlt, Stück eintragen“). „Darstellung…“ ist später auch direkt in den Einstellungen am Profil erreichbar.
+- Kommentarzeilen stehen im Standardaufbau auf der Sichtseite ohne Vorsatz „Beschreibung:“ direkt unter der Position (XML: BT-154). Im Blockaufbau und bei einer eigenen Beschreibungsspalte steht „Beschreibung:“ davor. `sicht.kommentar_ohne_bezeichnungen: true` zeigt in den Unterzeilen nur den Wert, ohne Vorsatz: Art.-Nr., Ihre Art.-Nr., GTIN, Beschreibung, Ursprungsland, Bestellpos., Kostenstelle, Objekt, Leistungszeitraum, Hinweis. Zeichnungs-Nr./Index, Merkmale, Listenpreis und Zu-/Abschläge behalten ihren Text. Die XML bleibt gleich. Im Assistenten heißt der Schalter ab 1.0.0-rc6 „Vorsätze wie „Beschreibung:“ und „Art.-Nr.“ auf der Rechnung weglassen“ und steht im Schritt „Textzeilen“ direkt unter „Text ohne Menge/Preis kommt nach“ (bis rc5: „Unterzeilen ohne Vorsatz anzeigen“ im Schritt „Darstellung“). Er wird ab rc6 für jeden Aufbau gespeichert; bis rc5 ging er im Block- und Satzart-Aufbau beim Speichern verloren. Block-Profile ohne `sicht` sehen weiter aus wie bisher.
+- `aufbau.textzeile.ziel`: `BT-154` (Standard, Beschreibung) oder `BT-153` (der Text wird an die Bezeichnung angehängt). Ab 1.0.0-rc6 wirkt `BT-153` auch im Standardaufbau; bis rc5 landete der Text dort trotzdem in BT-154.
+- `aufbau.textzeile.zwischen: nachher` (Assistent: „Text zwischen zwei Positionen“ → „Zur folgenden Position“): Im Standardaufbau (auch Excel) steht der Text auf der Sichtseite über der folgenden Position, in der XML aber nur als Hinweis zur Rechnung (BT-22), nicht bei der Position. Im Blockaufbau hängt er als BT-154 an der folgenden Position. Text, der bei der Position stehen soll: `vorher` (Standard).
+- Im Assistenten folgen (beim Blockaufbau nach „Blöcke festlegen“ und „Spalten je Block“) die Schritte „Textzeilen“ und „Darstellung“ (PDF-Bezeichnung umbenennen, optionale Felder ausblenden, Schalter „Wenn die Einheit fehlt, Stück eintragen“). „Darstellung…“ ist später auch direkt in den Einstellungen am Profil erreichbar; „Zurück“ führt von dort zu den Textzeilen.
 
 ## Profile in den Einstellungen (ab 0.9.8)
 
