@@ -110,14 +110,14 @@ und vermerkt das als Warnung, aber nur, wenn die Datei vollständig gelesen wurd
 | Einzelpreis | Einzelpreis netto | BT-146 | `0,55` |
 | USt-Satz | Steuersatz oder Steuerschlüssel (im Profil übersetzt in Kategorie und Satz; bei Befreiung mit Grund) | BT-151/BT-152 | `7` |
 
-Der **Kundenname** (BT-44, oft `Kundenname` oder `Kundenbezeichnung 1`) ist Pflicht
+Der **Name des Käufers** (BT-44, Spalte oft `Kundenname` oder `Kundenbezeichnung 1`) ist Pflicht
 und kommt aus der Datei. Eine Kundennummer allein reicht nicht; es gibt keinen
 Kundenstamm mehr. Straße, PLZ und Ort bleiben empfohlene Angaben in der Quelle.
 
 ## Optionale Spalten
 
-- Kundennummer (BT-46, ersetzt den Kundennamen nicht)
-- Positionsnummer (BT-126), Artikelnummer (BT-155)
+- Kennung des Käufers (Kundennummer, BT-46; ersetzt den Namen des Käufers nicht)
+- Positionsnummer (BT-126), Artikelnummer des Verkäufers (BT-155)
 - Bestellnummer (BT-13), Leitweg-ID (BT-10)
 - USt-IdNr. (BT-48) und E-Mail (BT-49) des Käufers, Land (BT-55)
 - **Adresszusatz** des Käufers (BT-51, Adresszeile 2, z. B. Abteilung oder Gebäude; im XML `ram:LineTwo`).
@@ -197,13 +197,25 @@ Zeilensteuer, …) gehören nur in den **einen wiederholenden** Block
   Danach **Spalten je Block** – dieselbe Position darf je Block ein anderes Feld
   sein. Weiter erst, wenn die Pflichtfelder zugeordnet sind: Rechnungsnummer,
   Rechnungsdatum, Bezeichnung der Position, Menge, Einzelpreis (netto),
-  Steuersatz oder Steuerschlüssel und Kundenname (BT-44). Die Kundennummer ist
+  Steuersatz oder Steuerschlüssel und Name des Käufers (BT-44). Die Kundennummer ist
   optional. Über der Feldliste steht „Feld suchen …“ (gruppierte Liste, filtert
   beim Tippen nach Label, Tooltip und typischen Spaltennamen). Gespeichert werden Name und 1-basierte
   Position; beim Lesen hat der Name Vorrang, wenn die Kopfzeile ihn trägt. Ein
   Kopffeld in mehreren Blöcken wird verglichen (Abweichung → Zu prüfen). Probe
   und Eingang nutzen denselben Lesepfad. Dunkles und helles Theme setzen eigene
   Blockfarben mit fester Schriftfarbe (WCAG AA).
+  Ab 1.0.0-rc6 ist die Seite kompakter: Ein Hinweis steht in einer Zeile (der
+  ganze Text im Tooltip). Rechts daneben listet eine schmale Spalte
+  „Pflichtangaben“ jedes Pflichtfeld mit Block und Spalte: grüner Haken und
+  getönte Zeile = zugeordnet, oranges „!“ = fehlt noch, graues „○“ = optional.
+  Sind alle zugeordnet, steht darunter grün „Alle Pflichtangaben zugeordnet“.
+  Die Feldliste zeigt zuerst die Gruppe „Pflichtangaben“, danach die übrigen
+  Gruppen aufsteigend nach BT-Nummer; Zusatzfelder ohne eigene BT-Nummer
+  (z. B. Name des Käufers Zeile 2) stehen direkt hinter ihrem BT-Feld. Die
+  Feldnamen folgen der EN 16931 („Name des Käufers“, „Käufer – Ort“,
+  „Artikelnummer des Verkäufers“); die Suche findet auch die alten Wörter
+  („Kundenname“). Das Fenster des Assistenten lässt sich auf 1024 × 640
+  verkleinern; jede Seite rollt, „Zurück“ und „Weiter“ bleiben sichtbar.
 - Der Aufbau `satzart` bleibt parallel bestehen; alte Profile ohne `anfang`
   werden aus `marker` bzw. `kopfzeile` abgeleitet und laufen unverändert.
 - Bestehende Block-Profile ohne `marker` und `wiederholend` laufen unverändert weiter.
@@ -290,7 +302,7 @@ Der CSV-Assistent schlägt diese Felder nur vor, wenn der Spaltenname genau pass
 | `belegart` | Belegart → BT-3 | `Rechnung`/`RE` = 380, `Gutschrift`/`GS` = 381, `Korrektur`/`KO` = 384, `Teilrechnung` = 326; eigene Werte unter `mappings.belegart` |
 | `BT-25`, `BT-26` | Bezug auf die ursprüngliche Rechnung (Nummer, Datum) | `RE-2026-0101`, `05.10.2026` |
 | `zahlungsart` | Zahlungsart → BT-81 | `Überweisung` = 58, `Lastschrift`/`LS` = 59, `Bar` = 10, `Karte` = 48; eigene Werte unter `mappings.zahlungsart` |
-| `BT-89`, `BT-91` | SEPA-Lastschrift: Mandatsreferenz, IBAN des Kunden | `MANDAT-2026-007` |
+| `BT-89`, `BT-91` | SEPA-Lastschrift: Mandatsreferenz, IBAN des Käufers | `MANDAT-2026-007` |
 | `BT-90` | Gläubiger-ID (sonst aus Einstellungen → Absender) | `DE98ZZZ09999999999` |
 | `BT-113` | bereits gezahlt (Anzahlung) | `100,00` |
 | `BT-92`/`BT-94`, `BT-97` | Rabatt auf die ganze Rechnung: Betrag oder %, Grund | `15,00` / `2` |
@@ -303,7 +315,7 @@ Der CSV-Assistent schlägt diese Felder nur vor, wenn der Spaltenname genau pass
 | `BT-70`, `BT-75` … `BT-80` | Lieferanschrift | |
 | `BT-22`, `BT-83`, `BT-124`, `BT-59` | Bemerkung, Verwendungszweck, Link auf Unterlage, abweichender Zahlungsempfänger | |
 | `BT-128` | Objektkennung je Position | `OBJ-7` |
-| `BT-127`, `BT-154` … `BT-161`, `BT-132`, `BT-133`, `BT-134`/`BT-135` | Positionsnotiz, Beschreibung, Kunden-Artikelnr., GTIN, Klassifizierung, Ursprungsland, Merkmal, Bestellposition, Kostenstelle, Leistungszeitraum je Position | |
+| `BT-127`, `BT-154` … `BT-161`, `BT-132`, `BT-133`, `BT-134`/`BT-135` | Positionsnotiz, Beschreibung, Artikelnummer des Käufers, GTIN, Klassifizierung, Ursprungsland, Merkmal, Bestellposition, Kostenstelle, Leistungszeitraum je Position | |
 
 - **Rabatt- und Zuschlagszeilen.** Ist die Spalte `zeilenart` auf `Rabatt` oder `Zuschlag` gesetzt, wird
   die Zeile keine Position. Sie wird zu einem Nachlass oder Zuschlag auf die ganze Rechnung (BG-20/BG-21).
@@ -317,14 +329,14 @@ Der CSV-Assistent schlägt diese Felder nur vor, wenn der Spaltenname genau pass
 - **Gutschrift.** Ist `belegart` = Gutschrift, dürfen Mengen oder Preise negativ sein. Fakturafalter übernimmt
   sie als positive Beträge, denn bei Belegart 381 steckt das Vorzeichen in der Belegart.
   Negative Preise auf normalen Rechnungen werden als negative Menge übernommen (BR-27).
-- **Lastschrift.** Mandatsreferenz (BT-89) und Kunden-IBAN (BT-91) stehen in der Quelle.
+- **Lastschrift.** Mandatsreferenz (BT-89) und IBAN des Käufers (BT-91) stehen in der Quelle.
   Eine Mandatsreferenz ohne Zahlungsart-Spalte bedeutet Lastschrift.
 
 Beispiel: `beispiele/variante-d_rabatt_gutschrift_lastschrift.csv` mit `beispiele/profil-variante-d.yaml`.
 
 ## Kundenbezeichnung 1–3 und Angaben unter der Positionsbezeichnung (ab 0.9.5)
 
-Alles außer dem **Kundennamen** (BT-44, erste Namenszeile) ist freiwillig. Eine Spalte `Kunde`
+Alles außer dem **Namen des Käufers** (BT-44, erste Namenszeile) ist freiwillig. Eine Spalte `Kunde`
 mit Werten wie `K-1001` wird als Kundennummer vorgeschlagen; trotzdem muss eine Namensspalte
 als Pflicht zugeordnet werden. `kunden_name_2` und `kunden_name_3` bleiben optionale weitere Zeilen.
 

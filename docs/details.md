@@ -145,7 +145,7 @@ Zwei Arbeitsweisen (Einstellungen → Vorlagen & Anlernen):
   nicht, legst du die Spalten mit **„Spalte hinzufügen“** einzeln fest: Rahmen über eine Spalte ziehen
   (Überschrift bis letzte Position) und die Bedeutung wählen (Menge, Einheit, Bezeichnung, Einzelpreis,
   Preiseinheit, Betrag, Artikelnr. oder ignorieren; ab 1.0.0-rc4 auch Rabatt Betrag, Rabatt in %, Rabattgrund,
-  Zuschlag Betrag, Zuschlag in %, Zuschlaggrund, Bestellposition (BT-132), Artikelnummer des Kunden (BT-156),
+  Zuschlag Betrag, Zuschlag in %, Zuschlaggrund, Bestellposition (BT-132), Artikelnummer des Käufers (BT-156),
   GTIN / EAN (BT-157) und Herkunftsland (BT-159), alle freiwillig). Ab 1.0.0-rc5 lassen sich im Summenblock auch die USt-Zeilen je
   Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung mit einem Rahmen festlegen (siehe
   [PDF-Erkennung](#pdf-erkennung)). Die Rahmen bleiben farbig sichtbar, lassen sich verschieben,
@@ -159,6 +159,10 @@ Zwei Arbeitsweisen (Einstellungen → Vorlagen & Anlernen):
   Fälligkeitsdatum BT-9, Rundungsbetrag BT-114); elf davon gibt es im PDF-Anlernen unter „Weiteres Feld
   hinzufügen …“. Feste Verkäuferangaben (Handelsname, Kennung, weitere rechtliche Angaben, Schema der
   elektronischen Adresse, Region, Adresszeile 3) stehen in der YAML-Datei (Block `absender` oder `verkaeufer`).
+  Ab 1.0.0-rc6 steht die Gruppe „Pflichtangaben“ oben in der Feldliste, die übrigen Gruppen folgen aufsteigend
+  nach BT-Nummer; die Feldnamen folgen der EN 16931 (Käufer/Verkäufer, z. B. „Name des Käufers“). Bei „Spalten je
+  Block“ zeigt eine schmale Spalte rechts, welche Pflichtangaben zugeordnet sind (✓), fehlen (!) oder optional
+  sind (○). Das Fenster lässt sich auf 1024 × 640 verkleinern; jede Seite rollt.
 - **PDF + XML** – die Software legt zu jeder PDF eine ZUGFeRD/Factur-X- oder XRechnung-XML (CII oder UBL) mit
   gleichem Namen ab; feste Zuordnung nach EN 16931, nichts einzurichten. Andere XML-Formate (z. B. DATEV,
   Lexware) werden nicht gelesen.
