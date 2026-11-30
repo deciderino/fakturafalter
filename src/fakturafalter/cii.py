@@ -261,7 +261,7 @@ def erzeugen(r: Rechnung, profil: str = "EN16931") -> bytes:
                 if zusatz or beschr
                 else beschr
             )
-        if beschr:
+        if beschr.strip():  # ab rc6: nur Leerzeilen (Textziel BT-153 + #LEER) -> kein leeres Element (PEPPOL-R008)
             _e(prod, "ram:Description", beschr)  # BT-154
         for m in p.merkmale:  # BG-32
             pc = _e(prod, "ram:ApplicableProductCharacteristic")

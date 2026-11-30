@@ -88,6 +88,10 @@ def test_leerzeile_und_text_nach_letzter_position(konfig, tmp_path, ziel):
         assert p.bezeichnung == "Schutzblech hinten\nFarbe schwarz, Lieferung KW 48\n\n"
         assert p2.bezeichnung == "Montage vor Ort\nMontage am 13.11.2026"
         assert not p.kommentar_unten and not p2.kommentar_unten
+        # die Leerzeile ergibt kein leeres <ram:Description> (PEPPOL-EN16931-R008)
+        baum = etree.fromstring(cii.erzeugen(r))
+        prod = baum.findall(".//ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedTradeProduct", NS)
+        assert [x.find("ram:Description", NS) for x in prod] == [None, None]
     else:
         assert p.bezeichnung == "Schutzblech hinten"
         assert p.kommentar_unten == ["Farbe schwarz, Lieferung KW 48", ""]
