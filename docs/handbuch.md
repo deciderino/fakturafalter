@@ -368,6 +368,22 @@ Position – jeweils nur, wenn ein Wert da ist. Lange Werte brechen um, nichts
 wird abgeschnitten. **Kundenbezeichnung 1–3** aus der CSV stehen im
 Adressblock je in einer eigenen Zeile (siehe [csv-format.md](csv-format.md)).
 
+**Bemerkung zur Rechnung (ab 1.0.0-rc7).** Eine Bemerkung (BT-22) steht auf der
+Rechnung über der Positionstabelle, mit genau dem Text aus der E-Rechnung. Das
+gilt z. B. für die Spalte „Bemerkung“ und für eine Textzeile vor der ersten
+Position im Blockaufbau. Mehrere Bemerkungen stehen als eigene Absätze, lange
+brechen um, nichts wird abgeschnitten. Im Standardlayout steht die Bemerkung
+zwischen „Rechnung“ und dem Tabellenkopf. In einem eigenen Layout steht sie
+oben im Rahmen der Positionstabelle, die Tabelle rückt nach unten; einen
+eigenen Baustein dafür gibt es nicht. Zeigt ein Textfeld auf Seite 1 die
+Bemerkung schon über einen Platzhalter (z. B. `{Bemerkung}`), entfällt der
+Bereich über der Tabelle. Nicht angezeigt werden Registerangaben (Code REG,
+die stehen in der Fußzeile), maschinenlesbare Zeilen wie `#SKONTO#…`, der
+Umrechnungskurs (steht unter den Summen) und Text, der schon als Steuerhinweis,
+Zahlungsbedingung oder als Text über einer Position auf der Rechnung steht. Im
+normalen Aufbau (eine Zeile je Position, auch Excel) bleibt eine Textzeile vor
+der ersten Position wie bisher in der Tabelle über Position 1.
+
 ## 6. Automatische Prüfungen
 
 Jede erzeugte E-Rechnung wird standardmäßig **lokal** nachgeprüft

@@ -103,7 +103,8 @@ Verarbeitung wandert die Quelle nach `Erledigt`, die ZUGFeRD-PDF nach `Ausgang`.
   Kopffelder der Pflicht- und Beleggruppe.
 - **Kommentarzeile:** Menge und Einzelpreis leer (oder 0), aber Text in
   `Bezeichnung`. Text *vor* der ersten Position wird Rechnungs-Hinweis
-  (BT-22); Text *unter* einer Position wird Artikelbeschreibung (BT-154).
+  (BT-22) und steht auf der Sichtseite über der ersten Position; Text *unter*
+  einer Position wird Artikelbeschreibung (BT-154).
   Das ist der Standard; ein Profil kann das umstellen.
 - **Gewollte Leerzeile** auf der Sichtseite: in `Bezeichnung` den Platzhalter
   `#LEER` (anpassbar im Profil). Vollständig leere Zeilen werden übersprungen
@@ -327,7 +328,7 @@ Steuersatz.
 | Vergabenummer | BT-17 | opt. | leer |
 | Objektkennung | BT-18 | opt. | leer |
 | Kostenstelle | BT-19 | opt. | leer |
-| Bemerkung | BT-22 | opt. | zusätzlich möglich: Profil-Hinweise, Kommentar vor der ersten Position, bei Fremdwährung der Kurstext |
+| Bemerkung | BT-22 | opt. | zusätzlich möglich: Profil-Hinweise, Kommentar vor der ersten Position, bei Fremdwährung der Kurstext; ab 1.0.0-rc7 auch auf der Sichtseite über der Positionstabelle |
 | Steuerhinweis | — | opt. | hilft, den Steuerfall zu erkennen, wenn der Satz allein nicht reicht |
 | Kurs | — | bed. bei Fremdwährung | „1 EUR = x Rechnungswährung“; ohne Kurs und ohne `USt EUR` bei USt ≠ 0: Zu prüfen |
 | Kursdatum | — | opt. | steht im Hinweistext, kein eigenes BT |

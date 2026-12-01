@@ -232,6 +232,23 @@ wenn der Sichtteil neu aufgebaut wird: CSV/XML ohne Druck oder Einstellungen →
   in `absender_profile`), Bilder und Briefpapier liegen im Ordner `layout/` daneben. Ohne Block gilt das bisherige
   Layout unverändert; „Zurücksetzen auf Standard“ entfernt den Block. Beispiel: [beispiele/layout/](../beispiele/layout/).
 
+## Bemerkung zur Rechnung im PDF (ab 1.0.0-rc7)
+
+`sicht.bemerkungen_fuer_sicht(r)`: die Bemerkungen (BG-1, BT-22) aus `Rechnung.bemerkungen` im Wortlaut der XML,
+je Bemerkung ein Absatz, Reihenfolge wie in der XML, gleiche Texte einmal. Weggelassen wird: Code `REG`
+(Registerangaben stehen in der Fußzeile), Zeilen der Form `#…#` (z. B. `#SKONTO#`), der Umrechnungskurs bei
+Fremdwährung (steht unter den Summen), Texte, die wörtlich als Steuerhinweis oder Zahlungsbedingung gedruckt sind,
+und Zeilen, die im normalen CSV-Aufbau schon als Text über einer Position stehen (`zeilen_davor`). Kein Vorsatz
+(„Bemerkung:“), kein Schalter; die XML bleibt unverändert.
+- Standardlayout: zwischen Titel und Tabellenkopf, volle Breite (170 mm), 9 pt. Was unten nicht mehr passt, steht
+  oben auf der nächsten Seite, danach der Tabellenkopf.
+- Layouteditor: oben im Rahmen der Positionstabelle auf Seite 1, die Tabelle rückt nach unten (kein eigener
+  Baustein). Eine sehr lange Bemerkung läuft oben im Tabellenrahmen der Folgeseite weiter (neu umbrochen auf deren
+  Breite); eine Seite nur mit Bemerkung hat keinen Tabellenkopf und keinen Übertrag. Setzt ein sichtbares Textfeld
+  auf Seite 1 die Bemerkung schon über einen Platzhalter ein (z. B. `{Bemerkung}`), entfällt der Bereich
+  (`sicht_layout.bemerkung_im_textfeld`).
+- Mit „Original-Druck verwenden“ bleibt der Druck unverändert.
+
 ## Rechnungsnummer aus dem Dateinamen (ab 1.0.0-rc7)
 
 `adapter_csv.nummer_aus_dateiname(profil)`: kein BT-1 in `felder`, `bloecke` oder `saetze` und kein

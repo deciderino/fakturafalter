@@ -178,7 +178,8 @@ Zeilensteuer, …) gehören nur in den **einen wiederholenden** Block
   standardmäßig als Beschreibung (BT-154) an der Position darüber (`zwischen:
   vorher`; Option `nachher`: untere Position, im Blockaufbau ebenfalls als
   BT-154). Eine Textzeile *vor* der ersten Position: Standard Hinweistext
-  (BT-22), optionale `verwaist`.
+  (BT-22), optionale `verwaist`. Ab 1.0.0-rc7 steht dieser Text auch auf der
+  Sichtseite, über der Positionstabelle.
 - **Gewollte Leerzeile** auf der Sichtseite: Platzhalter (Standard `#LEER`)
   und/oder eine Zeile, die nur Kopffelder trägt (`leerzeile_modus`).
 - Steht nur der Preis, entscheidet `preis_ohne_menge` (`pruefen` / `eins` / `kommentar`).
