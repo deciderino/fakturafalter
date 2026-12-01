@@ -1,4 +1,4 @@
-Fakturafalter 1.0.0-rc6 – Testdaten
+Fakturafalter 1.0.0-rc7 – Testdaten
 ===================================
 
 Alle Firmen, Personen, Rechnungen und Kontonummern sind erfunden. Die CSV-Dateien
@@ -15,7 +15,6 @@ oder als CSV exportieren).
 Datei bleibt unverändert. Zuordnung im Assistenten neu einrichten oder bei 0.9.11
 bleiben. Es gibt keinen Kundenstamm mehr; der Name des Käufers steht in der CSV.
 XRechnung zusätzlich: Schalter und Liste unter Einstellungen → Ausgabe.
-Geplant: Anlagen aus der CSV, Abschlags-/Teil-/Schlussrechnungen.
 Nicht unterstützt: OCR, Layout-Erkennung ohne Vorlage.
 
 Kernfunktion zum Ausprobieren: ZUGFeRD (EN 16931, PDF/A-3) aus CSV oder XML,
@@ -26,7 +25,7 @@ unterstützt, ist aber nicht der empfohlene Weg.
 Inhalt
 ------
 Einstieg: Tests 1–6 und 8–9. Sonderfälle: Tests 7 und 10–21.
-Sprung auf 1.0: Tests 22–29 (rc1: 22–24, rc2: 25–29).
+Sprung auf 1.0: Tests 22–31 (rc1: 22–24, rc2: 25–29, rc6: 30, rc7: 31).
 
 beispiele/industrie/       Normteile Brückner GmbH (Schrauben-Großhandel), 8 Rechnungen als PDF + CSV,
                            Preise teils „pro 100 Stk“ (Preiseinheit). Zwei fertige Konfigurationen:
@@ -40,6 +39,8 @@ beispiele/layout/          Layouteditor: Beispiel-Vorlage (Layoutformat 2), Fant
 beispiele/rc2/             Neu in 1.0.0-rc2: Excel-Mappe und ODS-Tabelle mit Profilen, Layout mit Platzhaltern,
                            altes Layout (Layoutformat 1) für den Ablehnungstest,
                            CSV mit BT-Nummern als Kopf (Test 29)
+beispiele/rc7/             Neu in 1.0.0-rc7: CSV in Blöcken ohne Rechnungsnummer (Nummer aus dem
+                           Dateinamen) mit Bemerkung vor der ersten Position, dazu das Profil (Test 31)
 beispiele/                 Weitere CSV-/Text-Varianten aus alten Warenwirtschaften (Variante D: Rabatt,
                            Gutschrift, Lastschrift; Variante K: Kundenbezeichnung 1–3, Zeichnungs-Nr./Index)
 
@@ -119,9 +120,9 @@ Test 7 mit variante-a_positionen_utf8.csv statt variante-d laufen lassen.
 
 Test 7: Rabatt, Gutschrift, Lastschrift (CSV und XML)
 -----------------------------------------------------
-Linux:    ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+Linux:    ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
               --dateien beispiele/variante-d_rabatt_gutschrift_lastschrift.csv
-          ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/xml/konfiguration-pdf-xml.yaml \
+          ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/xml/konfiguration-pdf-xml.yaml \
               --dateien beispiele/xml-eingang/*.xml
 Windows:  fakturafalter-cli.exe mit denselben Angaben (Pfade mit \).
 Erwartet: 6 × „OK“ und „[gültig]“. In den PDFs stehen Rabatt- und Zuschlagszeilen, „Gutschrift“ mit
@@ -155,7 +156,7 @@ Test 9: Fortschritt der Verarbeitung
 
 Test 10: Nur PDF mit Anlern-Assistent (unterstützt, nicht empfohlen)
 -------------------------------------------------------------------
-Linux:    ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/industrie/konfiguration-nur-pdf.yaml
+Linux:    ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/industrie/konfiguration-nur-pdf.yaml
 Windows:  Fakturafalter.exe -c beispiele\industrie\konfiguration-nur-pdf.yaml
 
 1. Schalter oben links auf „Überwachung an“. Nur die PDFs aus beispiele/industrie/eingang/ nach
@@ -227,7 +228,7 @@ Test 14: Ausgang als Postbox, Protokollordner, XRechnung-Ablage, Updateprüfung 
 
 Test 15: Steuer-Sonderfälle, Fremdwährung, Kleinunternehmer, Leitweg-ID (neu in 0.9.8)
 -------------------------------------------------------------------------------------
-1. CSV:   ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+1. CSV:   ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
               --dateien beispiele/variante-s_steuerfaelle.csv
    Erwartet: 6 × „OK“ und „[gültig]“. RE-S-2026-001 Reverse Charge (Hinweis § 13b, „Ihre USt-IdNr.“),
    002 innergemeinschaftliche Lieferung nach Österreich, 003 Ausfuhr in die Schweiz, 004 nicht steuerbar in USD,
@@ -254,7 +255,7 @@ Test 15: Steuer-Sonderfälle, Fremdwährung, Kleinunternehmer, Leitweg-ID (neu i
 
 Test 16: CSV-Blöcke und Profillogik (neu in 0.9.8)
 --------------------------------------------------
-1. CSV-Blöcke:   ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+1. CSV-Blöcke:   ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
                      --dateien beispiele/variante-blo_hotel.csv
    Erwartet: 1 × „OK“ und „[gültig]“, Profil „…blo…“ im Protokoll, SK-2026-0413
    netto 574,80 / USt 101,44 / brutto 676,24, Zahlbar bis 05.11.2026, Skonto-Hinweis
@@ -286,7 +287,7 @@ Test 17: Standardformat und Skonto (neu in 0.9.9)
 1. Einstellungen → Eingang & Vorlagen: Button „CSV-Vorlage speichern…“
    (Minimal / Vollständig / Beide). In einer frischen Konfiguration liegt
    unten die Karte „fakturafalter-standard“ (aktiv, nicht löschbar).
-2. CSV:   ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+2. CSV:   ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
               --dateien beispiele/fakturafalter-standard-minimal.csv
    Erwartet: 2 × „OK“, Profil „fakturafalter-standard“, Rechnungen
    RE-2026-1001 und RE-2026-1002 (fiktiv). Einheit Stück wird zu H87.
@@ -302,7 +303,7 @@ Test 17: Standardformat und Skonto (neu in 0.9.9)
 
 Test 18: Blocklayout mit Markern und freien Feldern (neu in 0.9.9)
 -----------------------------------------------------------------
-1. CSV:   ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+1. CSV:   ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
               --dateien beispiele/beispiel-bloecke-klassisch.csv
    Erwartet: 1 × „OK“, RE-2026-2101 (fiktiv), zwei Positionen, Skonto 2 % / 10 Tage,
    zahlbar in 30 Tagen, Profil „beispiel-bloecke-klassisch“ oder ein passendes
@@ -343,7 +344,7 @@ Nur fiktive Daten. Im Assistenten: Format → Blöcke festlegen → Spalten je B
    13,68 / 85,68, Zahlungsziel 30 Tage.
 
 Linux (Beispiel zu 1):
-  ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+  ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
       --dateien beispiele/beispiel-satzart-bloecke-koepfe.csv
   (Profil zuerst im Assistenten einrichten oder die mitgelieferte
   profil-beispiel-satzart-bloecke-koepfe.yaml in die Konfiguration übernehmen.)
@@ -375,7 +376,7 @@ Kopfzeile; Datumsangaben TT.MM.JJ).
    im Assistenten gesetzt ist).
 
 Linux (wenn das Profil in der Testdaten-Konfiguration liegt):
-  ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+  ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
       --dateien beispiele/beispiel-satzart-marker-in-spalte.csv
 
 Dunkel/Hell: Einstellungen → Darstellung, denselben Assistenten-Schritt
@@ -399,7 +400,7 @@ am Ende eine einspaltige Restzeile).
    (Profilformat 2, siehe Test 22) – im Assistenten neu einrichten.
 
 Linux (wenn das Profil in der Testdaten-Konfiguration liegt):
-  ./Fakturafalter-1.0.0-rc6-x86_64.AppImage -c beispiele/konfiguration.yaml \
+  ./Fakturafalter-1.0.0-rc7-x86_64.AppImage -c beispiele/konfiguration.yaml \
       --dateien beispiele/beispiel-satzart-pos-kopf-und-restzeile.csv
 
 
@@ -547,3 +548,21 @@ Datei: beispiele/beispiel-satzart-pos-kopf-und-restzeile.csv
    BT-Nummer. Die Felder heißen „Name des Käufers (Zeile 1)“, „Käufer – Ort“,
    „Artikelnummer des Verkäufers“ usw. „kundenname“ in „Feld suchen …“ findet
    „Name des Käufers“; „Käufer“ findet keine Felder des Verkäufers.
+
+
+Test 31: Rechnungsnummer aus dem Dateinamen und Bemerkung im PDF (neu in 1.0.0-rc7)
+-----------------------------------------------------------------------------------
+Datei: beispiele/rc7/RE-2026-0701.csv (Blöcke wie Variante blo, aber ohne Spalte
+für die Rechnungsnummer; vor der ersten Position steht ein Hinweistext).
+Profil: beispiele/rc7/profil-rc7-nummer-aus-dateiname.yaml
+
+1. Einstellungen → Eingang & Vorlagen → „CSV“ → „Profil übernehmen…“ und das
+   Profil wählen.
+2. RE-2026-0701.csv in den Eingang legen. Erwartet: RE-2026-0701_zugferd.pdf
+   „gültig“, netto 114,80 / USt 14,04 / brutto 128,84. Prüfansicht und Logdatei
+   nennen als Info, dass die Rechnungsnummer aus dem Dateinamen kommt.
+3. Im PDF steht unter „Rechnung“ und über der Positionstabelle der Text
+   „Lieferung laut Lieferschein LS-2026-0701 vom 30.10.2026. Bei Rückfragen
+   bitte die Rechnungsnummer angeben.“ ohne Vorsatz. Derselbe Text steht in der
+   XML als Bemerkung (BT-22). Mit eigenem Layout (Layout-Editor) steht er oben
+   im Rahmen der Positionstabelle.
