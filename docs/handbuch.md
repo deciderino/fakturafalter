@@ -10,6 +10,8 @@ Fakturafalter ist für den regelmäßigen Einsatz gedacht, typisch im vierstelli
 pro Jahr oder mehr, als einfache Alternative, wenn die Warenwirtschaft (ERP) kein ZUGFeRD
 kann. Einzelne Rechnungen von Hand schreibst du besser in einem Rechnungsprogramm.
 
+**Macht nicht:** Rechnungen schreiben, Rechnungsnummern vergeben, Kunden oder Artikel verwalten, Rechnungen versenden oder archivieren. Das bleibt bei der Warenwirtschaft und deinem Archiv.
+
 Die kurze Übersicht mit Bildern steht in der [README](../README.md).
 Technische Einzelheiten stehen in [details.md](details.md) und [csv-format.md](csv-format.md).
 
@@ -22,20 +24,21 @@ Alle Beispiele und Screenshots in diesem Handbuch nutzen erfundene Daten.
 3. [Schnellstart: CSV](#3-schnellstart-csv)
 4. [Schnellstart: XML](#4-schnellstart-xml)
 5. [Layout-Editor](#5-layout-editor)
-6. [Automatische Prüfungen](#6-automatische-prufungen)
-7. [Ablauf: Eingang → Ausgabe](#7-ablauf-eingang-ausgabe)
+6. [Automatische Prüfungen](#6-automatische-prüfungen)
+7. [Ablauf: Eingang → Ausgabe](#7-ablauf-eingang--ausgabe)
 8. [Absenderprofil](#8-absenderprofil)
 9. [Nur PDF](#9-nur-pdf)
 10. [Gutschrift](#10-gutschrift)
-11. [Steuer, Fremdwährung und Leitweg-ID](#11-steuer-sonderfalle-fremdwahrung-und-leitweg-id-ab-097)
+11. [Steuer, Fremdwährung und Leitweg-ID](#11-steuer-sonderfälle-fremdwährung-und-leitweg-id-ab-097)
 12. [Einstellungen, Logs und Updates](#12-einstellungen-logs-und-updates)
 13. [Kommandozeile](#13-kommandozeile)
-14. [Häufige Probleme](#14-haufige-probleme)
+14. [Häufige Probleme](#14-häufige-probleme)
 - [Neu in 1.0.0-rc6](#neu-in-100-rc6)
 - [Neu in 1.0.0-rc5](#neu-in-100-rc5)
 - [Neu in 1.0.0-rc4](#neu-in-100-rc4)
 - [Neu in 1.0.0-rc3](#neu-in-100-rc3)
 - [Profile von 0.9.11 und der Sprung auf 1.0](#profile-von-0911-und-der-sprung-auf-10)
+- [Nicht unterstützt](#nicht-unterstützt)
 - [Wie die App entstanden ist](#wie-die-app-entstanden-ist)
 - [Rechtliches und Lizenz](#rechtliches-und-lizenz)
 
@@ -44,11 +47,7 @@ der Quelle gelten und werden nie ersetzt. Die App rechnet nur, was fehlt, kennze
 den Cent genau, ohne Toleranz. Fehlt in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer,
 rechnet Fakturafalter sie je Steuersatz und vermerkt das als Warnung; beim Nur-PDF bleibt es bei **Zu prüfen**.
 Geht die Prüfung nicht exakt auf oder fehlt eine Pflichtangabe, kommt die Rechnung nach **Zu prüfen**, nie
-still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf durch. Was in
-1.0.0-rc6 dazukam, steht im Abschnitt [Neu in 1.0.0-rc6](#neu-in-100-rc6), was in
-1.0.0-rc5 dazukam, im Abschnitt [Neu in 1.0.0-rc5](#neu-in-100-rc5), was in 1.0.0-rc4 dazukam, im
-Abschnitt [Neu in 1.0.0-rc4](#neu-in-100-rc4), was in 1.0.0-rc3 dazukam, im Abschnitt
-[Neu in 1.0.0-rc3](#neu-in-100-rc3).
+still in den Ausgang. Wer die Quelle korrigiert, bekommt die Rechnung beim nächsten Lauf durch.
 
 ## 1. Installation
 
@@ -1495,32 +1494,21 @@ Ab 1.0.0-rc2 gilt für **Layouts** das Layoutformat 2 (Abschnitt 5). Ein Layout
 aus älteren Versionen (bis 1.0.0-rc1) wird abgelehnt und im Editor neu eingerichtet; das
 Profilformat 2 der CSV-Profile ist davon nicht betroffen.
 
-Stand der Funktionen in 1.0:
+## Nicht unterstützt
 
-- *ab 1.0.0-rc4:* Abschlags-, Teil- und Schlussrechnungen über die Spalte „Belegart“
-  und die Spalte „Anzahlung“.
-- *ab 1.0.0-rc5:* USt-Zeilen je Steuersatz sowie Abzug und Zuschlag auf die ganze
-  Rechnung aus dem Summenblock des PDF.
-- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das
-  Gutschriftverfahren), Zahlungsempfänger und Steuervertreter als feste
-  Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit
-  (BT-7, BT-8) und Schema-Attribute von Kennungen (z. B. das Schema einer
-  Registernummer), mehrere Werte für ein Feld (z. B. mehrere Klassifizierungen,
-  Merkmale oder Bemerkungen), weitere Steuerfälle.
-- *nicht unterstützt:* OCR (reine Scans ohne Textebene), eine Layout-Erkennung
-  ohne Vorlage, eingebettete Anlagen (der Link auf eine Unterlage, BT-124, geht),
-  Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`) und das alte Excel-Format
-  `.xls`. Tipp für Textdokumente: als PDF speichern und unter „Nur PDF“ anlernen,
-  oder aus der Warenwirtschaft als CSV exportieren.
-- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle
-  Positionen nebeneinander in einer Zeile), mehrere Absender in einem Export,
-  Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte Kopf- und
-  Positionsdateien, eine Weiterentwicklung des
-  XML-Eingangs (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
-- *nicht unterstützt:* Zahlungskarte (BG-18), eine eigene Einheit für die
-  Basismenge des Preises (BT-150 ist immer die Mengeneinheit), mehrere
-  Ursprungsrechnungen, die ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine
-  eigene Schrift gegen eine gleichnamige austauschen, ohne die App neu zu starten.
+- *nicht unterstützt:* die ZUGFeRD-Profile EXTENDED, BASIC WL und MINIMUM.
+  Fakturafalter erzeugt ZUGFeRD im Profil EN 16931 und optional zusätzlich eine
+  XRechnung in CII-Syntax. Beim XML-Eingang kommt eine Rechnung ohne Positionen
+  (z. B. MINIMUM oder BASIC WL) nach „Zu prüfen“; Angaben, die Fakturafalter
+  nicht übernimmt (z. B. zusätzliche Felder aus EXTENDED), meldet das Protokoll
+  als Warnung.
+- *nicht unterstützt:* andere XML-Formate als ZUGFeRD/Factur-X und XRechnung
+  (z. B. DATEV, Lexware), Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`),
+  das alte Excel-Format `.xls`, reine Scans ohne Textebene (OCR) und
+  eingebettete Anlagen (der Link auf eine Unterlage, BT-124, geht). Tipp: ein
+  Textdokument als PDF speichern und unter „Nur PDF“ anlernen, eine
+  `.xls`-Mappe als `.xlsx` speichern, oder aus der Warenwirtschaft als CSV
+  exportieren.
 
 ## Wie die App entstanden ist
 

@@ -54,8 +54,7 @@ Fakturafalter ergänzt nur die E-Rechnung.
   Warnung im Protokoll. Das gilt nur, wenn die Datei vollständig gelesen wurde; sonst und beim Nur-PDF kommt die
   Rechnung nach „Zu prüfen“. Anzahlung und Rundungsbetrag werden nie aus einer Differenz geraten. Preise werden
   nur gerundet, wenn du im Profil feste „Nachkommastellen bei Preisen“ wählst.
-- **Macht nicht:** Rechnungen schreiben, Rechnungsnummern vergeben, Kunden oder Artikel verwalten, Rechnungen
-  versenden oder archivieren. Das bleibt bei der Warenwirtschaft und deinem Archiv.
+- **Macht nicht:** Rechnungen schreiben, Rechnungsnummern vergeben, Kunden oder Artikel verwalten, Rechnungen versenden oder archivieren. Das bleibt bei der Warenwirtschaft und deinem Archiv.
 
 ## Für wen ist Fakturafalter?
 
@@ -88,48 +87,7 @@ Die Kernpunkte im Einzelnen:
   für Windows und Linux; Java-Laufzeit und Prüfwerkzeuge sind im Paket enthalten. CSV-Assistent und Layout-Editor
   passen Fakturafalter an deinen Export und deine Sichtseite an. Optional: Prüfmuster für die Rechnungsnummer
   und eigene Dateinamen. Liefert der CSV/Excel-Export keine Spalte für die Rechnungsnummer, gilt der Dateiname
-  (ab 1.0.0-rc7; eine Datei = eine Rechnung, `export.csv` geht ab dem 2. Lauf nach „Zu prüfen“).
-
-
-**Neu in 1.0.0-rc6:** Der CSV-Assistent ist übersichtlicher. Bei „Spalten je Block“ zeigt rechts eine schmale
-Spalte die Pflichtangaben: grüner Haken = zugeordnet, oranges „!“ = fehlt, graues „○“ = optional; sind alle
-zugeordnet, steht dort grün „Alle Pflichtangaben zugeordnet“. Das Fenster lässt sich auf 1024 × 640 verkleinern,
-jede Seite rollt. Die Feldliste beginnt mit den Pflichtangaben, danach geht es nach BT-Nummer. Die Feldnamen
-folgen der EN 16931 („Name des Käufers“, „Käufer – Ort“, „Artikelnummer des Verkäufers“); Profile und
-Dateiformate bleiben gleich. Dazu Korrekturen bei Textzeilen (Textziel „Bezeichnung“ im normalen Aufbau, Schalter
-für Vorsätze im Schritt „Textzeilen“). Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc6).
-
-**Neu in 1.0.0-rc5:** Im PDF-Anlernen gibt es unter „Weiteres Feld hinzufügen …“ die Gruppe „Summenblock“: die
-USt-Zeilen je Steuersatz sowie ein Abzug (Rabatt) oder Zuschlag (z. B. Fracht) auf die ganze Rechnung. Alle drei
-sind freiwillig und werden exakt geprüft. Einen Abzug bei mehreren Steuersätzen verteilt Fakturafalter nie
-anteilig: Der Satz muss eindeutig sein (nur ein Satz, in der Zeile genannt oder über die USt-Zeilen aufgelöst),
-sonst kommt die Rechnung nach „Zu prüfen“. In englischer Sprache sind jetzt alle Tooltips englisch. rc5 enthält
-auch alles aus rc4. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc5).
-
-**Neu in 1.0.0-rc4:** Die Summenregel: Werte aus der Quelle haben Vorrang, und jeder wird exakt geprüft. Fehlt
-in einer vollständig gelesenen CSV oder Excel-Datei die Umsatzsteuer, rechnet Fakturafalter sie und kennzeichnet
-das. 28 weitere Felder der EN 16931 (u. a. Fälligkeitsdatum, Rundungsbetrag, Handelsname und Telefon des Kunden)
-sind im CSV-Assistenten unter „Weitere Felder“ und zum Teil im PDF-Anlernen unter „Weiteres Feld hinzufügen …“
-wählbar, alle freiwillig. Im PDF-Anlernen gibt es neue Positionsspalten (Rabatt und Zuschlag je Position,
-Bestellposition, Artikelnummer des Käufers, GTIN, Herkunftsland). Die Layout-Kontrolle im Nur-PDF schickt einen
-Druck nach „Zu prüfen“, wenn darauf etwas steht, das die Vorlage nicht liest (z. B. ein anderer Belegtitel oder
-ein Abzug). Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc4).
-
-**Neu in 1.0.0-rc3:** Fakturafalter übernimmt Beträge und Steuer aus der Quelle und prüft exakt (keine
-Toleranz mehr). Neue Quellfelder Zahlbetrag, USt-Betrag je Zeile und Steuerblock je Steuersatz; ein Steuerbetrag
-musste in der Quelle stehen (ab 1.0.0-rc4 rechnet die App ihn bei CSV und Excel, wenn er fehlt).
-Profil-Einstellung „Nachkommastellen bei Preisen“, Hausnummer als eigene Spalte, drei mitgelieferte Schriften und eigene Schriften im Layout-Editor (fehlt der Schrift ein Zeichen, das gedruckt
-würde, kommt die Rechnung nach „Zu prüfen“ und nennt das Zeichen), im PDF-Anlernen weitere Felder mit
-eigenen Rahmen. Einzelheiten im [Handbuch](docs/handbuch.md#neu-in-100-rc3).
-
-**Neu in 1.0 (rc1 und rc2):** Excel- und LibreOffice-Tabellen als Eingang, **Umwandeln …** von Hand und per
-Ziehen ins Fenster, BT-Nummern als Spaltennamen und im Assistenten (verständlicher Name, graue BT-Nummer,
-Suche nach Käufer oder BT-13). Der Kundenstamm entfällt; der Name des Käufers steht in der Quelle. Optional eine
-einfache XRechnung-Liste. Der Layout-Editor ist flexibler (Layoutformat 2: Absender und Fußzeile frei wählbar,
-„Briefpapier enthält …“, Pflichtangaben-Prüfung nach § 14 Abs. 4 UStG, Platzhalter wie `{BT-13}`).
-CSV-Profile aus 0.9.11 und Layouts bis 1.0.0-rc1 werden abgelehnt, die Datei bleibt unverändert;
-Profile aus rc1 bleiben gültig. Einzelheiten im [Handbuch](docs/handbuch.md#profile-von-0911-und-der-sprung-auf-10)
-und in den Release-Notes zu [rc1](docs/release-notes-1.0.0-rc1.md) und [rc2](docs/release-notes-1.0.0-rc2.md).
+  (eine Datei = eine Rechnung; ein immer gleicher Name wie `export.csv` geht ab dem 2. Lauf nach „Zu prüfen“).
 
 ## In drei Schritten
 
@@ -150,7 +108,7 @@ und in den Release-Notes zu [rc1](docs/release-notes-1.0.0-rc1.md) und [rc2](doc
    liegt im `Ausgang`.
 
 Ausführlich: [Handbuch](docs/handbuch.md) · Schnellstart [CSV](docs/handbuch.md#3-schnellstart-csv),
-[XML](docs/handbuch.md#4-schnellstart-xml) und [Nur PDF](docs/handbuch.md#nur-pdf).
+[XML](docs/handbuch.md#4-schnellstart-xml) und [Nur PDF](docs/handbuch.md#9-nur-pdf).
 
 ## So sieht es aus
 
@@ -236,8 +194,8 @@ Abweichungen oder fehlende Angaben landen in „Zu prüfen“. Nichts geht still
 
 | Eingang | Empfehlung | Hinweis |
 |---|---|---|
-| **CSV** (Export aus der Warenwirtschaft) | empfohlen | Passen die Pflichtnamen des [Standardformats](docs/csv-standard.md) (ab 1.0 inkl. `Kundenname`), greift das eingebaute Profil; sonst einmal zuordnen mit dem CSV-Assistenten. Format siehe [csv-format.md](docs/csv-format.md) |
-| **Excel / LibreOffice Calc** (`.xlsx`, `.ods`) | möglich (ab 1.0.0-rc2) | wie eine CSV über ein Profil aus dem Assistenten; Tabellenblatt und Kopfzeile wählst du dort |
+| **CSV** (Export aus der Warenwirtschaft) | empfohlen | Passen die Pflichtnamen des [Standardformats](docs/csv-standard.md) (z. B. `Kundenname`), greift das eingebaute Profil; sonst einmal zuordnen mit dem CSV-Assistenten. Format siehe [csv-format.md](docs/csv-format.md) |
+| **Excel / LibreOffice Calc** (`.xlsx`, `.ods`) | möglich | wie eine CSV über ein Profil aus dem Assistenten; Tabellenblatt und Kopfzeile wählst du dort |
 | **XML** (ZUGFeRD / Factur-X, XRechnung; CII oder UBL) | empfohlen | ohne Zuordnung; andere XML-Formate (z. B. DATEV, Lexware) werden nicht gelesen |
 | **CSV oder XML + Original-PDF** | optional | Haken „Zusätzlich das PDF der Rechnung verwenden“: der Original-Druck bleibt die Sichtseite |
 | **Nur PDF** (Angaben aus dem Rechnungsdruck) | möglich | Layout einmal anlernen; CSV oder XML sind zuverlässiger, siehe unten |
@@ -247,14 +205,20 @@ XRechnung (CII), wenn in den Einstellungen „XRechnung zusätzlich erzeugen“ 
 (Einstellungen → Ausgabe). Weitere Funktionen:
 - Kundenbezeichnung 1–3 als eigene Adresszeilen.
 - Artikel-, Zeichnungs- und Bestellangaben unter der Positionsbezeichnung.
-- Rabatte, Gutschriften und Lastschrift; im Nur-PDF ab 1.0.0-rc5 auch Rabatt und Zuschlag aus dem Summenblock.
+- Rabatte, Gutschriften und Lastschrift; im Nur-PDF auch die USt-Zeilen je Steuersatz sowie Rabatt und Zuschlag
+  aus dem Summenblock.
+- Abschlags-, Teil- und Schlussrechnungen über die Spalten „Belegart“ (Code 326, 386, 875, 876 oder 877) und
+  „Anzahlung“.
 - Steuer-Sonderfälle: Reverse Charge (§ 13b UStG), innergemeinschaftliche Lieferung, Ausfuhr, nicht steuerbare
   Leistungen und Kleinunternehmer (§ 19 UStG) – auch gemischt in einer Rechnung und im Modus Nur PDF anlernbar.
 - Rechnungen in Fremdwährung (z. B. USD) mit der Umsatzsteuer zusätzlich in EUR; der Kurs kommt aus deinen Daten,
   Fakturafalter ruft keinen Kurs ab.
 - Leitweg-ID (XRechnung) mit Prüfziffer nach Mod 97-10.
 - Strukturiertes Skonto in den Zahlungsbedingungen (BT-20, `#SKONTO#`, bis zwei Stufen); auf der Sichtseite nur der Klartext.
-- CSV-Blöcke (eine Datei = eine Rechnung): im Assistenten frei anlegen und farbig festlegen, Spalten je Block zuordnen; Satzart (auch in der Datenzeile), Marker oder Kopfzeile als Anfangsregel; Blockart manuell (normal oder sich wiederholend); Textzeilen wie im Standardaufbau (ab 0.9.11, Satzart-Assistent ab 0.9.10, Marker und freie Felder ab 0.9.9). Ab 0.9.11.1 liest der Eingang die Spalten jedes Blocks gegen dessen eigene Kopfzeile, wie die Vorschau. Ab 0.9.11.2 werden EURO/Euro/€/EUR zu EUR, und Text- oder Restzeilen im Positionsblock lösen kein falsches „Spalte fehlt“ aus.
+- CSV-Blöcke (eine Datei = eine Rechnung): im Assistenten frei anlegen und farbig festlegen, Spalten je Block
+  zuordnen; Satzart (auch in der Datenzeile), Marker oder Kopfzeile als Anfangsregel; Blockart normal oder sich
+  wiederholend; Textzeilen wie im Standardaufbau.
+- Bemerkung zur Rechnung (BT-22): in der XML und mit demselben Text sichtbar über der Positionstabelle.
 
 **Nur PDF.** Du kannst aus einem fertigen Rechnungsdruck eine gültige ZUGFeRD-Rechnung erzeugen: das Layout einmal
 anlernen, danach derselbe Ablauf über den Eingangsordner oder **Umwandeln …** und dieselben Pflicht- und
@@ -263,30 +227,19 @@ Validierungsprüfungen wie bei CSV und XML. Bei Unsicherheit landet die Rechnung
 CSV- oder XML-Export ist zuverlässiger und der bessere Weg. Die Erkennung aus dem Druck kann fehlgehen, die
 Vorlage muss zum Layout passen, und die Ergebnisse solltest du kontrollieren. Am besten funktioniert es, wenn die
 Rechnungstabelle passt: klare Spalten, eine Zeile je Position, gleichmäßige Zeilen und ein Summenblock mit
-erkennbaren Zeilen. Details im [Handbuch](docs/handbuch.md#nur-pdf).
+erkennbaren Zeilen. Details im [Handbuch](docs/handbuch.md#9-nur-pdf).
 
-## Geplante Funktionen
+## Nicht unterstützt
 
-- *ab 1.0.0-rc4:* Abschlags-, Teil- und Schlussrechnungen über die Spalte „Belegart“ (Code 326, 386, 875, 876
-  oder 877) und die Spalte „Anzahlung“. Aus dem Druck wird die Belegart nicht erkannt; ein anderer Titel als
-  „Rechnung“ oder „Gutschrift“ kommt im Nur-PDF nach „Zu prüfen“.
-- *ab 1.0.0-rc5:* USt-Zeilen je Steuersatz sowie Abzug und Zuschlag auf die ganze Rechnung aus dem Summenblock
-  des PDF.
-- *geplant, nach 1.0:* ein fester Belegtyp je Profil (z. B. 389 für das Gutschriftverfahren), Zahlungsempfänger
-  und Steuervertreter als feste Profilwerte, mehrere Bankverbindungen, Datum und Code der Steuerfälligkeit (BT-7,
-  BT-8) und Schema-Attribute von Kennungen (z. B. das Schema einer Registernummer), mehrere Werte für ein Feld
-  (z. B. mehrere Klassifizierungen, Merkmale oder Bemerkungen), weitere Steuerfälle.
-- *nicht unterstützt:* OCR (reine Scans ohne Textebene), Layout-Erkennung ohne Vorlage, eingebettete Anlagen
-  (Dateien) aus CSV oder PDF (der Link auf eine Unterlage, BT-124, geht), Textdokumente (Word `.docx`/`.doc`,
-  `.odt`, `.rtf`) sowie das alte Excel-Format `.xls`. Tipp: das Dokument als PDF speichern und unter „Nur PDF“
-  anlernen, oder aus der Warenwirtschaft als CSV exportieren.
-- *nicht unterstützt:* Bruttopreise in Nettopreise umrechnen, Breitformat (alle Positionen nebeneinander in einer
-  Zeile), mehrere Absender in einem Export, Stücklisten, Zahl und Text in einer Zelle (z. B. „10 Stk“), getrennte
-  Kopf- und Positionsdateien, eine Weiterentwicklung des XML-Eingangs
-  (weitere XML-Formate über ZUGFeRD und XRechnung hinaus).
-- *nicht unterstützt:* Zahlungskarten (BG-18), eine eigene Einheit für die Basismenge des Preises (BT-150 ist
-  immer die Mengeneinheit), mehrere Ursprungsrechnungen, die ZUGFeRD-Profile EXTENDED, MINIMUM und BASIC WL, eine
-  eigene Schrift gegen eine gleichnamige austauschen, ohne die App neu zu starten.
+- *nicht unterstützt:* die ZUGFeRD-Profile EXTENDED, BASIC WL und MINIMUM. Fakturafalter erzeugt ZUGFeRD im Profil
+  EN 16931 und optional zusätzlich eine XRechnung in CII-Syntax. Beim XML-Eingang kommt eine Rechnung ohne
+  Positionen (z. B. MINIMUM oder BASIC WL) nach „Zu prüfen“; Angaben, die Fakturafalter nicht übernimmt (z. B.
+  zusätzliche Felder aus EXTENDED), meldet das Protokoll als Warnung.
+- *nicht unterstützt:* andere XML-Formate als ZUGFeRD/Factur-X und XRechnung (z. B. DATEV, Lexware),
+  Textdokumente (Word `.docx`/`.doc`, `.odt`, `.rtf`), das alte Excel-Format `.xls`, reine Scans ohne Textebene
+  (OCR) und eingebettete Anlagen (der Link auf eine Unterlage, BT-124, geht). Tipp: ein Textdokument als PDF
+  speichern und unter „Nur PDF“ anlernen, eine `.xls`-Mappe als `.xlsx` speichern, oder aus der Warenwirtschaft
+  als CSV exportieren.
 
 ## Datenschutz und Netz
 
@@ -323,7 +276,7 @@ Konzept und Idee: deciderino. Code: geschrieben von der KI Grok Bot.
 - [docs/details.md](docs/details.md) – Eingabevarianten, Prüfung, Layout-Editor, Rechnungsnummer und Dateiname,
   Ordner und Protokoll, PDF-Erkennung
 - [docs/csv-format.md](docs/csv-format.md) – CSV-Spalten und Profile
-- [docs/csv-standard.md](docs/csv-standard.md) – CSV-Exportspezifikation für die Warenwirtschaft (Standardformat ab 0.9.9)
+- [docs/csv-standard.md](docs/csv-standard.md) – CSV-Exportspezifikation für die Warenwirtschaft (Standardformat)
 
 ## Mitmachen
 
