@@ -27,6 +27,8 @@ Ordner **`layout/`**: Layouteditor (0.7.0, Layoutformat 2 ab 1.0.0-rc2) – `lay
 
 Ordner **`rc2/`** (ab 1.0.0-rc2, erzeugt mit `tools/rc2_beispiele.py`): `rechnungen-export-fiktiv.xlsx` (Excel, Blatt „Export“ mit zwei Titelzeilen, Blatt „Notizen“, Spalte „Bestellnummer (BT-13)“, nicht zugeordnete Spalte „Bauleiter“) und dieselbe Tabelle als `rechnungen-export-fiktiv.ods` (von LibreOffice Calc gespeichert), dazu `profil-rc2-excel.yaml` und `profil-rc2-ods.yaml`; `layout-platzhalter-fiktiv.yaml` (Layoutformat 2 mit Textfeld „Bestellung {BT-13} · Bauleiter {Bauleiter}“); `layout-alt-format1-fiktiv.yaml` (Layout aus 1.0.0-rc1, wird abgelehnt). Erwartet: RE-2026-9101 netto 222,50 / USt 42,28 / brutto 264,78; RE-2026-9102 netto 39,90 / USt 2,79 / brutto 42,69.
 
+Ordner **`rc7/`** (ab 1.0.0-rc7): `RE-2026-0701.csv` (CSV in Blöcken wie Variante blo, ohne Spalte für die Rechnungsnummer, mit Hinweistext vor der ersten Position) und `profil-rc7-nummer-aus-dateiname.yaml` (keine Spalte als Rechnungsnummer zugeordnet). Erwartet: Rechnungsnummer RE-2026-0701 aus dem Dateinamen, netto 114,80 / USt 14,04 / brutto 128,84; der Hinweistext steht als Bemerkung (BT-22) in der XML und über der Positionstabelle.
+
 Ordner **`poc/`**: Proof of Concept (Tischlerei Muster GmbH → Beispiel Bau GmbH, TM-2026-0042: CSV mit Käuferdaten + Druck-PDF, Profil mit Verkäufer/Bank und festem Format ZUGFeRD EN 16931, Käufer nur aus der CSV).
 
 Erwartete Summen (zum Gegenprüfen): Variante blo (Hotel, fiktiv) SK-2026-0413 und SK-2026-0414: netto 574,80 / USt 101,44 / brutto 676,24, fällig 05.11.2026.

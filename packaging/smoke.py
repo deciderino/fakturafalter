@@ -81,6 +81,8 @@ VARIANTEN = {
     # ab 1.0.0-rc2: Excel/ODS über ein Profil (openpyxl bzw. ODS-Leser im Paket), Layoutformat 2 mit Platzhaltern
     "tx": ["rc2/rechnungen-export-fiktiv.xlsx"],
     "to": ["rc2/rechnungen-export-fiktiv.ods"],
+    # ab 1.0.0-rc7: Rechnungsnummer aus dem Dateinamen, Bemerkung (BT-22) über der Positionstabelle
+    "r7": ["rc7/RE-2026-0701.csv"],
 }
 TABELLEN = {"tx": "profil-rc2-excel.yaml", "to": "profil-rc2-ods.yaml"}
 # Variante k: Rechnungsnummer prüfen und Dateiname je Belegart (Einstellungen → Ausgabe, ab 0.9.5)
@@ -98,12 +100,14 @@ NAMEN_K = [
     "Gutschrift_GS-2026-0011.pdf",
 ]
 TABELLEN_PDF = ["RE-2026-9101_zugferd.pdf", "RE-2026-9102_zugferd.pdf"]
+PROFIL_RC7 = "profil-rc7-nummer-aus-dateiname.yaml"
+NAMEN_RC7 = ["RE-2026-0701_zugferd.pdf"]
 MODUS = {"x": "pdf_xml", "e": "pdf_xml", "w": "pdf_xml"}
 XRECHNUNG_B = [
     "RE-2026-0102_xrechnung.xml",
     "RE-2026-0103_xrechnung.xml",
 ]  # Variante b: Unterordner XRechnung
-ALLE_PRUEFEN = ("d", "e", "l", "k", "s", "u", "w", "p", "blo", "tx", "to")
+ALLE_PRUEFEN = ("d", "e", "l", "k", "s", "u", "w", "p", "blo", "tx", "to", "r7")
 
 
 def winpfad(p: Path) -> str:
@@ -185,6 +189,9 @@ def main() -> int:
             d["layout"] = yaml.safe_load(
                 (BSP / "rc2" / "layout-platzhalter-fiktiv.yaml").read_text(encoding="utf-8")
             )["layout"]
+        if v == "r7":  # ab 1.0.0-rc7: Profil ohne Rechnungsnummer -> Nummer aus dem Dateinamen
+            shutil.copy(BSP / "rc7" / PROFIL_RC7, b / "cfg")
+            d["csv_profile"] = [PROFIL_RC7]
         if v == "k":
             d.setdefault("optionen", {})["nummernkreise"] = NUMMERNKREISE
         if v == "b":
@@ -239,6 +246,8 @@ def main() -> int:
             gut &= [x.name for x in neu] == NAMEN_K
         if v in TABELLEN:
             gut &= [x.name for x in neu] == TABELLEN_PDF
+        if v == "r7":
+            gut &= [x.name for x in neu] == NAMEN_RC7
         print(
             f"Variante {v}: exit {r.returncode}, {len(neu)} PDF(s), Prüfung {sorted(set(pruef))}, "
             f"Fehlerordner {fehler or 'leer'}, Ausgang {schmutz or 'sauber'}, Protokoll "

@@ -1,0 +1,11 @@
+Datum;Lieferdatum;Kunde;Strasse;PLZ;Ort
+02.11.2026;30.10.2026;Hotel Beispiel GmbH;Beispielallee 7;12345;Musterstadt
+
+Artikel;Menge;Einheit;Einzelpreis;USt-Satz
+Lieferung laut Lieferschein LS-2026-0701 vom 30.10.2026. Bei Rückfragen bitte die Rechnungsnummer angeben.;;;
+Roggenmischbrot 1000 g;12;Stk;3,40;7
+Quarkbällchen;2,5;kg;9,60;7
+Brotkorb Leihgebühr;20;Stk;2,50;19
+
+Skonto;Zahlungsziel mit Skonto;Zahlungsziel ohne Abzug;Gesamt Brutto;Gesamt Netto;
+2;10;30;128,84;114,80;
