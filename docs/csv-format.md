@@ -385,7 +385,7 @@ Festbreite) und Excel/ODS. Es gibt keinen neuen Profilschlüssel; der Assistent 
 - Abweichende Kopfwerte innerhalb der Datei → „Zu prüfen“ mit dem Zusatz „stehen mehrere Rechnungen in der Datei?“.
 - `export.csv` in jedem Lauf → ab dem 2. Lauf „Zu prüfen“ (Nummer `export` laut Protokoll schon erzeugt bzw.
   Ausgabe existiert). Gleicher Name im selben Lauf → Fehler „kommt im Eingang mehrfach vor“.
-- Zugeordnete, aber leere Spalte → weiter „Rechnungsnummer fehlt“ (kein Ersatz durch den Dateinamen).
+- Zugeordnete, aber leere Spalte → weiter „Zu prüfen“ (Pflichtfeld BT-1 fehlt; kein Ersatz durch den Dateinamen).
 - Prüfmuster, Lückenwarnung und Dateinamen-Muster gelten unverändert.
 - *nicht unterstützt:* PDF- und XML-Eingang (Nummer muss im Druck bzw. in der XML stehen), das eingebaute
   Standardprofil (Spalte `Rechnungsnummer` bleibt Pflicht).

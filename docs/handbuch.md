@@ -582,8 +582,9 @@ nennen es als Info. Einen Schalter dafür gibt es nicht.
   selben Lauf (z. B. `.csv` und `.xlsx`) sind ein Fehler.
 - Prüfmuster, Lückenwarnung und Dateinamen-Muster (siehe unten) gelten für die
   Nummer aus dem Dateinamen genauso.
-- Ist eine Spalte zugeordnet, aber leer, bleibt es ein Fehler („Rechnungsnummer
-  fehlt“); der Dateiname springt dann nicht ein.
+- Ist eine Spalte zugeordnet, aber leer, geht die Rechnung wie bisher nach
+  „Zu prüfen“ (Pflichtfeld Rechnungsnummer fehlt); der Dateiname springt dann
+  nicht ein.
 - *nicht unterstützt:* PDF- und XML-Eingang – dort muss die Nummer im Druck bzw.
   in der XML stehen. Das eingebaute Standardprofil braucht weiter die Spalte
   `Rechnungsnummer`.
