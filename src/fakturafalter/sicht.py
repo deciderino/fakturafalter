@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import io
+import re
 import threading
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -363,6 +364,56 @@ def steuer_texte(r: Rechnung) -> list[str]:
     elif kt:
         texte.append(kt)
     return texte
+
+
+# Bemerkungen zur Rechnung (BG-1, BT-22) im Sichtteil (ab rc7): über der Positionstabelle, Wortlaut wie in der XML
+_MASCHINENZEILE = re.compile(r"^\s*#[A-Za-z0-9_]+#")  # z. B. #SKONTO#… oder #ADU#… – nur maschinenlesbar
+
+
+def bemerkungen_fuer_sicht(r: Rechnung) -> list[str]:
+    """Bemerkungen (BT-22) für den Sichtteil, je Bemerkung ein Text (Zeilenumbrüche bleiben). Wortlaut wie in der
+    XML; weggelassen wird, was nicht für Menschen ist oder schon an anderer Stelle sichtbar steht:
+    Code REG (Registerangaben stehen in der Fußzeile), Zeilen der Form ``#…#``, der Umrechnungskurs (steht unter den
+    Summen), Texte, die wörtlich als Steuerhinweis oder Zahlungsbedingung gedruckt sind, und Zeilen, die schon als
+    Text über einer Position stehen (``zeilen_davor``, normaler CSV-Aufbau). Gleiche Texte nur einmal."""
+    schon = {t.strip() for t in steuer_texte(r) if t and t.strip()}
+    if r.zahlung.bedingungen:
+        bed = zahlungsziel.klartext_fuer_sicht(r.zahlung.bedingungen).strip()
+        if bed:
+            schon.add(bed)
+    kurs_sichtbar = bool(steuerfaelle.kurs_text(r))
+    in_tabelle = {z.strip() for p in r.positionen for z in (p.zeilen_davor or []) if z and z.strip()}
+    out: list[str] = []
+    for text, code in r.bemerkungen:
+        if (code or "").strip().upper() == "REG":
+            continue
+        zeilen = [
+            z.rstrip()
+            for z in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+            if not _MASCHINENZEILE.match(z) and z.strip() not in in_tabelle
+        ]
+        while zeilen and not zeilen[0].strip():
+            zeilen.pop(0)
+        while zeilen and not zeilen[-1].strip():
+            zeilen.pop()
+        t = "\n".join(zeilen)
+        if not t or t.strip() in schon or t in out:
+            continue
+        if kurs_sichtbar and t.strip().casefold().startswith(("umrechnungskurs", "exchange rate")):
+            continue
+        out.append(t)
+    return out
+
+
+def bemerkung_zeilen(c, texte: list[str], font: str, groesse: float, breite: float) -> list[str | None]:
+    """Bemerkungen umbrochen auf ``breite``. ``""`` = gewollte Leerzeile im Text, ``None`` = Abstand zwischen zwei
+    Bemerkungen (halbe Zeile)."""
+    out: list[str | None] = []
+    for i, t in enumerate(texte):
+        if i:
+            out.append(None)
+        out.extend(umbrechen(c, t, font, groesse, breite))
+    return out
 
 
 def kaeufer_ust_info(r: Rechnung) -> list[tuple[str, str]]:
@@ -962,7 +1013,25 @@ def _erzeugen_standard(r: Rechnung, sprache: str | None = None) -> bytes:
     y = kopf()
     c.setFont("ER-Sans-Bold", 13)
     c.drawString(L, y, titel(r))
-    y = tabellenkopf(y - 9 * mm)
+    y -= 9 * mm
+    # ab rc7: Bemerkungen (BT-22) zwischen Titel und Tabellenkopf, volle Breite; nie abgeschnitten – was unten nicht
+    # mehr passt, steht oben auf der nächsten Seite
+    bem = bemerkung_zeilen(c, bemerkungen_fuer_sicht(r), "ER-Sans", 9, R - L)
+    if bem:
+        c.setFont("ER-Sans", 9)
+        for z in bem:
+            if z is not None and y < 45 * mm:
+                c.showPage()
+                y = kopf()
+                c.setFont("ER-Sans", 9)
+            if z:
+                c.drawString(L, y, z)
+            y -= 2 * mm if z is None else 4 * mm
+        y -= 3 * mm
+        if y < 55 * mm:  # Tabellenkopf nicht allein unten auf der Seite
+            c.showPage()
+            y = kopf()
+    y = tabellenkopf(y)
     BEZ_X = L + 10 * mm  # Bezeichnung ab L+10 mm (ab 0.9.5 keine eigene Art.-Nr.-Spalte mehr)
     BEZ_BREITE = 76 * mm  # bis vor die Mengenspalte (rechter Rand unverändert)
     PREIS_BREITE = 25 * mm  # Einzelpreis rechtsbündig bis L+140 mm, links bis hinter „Einh.“

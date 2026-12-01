@@ -32,6 +32,8 @@ from .sicht import (
     UNTERZEILE_PT,
     Leinwand,
     _schriften,
+    bemerkung_zeilen,
+    bemerkungen_fuer_sicht,
     betrag,
     datum,
     einheit_anzeige,
@@ -475,13 +477,91 @@ def _tabellenkopf_hoehe(g: float) -> float:
     return g * 0.44 * mm + 2.5 * mm + 2 * mm
 
 
+def bemerkung_im_textfeld(r: Rechnung, v: lay.Vorlage, texte: list[str] | None = None) -> bool:
+    """Zeigt ein sichtbares eigenes Textfeld auf Seite 1 die Bemerkung schon über einen Platzhalter (z. B.
+    ``{Bemerkung}`` für die CSV-Spalte)? Dann entfällt der Bemerkungsbereich über der Tabelle (ab rc7). Zählt nur,
+    wenn der Platzhalter wirklich einen Bemerkungstext einsetzt – ein leerer Platzhalter blendet nichts aus. Felder
+    nur auf der Folgeseite zählen nicht (eine einseitige Rechnung zeigt sie nicht)."""
+    texte = bemerkungen_fuer_sicht(r) if texte is None else texte
+    if not texte:
+        return False
+    for e in v.seite1.felder:
+        if e.art != "text" or not e.sichtbar or "{" not in (e.text or ""):
+            continue
+        for name in platzhalter.namen(e.text):
+            w = platzhalter.wert(r, name).strip()
+            if not w:
+                continue
+            for b in texte:
+                zeilen = [z.strip() for z in b.split("\n")]
+                if w == b.strip() or w in zeilen or b.startswith(w + "\n") or b.endswith("\n" + w):
+                    return True
+    return False
+
+
+# Bemerkungszeile je Seite: (Text oder None = Abstand zwischen zwei Bemerkungen, Höhe in Punkten der Zeichenfläche)
+_BemZeilen = list[tuple["str | None", float]]
+BEM_ABSTAND = 3 * mm  # zwischen Bemerkung und Tabellenkopf
+
+
+def _bemerkung_aufteilen(r: Rechnung, v: lay.Vorlage) -> list[_BemZeilen]:
+    """Bemerkungen (BT-22) oben im Rahmen der Positionstabelle: Seite 1, was nicht passt auf den Folgeseiten
+    (nie abgeschnitten). Umbrochen auf die Rahmenbreite der jeweiligen Seite. ``[]`` = kein Bemerkungsbereich."""
+    texte = bemerkungen_fuer_sicht(r)
+    if not texte or bemerkung_im_textfeld(r, v, texte):
+        return []
+    e1, ef = v.seite1.bausteine["positionen"], v.folgeseite.bausteine["positionen"]
+    # Quelle: Zeilen in der Breite von Seite 1; auf einer schmaleren Folgeseite wird jede Zeile neu umbrochen
+    offen: list[str | None] = bemerkung_zeilen(_Breite, texte, _f(), e1.schrift, e1.breite * mm)
+    seiten: list[_BemZeilen] = []
+    e = e1
+    while offen:
+        g = e.schrift
+        lh = g * 0.44 * mm
+        platz = e.hoehe * mm - g * 0.82 * PT * mm
+        seite: _BemZeilen = []
+        belegt = 0.0
+        while offen:
+            z = offen.pop(0)
+            if z is None:  # Abstand zwischen zwei Bemerkungen, nie oben auf einer Seite
+                if seite:
+                    seite.append((None, lh / 2))
+                    belegt += lh / 2
+                continue
+            teile = umbrechen(_Breite, z, _f(), g, e.breite * mm) if z else [""]
+            uebrig: list[str | None] = []
+            for i, tz in enumerate(teile):
+                if seite and belegt + lh > platz:  # mindestens eine Zeile je Seite (kein Endlosumbruch)
+                    uebrig = list(teile[i:])
+                    break
+                seite.append((tz, lh))
+                belegt += lh
+            if uebrig:
+                offen[0:0] = uebrig
+                break
+        while seite and seite[-1][0] is None:
+            seite.pop()
+        seiten.append(seite)
+        e = ef
+    return seiten
+
+
+def _bem_hoehe(bz: _BemZeilen) -> float:
+    return sum(h for _t, h in bz) + (BEM_ABSTAND if bz else 0)
+
+
 def seiten_aufteilen(r: Rechnung, v: lay.Vorlage, sprache=None) -> list[list[_Zeile]]:
     """Positionen auf Seiten verteilen: Seite 1 nach ihrer Tabelle, danach die Tabelle der Folgeseite.
-    Unten bleibt Platz für die Übertragszeile, oben auf Folgeseiten kommt der Übertrag dazu."""
+    Unten bleibt Platz für die Übertragszeile, oben auf Folgeseiten kommt der Übertrag dazu. Ab rc7 steht oben im
+    Rahmen die Bemerkung (BT-22); eine sehr lange füllt ganze Seiten, dann bleiben diese ohne Positionen."""
+    return _aufteilen(r, v, sprache)[0]
+
+
+def _aufteilen(r: Rechnung, v: lay.Vorlage, sprache=None) -> tuple[list[list[_Zeile]], list[_BemZeilen]]:
     if getattr(_AKT, "normal", None) is None:  # von außen gerufen: mit der Schrift des Layouts messen
         _schriften()
         with _schriftsatz(schriften.satz_fuer(v.schriftart, v.schriften, v.basis)):
-            return seiten_aufteilen(r, v, sprache)
+            return _aufteilen(r, v, sprache)
     e1, ef = v.seite1.bausteine["positionen"], v.folgeseite.bausteine["positionen"]
     zeilen = _zeilen_bauen(r, e1, sprache)
     zeilen_f = (
@@ -489,21 +569,27 @@ def seiten_aufteilen(r: Rechnung, v: lay.Vorlage, sprache=None) -> list[list[_Ze
         if (ef.breite, ef.schrift) != (e1.breite, e1.schrift)
         else zeilen
     )
-    seiten: list[list[_Zeile]] = [[]]
-    e = e1
-    rest = e.hoehe * mm - _tabellenkopf_hoehe(e.schrift)
+    bem = _bemerkung_aufteilen(r, v)
+    seiten: list[list[_Zeile]] = []
+    for k, bz in enumerate(bem or [[]]):
+        seiten.append([])
+        e = e1 if k == 0 else ef
+        rest = e.hoehe * mm - _tabellenkopf_hoehe(e.schrift) - _bem_hoehe(bz)
+    mit_bem = bool(bem)  # letzte Bemerkungsseite: erste Position nur, wenn sie noch ganz passt
     for i in range(len(zeilen)):
         z = (zeilen if e is e1 else zeilen_f)[i]
         uebertrag = e.schrift * 0.44 * mm + 3 * mm
         letzte = i == len(zeilen) - 1
-        if seiten[-1] and z.hoehe + (0 if letzte else uebertrag) > rest:
+        if (seiten[-1] or mit_bem) and z.hoehe + (0 if letzte else uebertrag) > rest:
+            vorher = any(seiten)  # oben ein Übertrag nur, wenn schon Positionen davor stehen
             seiten.append([])
             e = ef
             z = zeilen_f[i]
-            rest = e.hoehe * mm - _tabellenkopf_hoehe(e.schrift) - uebertrag
+            rest = e.hoehe * mm - _tabellenkopf_hoehe(e.schrift) - (uebertrag if vorher else 0)
+        mit_bem = False
         seiten[-1].append(z)
         rest -= z.hoehe
-    return seiten
+    return seiten, bem
 
 
 def _tabelle(
@@ -515,6 +601,8 @@ def _tabelle(
     uebertrag: Decimal | None,
     bericht,
     r: Rechnung | None = None,
+    bem: _BemZeilen | None = None,
+    mit_kopf: bool = True,
 ) -> None:
     g = e.schrift
     sp = _spalten(e)
@@ -522,6 +610,15 @@ def _tabelle(
     f = e.breite / 170
     lh = g * 0.44 * mm
     y = _y(e.y) - g * 0.82 * PT * mm
+    if bem:  # ab rc7: Bemerkung (BT-22) oben im Rahmen, volle Rahmenbreite
+        c.setFont(_f(), g)
+        for txt, h in bem:
+            if txt:
+                c.drawString(e.x * mm, y, txt)
+            y -= h
+        y -= BEM_ABSTAND
+    if not mit_kopf:  # Seite nur mit Bemerkung (sehr lange Bemerkung): kein Tabellenkopf
+        return
     c.setFont(_fb(), g)
     titel = {
         "pos": feld_titel(r, "BT-126", "Pos"),
@@ -627,6 +724,8 @@ def _seite(
     vortrag,
     uebertrag,
     bericht,
+    bem: _BemZeilen | None = None,
+    mit_kopf: bool = True,
 ) -> None:
     letzte = nr == seiten
     bp = v.pfad(s.briefpapier)
@@ -674,7 +773,7 @@ def _seite(
         elif e.art == "kopf":
             _kopf(c, e, r, nr, seiten, bericht)
         elif e.art == "positionen":
-            _tabelle(c, e, zeilen, sprache, vortrag, uebertrag, bericht, r)
+            _tabelle(c, e, zeilen, sprache, vortrag, uebertrag, bericht, r, bem, mit_kopf)
         elif e.art == "summen":
             bed = _bedingungen(r)
             zusatz = (
@@ -706,14 +805,18 @@ def _erzeugen(r: Rechnung, v: lay.Vorlage, sprache, bericht) -> bytes:
     c.setSubject(f"{titel(r)} {r.nummer}")
     c.setCreator("fakturafalter")
     c.setProducer("fakturafalter")
-    seiten = seiten_aufteilen(r, v, sprache)
+    seiten, bem = _aufteilen(r, v, sprache)
     summe = Decimal("0")
+    davor = False  # schon Positionen auf einer früheren Seite (sonst kein Übertrag oben)
     for i, zeilen in enumerate(seiten, 1):
-        vortrag = summe if i > 1 else None
+        vortrag = summe if i > 1 and davor else None
         summe += sum((z.pos.netto or Decimal("0")) for z in zeilen)
-        uebertrag = summe if i < len(seiten) else None
+        davor = davor or bool(zeilen)
+        uebertrag = summe if i < len(seiten) and zeilen else None
         s = v.seite1 if i == 1 else v.folgeseite
-        _seite(c, v, s, r, i, len(seiten), zeilen, sprache, vortrag, uebertrag, bericht)
+        mit_kopf = bool(zeilen) or i == len(seiten)
+        bz = bem[i - 1] if i - 1 < len(bem) else None
+        _seite(c, v, s, r, i, len(seiten), zeilen, sprache, vortrag, uebertrag, bericht, bz, mit_kopf)
         c.showPage()
     c.save()
     daten = buf.getvalue()
