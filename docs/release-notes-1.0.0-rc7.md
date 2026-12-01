@@ -73,3 +73,31 @@ README, Handbuch (Abschnitte „Rechnungsnummer aus dem Dateinamen“ und
 „Positionstabelle“ mit der Bemerkung), `details.md`, `csv-format.md`,
 `csv-standard.md` und die Testdaten-Anleitung (Test 31) beschreiben die
 Neuerungen.
+
+## Prüfung
+
+Lokal, ohne CI, nur fiktive Daten.
+
+- Volle Testsuite: 2251 Tests, alle bestanden (0 Fehler, 0 übersprungen).
+- Mustang 2.26 (veraPDF) und KoSIT 1.6.3 mit XRechnung-Konfiguration 3.0.2:
+  alle Beispielrechnungen aus AppImage und Windows-ZIP gültig (PDF/A-3b,
+  EN 16931), auch das neue Beispiel `beispiele/rc7`. Ebenso gültig: Bemerkungen
+  über mehrere Seiten in Standardansicht und eigenem Layout (Quellstand). Die
+  einzige Warnung ist CII-SR-475 bei einem UBL-Eingang mit zwei Anhängen, wie
+  in den Vorversionen.
+- AppImage und Windows-ZIP (unter Wine) mit Rauchtest: alle 16 Beispielvarianten
+  gültig, Fehlerordner leer, Updateprüfung ohne Netz still.
+- Neue Tests für die Rechnungsnummer aus dem Dateinamen und die Bemerkung im
+  PDF (Standardansicht, eigenes Layout, Seitenumbruch, Platzhalter).
+
+## Prüfsummen (SHA256)
+
+```
+ae326783de56a8b8cae45a19ff8d71af8c574724db39f58e84f56426ba302e68  Fakturafalter-1.0.0-rc7-x86_64.AppImage
+e8f65b83a63282a14f7b43182c2c53f99a72606b06a0103dd38e27e6770dd7ab  Fakturafalter-1.0.0-rc7-Windows-x86_64.zip
+c0144b0846c98ceb72fd56cefb7a52e6a618a9eb0ae29d64538e5f617757dcb3  Fakturafalter-1.0.0-rc7-Testdaten.zip
+```
+
+## Credits
+
+Konzept und Idee: deciderino. Code: geschrieben von der KI Grok Bot.
